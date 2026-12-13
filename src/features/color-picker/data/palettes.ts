@@ -1,0 +1,203 @@
+export interface PresetColor {
+  name: string;
+  hex: string;
+}
+
+export interface TailwindScaleRow {
+  family: string;
+  shades: Array<{ step: string; hex: string }>;
+}
+
+export const POPULAR_COLORS: PresetColor[] = [
+  { name: 'Đỏ tươi', hex: '#EF4444' },
+  { name: 'Đỏ đậm', hex: '#DC2626' },
+  { name: 'Cam năng lượng', hex: '#F97316' },
+  { name: 'Vàng hổ phách', hex: '#F59E0B' },
+  { name: 'Vàng chanh', hex: '#EAB308' },
+  { name: 'Xanh chuối', hex: '#84CC16' },
+  { name: 'Xanh lá', hex: '#22C55E' },
+  { name: 'Ngọc lục bảo', hex: '#10B981' },
+  { name: 'Xanh ngọc', hex: '#14B8A6' },
+  { name: 'Xanh Cyan', hex: '#06B6D4' },
+  { name: 'Xanh da trời', hex: '#0EA5E9' },
+  { name: 'Xanh KTIT', hex: '#2563EB' },
+  { name: 'Xanh dương sáng', hex: '#3B82F6' },
+  { name: 'Chàm (Indigo)', hex: '#6366F1' },
+  { name: 'Tím Violet', hex: '#8B5CF6' },
+  { name: 'Tím Purple', hex: '#A855F7' },
+  { name: 'Hồng Fuchsia', hex: '#D946EF' },
+  { name: 'Hồng Pink', hex: '#EC4899' },
+  { name: 'Hồng đào Rose', hex: '#F43F5E' },
+  { name: 'Trắng tinh', hex: '#FFFFFF' },
+  { name: 'Xám bạc', hex: '#94A3B8' },
+  { name: 'Xám than', hex: '#475569' },
+  { name: 'Đen tuyền', hex: '#0F172A' },
+  { name: 'Đen nguyên bản', hex: '#000000' },
+];
+
+export const PASTEL_COLORS: PresetColor[] = [
+  { name: 'Hồng phấn', hex: '#FBCFE8' },
+  { name: 'Đào kem', hex: '#FED7AA' },
+  { name: 'Vàng bơ', hex: '#FEF08A' },
+  { name: 'Bạc hà dịu', hex: '#A7F3D0' },
+  { name: 'Xanh băng', hex: '#BAE6FD' },
+  { name: 'Xanh sương mai', hex: '#BFDBFE' },
+  { name: 'Tím oải hương', hex: '#DDD6FE' },
+  { name: 'Hồng san hô nhạt', hex: '#FECDD3' },
+  { name: 'Kem vani', hex: '#FEF3C7' },
+  { name: 'Xanh trà xanh', hex: '#BBF7D0' },
+  { name: 'Tím lilac', hex: '#F5D0FE' },
+  { name: 'Xám khói dịu', hex: '#E2E8F0' },
+  { name: 'Hồng đất pastel', hex: '#F9A8D4' },
+  { name: 'Cam mơ', hex: '#FDBA74' },
+  { name: 'Xanh ngọc bích', hex: '#99F6E4' },
+  { name: 'Tím periwinkle', hex: '#C7D2FE' },
+];
+
+export const BRAND_COLORS: PresetColor[] = [
+  { name: 'Zalo Blue', hex: '#0068FF' },
+  { name: 'Facebook', hex: '#1877F2' },
+  { name: 'Messenger', hex: '#00B2FF' },
+  { name: 'YouTube Red', hex: '#FF0000' },
+  { name: 'TikTok Cyan', hex: '#25F4EE' },
+  { name: 'TikTok Red', hex: '#FE2C55' },
+  { name: 'Shopee Orange', hex: '#EE4D2D' },
+  { name: 'Grab Green', hex: '#00B14F' },
+  { name: 'MoMo Pink', hex: '#A50064' },
+  { name: 'Spotify Green', hex: '#1DB954' },
+  { name: 'Netflix Red', hex: '#E50914' },
+  { name: 'Telegram', hex: '#26A5E4' },
+  { name: 'Discord Blurple', hex: '#5865F2' },
+  { name: 'Instagram Pink', hex: '#E1306C' },
+  { name: 'Canva Cyan', hex: '#00C4CC' },
+  { name: 'ChatGPT Teal', hex: '#10A37F' },
+];
+
+export const TAILWIND_PALETTE: TailwindScaleRow[] = [
+  {
+    family: 'Slate',
+    shades: [
+      { step: '100', hex: '#F1F5F9' },
+      { step: '200', hex: '#E2E8F0' },
+      { step: '300', hex: '#CBD5E1' },
+      { step: '400', hex: '#94A3B8' },
+      { step: '500', hex: '#64748B' },
+      { step: '600', hex: '#475569' },
+      { step: '700', hex: '#334155' },
+      { step: '800', hex: '#1E293B' },
+      { step: '900', hex: '#0F172A' },
+    ],
+  },
+  {
+    family: 'Red',
+    shades: [
+      { step: '100', hex: '#FEE2E2' },
+      { step: '200', hex: '#FECACA' },
+      { step: '300', hex: '#FCA5A5' },
+      { step: '400', hex: '#F87171' },
+      { step: '500', hex: '#EF4444' },
+      { step: '600', hex: '#DC2626' },
+      { step: '700', hex: '#B91C1C' },
+      { step: '800', hex: '#991B1B' },
+      { step: '900', hex: '#7F1D1D' },
+    ],
+  },
+  {
+    family: 'Amber',
+    shades: [
+      { step: '100', hex: '#FEF3C7' },
+      { step: '200', hex: '#FDE68A' },
+      { step: '300', hex: '#FCD34D' },
+      { step: '400', hex: '#FBBF24' },
+      { step: '500', hex: '#F59E0B' },
+      { step: '600', hex: '#D97706' },
+      { step: '700', hex: '#B45309' },
+      { step: '800', hex: '#92400E' },
+      { step: '900', hex: '#78350F' },
+    ],
+  },
+  {
+    family: 'Emerald',
+    shades: [
+      { step: '100', hex: '#D1FAE5' },
+      { step: '200', hex: '#A7F3D0' },
+      { step: '300', hex: '#6EE7B7' },
+      { step: '400', hex: '#34D399' },
+      { step: '500', hex: '#10B981' },
+      { step: '600', hex: '#059669' },
+      { step: '700', hex: '#047857' },
+      { step: '800', hex: '#065F46' },
+      { step: '900', hex: '#064E3B' },
+    ],
+  },
+  {
+    family: 'Sky',
+    shades: [
+      { step: '100', hex: '#E0F2FE' },
+      { step: '200', hex: '#BAE6FD' },
+      { step: '300', hex: '#7DD3FC' },
+      { step: '400', hex: '#38BDF8' },
+      { step: '500', hex: '#0EA5E9' },
+      { step: '600', hex: '#0284C7' },
+      { step: '700', hex: '#0369A1' },
+      { step: '800', hex: '#075985' },
+      { step: '900', hex: '#0C4A6E' },
+    ],
+  },
+  {
+    family: 'Blue',
+    shades: [
+      { step: '100', hex: '#DBEAFE' },
+      { step: '200', hex: '#BFDBFE' },
+      { step: '300', hex: '#93C5FD' },
+      { step: '400', hex: '#60A5FA' },
+      { step: '500', hex: '#3B82F6' },
+      { step: '600', hex: '#2563EB' },
+      { step: '700', hex: '#1D4ED8' },
+      { step: '800', hex: '#1E40AF' },
+      { step: '900', hex: '#1E3A8A' },
+    ],
+  },
+  {
+    family: 'Indigo',
+    shades: [
+      { step: '100', hex: '#E0E7FF' },
+      { step: '200', hex: '#C7D2FE' },
+      { step: '300', hex: '#A5B4FC' },
+      { step: '400', hex: '#818CF8' },
+      { step: '500', hex: '#6366F1' },
+      { step: '600', hex: '#4F46E5' },
+      { step: '700', hex: '#4338CA' },
+      { step: '800', hex: '#3730A3' },
+      { step: '900', hex: '#312E81' },
+    ],
+  },
+  {
+    family: 'Violet',
+    shades: [
+      { step: '100', hex: '#EDE9FE' },
+      { step: '200', hex: '#DDD6FE' },
+      { step: '300', hex: '#C4B5FD' },
+      { step: '400', hex: '#A78BFA' },
+      { step: '500', hex: '#8B5CF6' },
+      { step: '600', hex: '#7C3AED' },
+      { step: '700', hex: '#6D28D9' },
+      { step: '800', hex: '#5B21B6' },
+      { step: '900', hex: '#4C1D95' },
+    ],
+  },
+  {
+    family: 'Rose',
+    shades: [
+      { step: '100', hex: '#FFE4E6' },
+      { step: '200', hex: '#FECDD3' },
+      { step: '300', hex: '#FDA4AF' },
+      { step: '400', hex: '#FB7185' },
+      { step: '500', hex: '#F43F5E' },
+      { step: '600', hex: '#E11D48' },
+      { step: '700', hex: '#BE123C' },
+      { step: '800', hex: '#9F1239' },
+      { step: '900', hex: '#881337' },
+    ],
+  },
+];

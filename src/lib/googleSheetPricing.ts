@@ -1,0 +1,214 @@
+import { classifyProductCategory, FALLBACK_NOTICE, type DigitalProduct } from '../data/products';
+
+export interface SheetPricingPayload {
+  products: DigitalProduct[];
+  notice: string;
+}
+
+interface GvizCell {
+  v?: string | number | boolean | null;
+  f?: string | null;
+}
+
+interface GvizRow {
+  c?: Array<GvizCell | null>;
+}
+
+interface GvizResponse {
+  status?: string;
+  table?: {
+    rows?: GvizRow[];
+  };
+}
+
+/**
+ * Chuyển mọi dạng link Google Sheet (edit, view, có hoặc không có #gid=...)
+ * sang endpoint Google Visualization JSON hỗ trợ CORS trực tiếp trên trình duyệt.
+ */
+export function buildGoogleSheetGvizUrl(sheetUrl: string, bustCache = true): string | null {
+  const match = sheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (!match) return null;
+  const id = match[1];
+  const gidMatch = sheetUrl.match(/[?#&]gid=(\d+)/);
+  const params = new URLSearchParams({ tqx: 'out:json' });
+  if (gidMatch) params.set('gid', gidMatch[1]);
+  if (bustCache) params.set('_ts', String(Date.now()));
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?${params.toString()}`;
+}
+
+function cleanText(raw: string): string {
+  return raw
+    .replace(/\r?\n+/g, ' · ')
+    .replace(/\s{3,}/g, ' · ')
+    .replace(/\s{2}/g, ' ')
+    .trim();
+}
+
+function cellText(cell: GvizCell | null | undefined): string {
+  if (!cell) return '';
+  if (typeof cell.v === 'string') return cleanText(cell.v);
+  if (typeof cell.f === 'string') return cleanText(cell.f);
+  if (typeof cell.v === 'number') return String(cell.v);
+  return '';
+}
+
+function parsePrice(cell: GvizCell | null | undefined): { price: number | null; priceLabel?: string } {
+  if (!cell || (cell.v === null && !cell.f)) return { price: null };
+  if (typeof cell.v === 'number' && Number.isFinite(cell.v)) {
+    return cell.v > 0 ? { price: Math.round(cell.v) } : { price: null };
+  }
+  const txt = cellText(cell);
+  if (!txt) return { price: null };
+  if (/liên hệ|lien he|inbox|báo giá|bao gia/i.test(txt)) {
+    return { price: null, priceLabel: 'Liên hệ' };
+  }
+  const digits = txt.replace(/[^\d]/g, '');
+  if (digits.length >= 4) {
+    return { price: Number(digits) };
+  }
+  return { price: null, priceLabel: txt };
+}
+
+/**
+ * Đọc phản hồi `google.visualization.Query.setResponse(...)` từ Google Sheet.
+ * Tự động điền kế thừa các ô gộp dọc (Tên sản phẩm, Loại, Bảo hành, Ghi chú)
+ * đồng thời giữ nguyên ranh giới gộp ô (`nameGroup`, `typeGroup`, `noteGroup`) 1:1 với Sheet.
+ */
+export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
+  const start = rawText.indexOf('{');
+  const end = rawText.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('Phản hồi Google Sheet không đúng định dạng JSON.');
+  }
+
+  const parsed = JSON.parse(rawText.slice(start, end + 1)) as GvizResponse;
+  if (parsed.status !== 'ok' || !Array.isArray(parsed.table?.rows)) {
+    throw new Error('Không đọc được bảng dữ liệu từ Google Sheet.');
+  }
+
+  const products: DigitalProduct[] = [];
+  let notice = '';
+
+  let lastName = '';
+  let lastType = '';
+  let lastWarranty = 'FULL-TIME';
+  let lastNote = '';
+
+  let nameGroup = 0;
+  let typeGroup = 0;
+  let noteGroup = 0;
+  let autoStt = 0;
+
+  for (const row of parsed.table.rows) {
+    const c = row.c ?? [];
+    const rawSttVal = c[0]?.v;
+    const rawSttText = cellText(c[0]);
+    const rawName = cellText(c[1]);
+    const rawType = cellText(c[2]);
+    const rawDuration = cellText(c[3]);
+    const { price, priceLabel } = parsePrice(c[4]);
+    const rawWarranty = cellText(c[5]);
+    const rawNote = cellText(c[6]);
+    const rawExtra = cellText(c[7]); // Cột H tùy chọn: "Ẩn" để ẩn dòng, hoặc nhãn Highlight
+
+    // Bỏ qua dòng tiêu đề nếu lọt xuống rows
+    if (
+      /^stt$/i.test(rawSttText) ||
+      /tên sản phẩm/i.test(rawName)
+    ) {
+      continue;
+    }
+
+    const numericStt =
+      typeof rawSttVal === 'number' && Number.isFinite(rawSttVal)
+        ? Math.round(rawSttVal)
+        : /^\d+$/.test(rawSttText)
+          ? Number(rawSttText)
+          : NaN;
+
+    const hasValidStt = Number.isFinite(numericStt) && numericStt > 0;
+    const looksLikeProductWithoutStt =
+      !hasValidStt &&
+      rawDuration.length > 0 &&
+      !/facebook|messenger|telegram|zalo/i.test(`${rawType} ${rawDuration} ${rawWarranty}`) &&
+      (price !== null || /full|tháng|năm|ngày|bh/i.test(rawWarranty));
+
+    if (!hasValidStt && !looksLikeProductWithoutStt) {
+      // Kiểm tra xem có phải dòng thông báo cuối bảng không (VD: "CÓ NHIỀU SẢN PHẨM KHÔNG UP INBOX MÌNH BÁO GIÁ NHÉ")
+      if (
+        rawName &&
+        !rawDuration &&
+        !/thông tin liên hệ|facebook|messenger|telegram/i.test(`${rawName} ${rawType}`)
+      ) {
+        notice = rawName;
+      }
+      continue;
+    }
+
+    if (rawName) {
+      lastName = rawName;
+      nameGroup++;
+    }
+    if (rawType) {
+      lastType = rawType;
+      typeGroup++;
+    }
+    if (rawWarranty) {
+      lastWarranty = rawWarranty;
+    }
+    if (rawNote) {
+      lastNote = rawNote;
+      noteGroup++;
+    }
+
+    // Cho phép chủ shop tạm ẩn 1 gói trên Sheet bằng cách gõ "Ẩn" ở cột H
+    if (/^(ẩn|an|hide|hidden|0)$/i.test(rawExtra)) {
+      continue;
+    }
+
+    if (!lastName) continue;
+
+    autoStt = hasValidStt ? numericStt : autoStt + 1;
+    const highlight =
+      rawExtra ||
+      (rawDuration.includes('+') ? 'Tặng thêm tháng' : undefined);
+
+    products.push({
+      stt: autoStt,
+      category: classifyProductCategory(lastName),
+      name: lastName,
+      type: lastType || 'Tiêu chuẩn',
+      duration: rawDuration || 'Liên hệ',
+      price,
+      priceLabel,
+      warranty: lastWarranty,
+      note: lastNote,
+      highlight,
+      nameGroup,
+      typeGroup,
+      noteGroup,
+    });
+  }
+
+  if (products.length === 0) {
+    throw new Error('Bảng giá trên Google Sheet hiện chưa có dòng sản phẩm hợp lệ.');
+  }
+
+  return {
+    products,
+    notice: notice || FALLBACK_NOTICE,
+  };
+}
+
+export async function fetchGoogleSheetPricing(sheetUrl: string, signal?: AbortSignal): Promise<SheetPricingPayload> {
+  const endpoint = buildGoogleSheetGvizUrl(sheetUrl, true);
+  if (!endpoint) {
+    throw new Error('Đường dẫn Google Sheet trong cấu hình không hợp lệ.');
+  }
+  const res = await fetch(endpoint, { signal, cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Không thể tải Google Sheet (HTTP ${res.status}). Hãy kiểm tra quyền chia sẻ công khai.`);
+  }
+  const text = await res.text();
+  return parseGoogleSheetGviz(text);
+}
