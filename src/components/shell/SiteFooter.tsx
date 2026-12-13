@@ -1,10 +1,11 @@
-import { Compass, Info, ShieldCheck } from 'lucide-react';
+import { Compass, Info, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SITE_CONFIG } from '../../data/siteConfig';
-import { READY_TOOLS } from '../../registry/tools';
+import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { ContactIconGroup } from '../ui/ContactIcons';
 
 export function SiteFooter() {
+  const { activeTools, siteConfig, syncing, refresh } = useRemoteConfig();
   return (
     <footer className="mt-14 border-t border-slate-200/80 bg-white/70 pb-24 pt-10 text-sm text-slate-500 dark:border-gray-800/80 dark:bg-gray-900/50 dark:text-slate-400 lg:pb-10">
       <div className="mx-auto grid max-w-[1200px] gap-8 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
@@ -36,8 +37,24 @@ export function SiteFooter() {
               <Compass className="h-5 w-5" />
             </Link>
 
-            {READY_TOOLS.map((t) => {
+            {activeTools.map((t) => {
               const Icon = t.icon;
+              if (t.externalUrl) {
+                return (
+                  <a
+                    key={t.slug}
+                    href={t.externalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={t.title}
+                    aria-label={t.title}
+                    style={{ background: `${t.accent}1A`, color: t.accent }}
+                    className="grid h-10 w-10 place-items-center rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:ring-2 hover:ring-blue-500/40"
+                  >
+                    <Icon className="h-5 w-5" />
+                  </a>
+                );
+              }
               return (
                 <Link
                   key={t.slug}
@@ -67,15 +84,27 @@ export function SiteFooter() {
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200">
             Liên hệ hỗ trợ
           </h3>
-          <p className="mt-3 text-xs">Giờ làm việc: {SITE_CONFIG.contacts.supportHours}</p>
+          <p className="mt-3 text-xs">Giờ làm việc: {siteConfig.contacts.supportHours}</p>
           <div className="mt-3">
             <ContactIconGroup />
           </div>
         </div>
       </div>
 
-      <div className="mx-auto mt-8 max-w-[1200px] border-t border-slate-100 px-4 pt-5 text-center text-xs text-slate-400 dark:border-gray-800 sm:px-6">
-        © {new Date().getFullYear()} {SITE_CONFIG.name}. Nền tảng công cụ tiện ích &amp; sản phẩm số.
+      <div className="mx-auto mt-8 flex max-w-[1200px] flex-wrap items-center justify-center gap-3 border-t border-slate-100 px-4 pt-5 text-center text-xs text-slate-400 dark:border-gray-800 sm:px-6">
+        <span>
+          © {new Date().getFullYear()} {SITE_CONFIG.name}. Nền tảng công cụ tiện ích &amp; sản phẩm số.
+        </span>
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={syncing}
+          title="Đồng bộ lại cấu hình từ Google Sheet"
+          className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-slate-400 transition hover:bg-slate-100 hover:text-blue-600 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-blue-400"
+        >
+          <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
+          {syncing ? 'Đang đồng bộ...' : 'Làm mới cấu hình'}
+        </button>
       </div>
     </footer>
   );

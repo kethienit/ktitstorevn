@@ -2,19 +2,22 @@ import { ArrowRight, ChevronRight, Home, Star } from 'lucide-react';
 import { Suspense, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { SeoHead } from '../components/ui/SeoHead';
-import { READY_TOOLS, TOOL_CATEGORIES, type ToolDefinition } from '../registry/tools';
+import { useRemoteConfig } from '../hooks/useRemoteConfig';
+import type { ResolvedTool } from '../lib/remoteConfig';
+import { TOOL_CATEGORIES } from '../registry/tools';
 
 interface Props {
-  tool: ToolDefinition;
+  tool: ResolvedTool;
   pinned: boolean;
   onTogglePin: (slug: string) => void;
   onVisited: (slug: string) => void;
 }
 
 export default function ToolHostPage({ tool, pinned, onTogglePin, onVisited }: Props) {
+  const { activeTools } = useRemoteConfig();
   const Component = tool.component;
   const cat = TOOL_CATEGORIES[tool.category];
-  const otherTools = READY_TOOLS.filter((t) => t.slug !== tool.slug);
+  const otherTools = activeTools.filter((t) => t.slug !== tool.slug);
 
   useEffect(() => {
     onVisited(tool.slug);

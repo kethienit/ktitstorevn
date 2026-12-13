@@ -15,6 +15,11 @@ export const SITE_CONFIG = {
    */
   pricingSheetUrl:
     'https://docs.google.com/spreadsheets/d/1Xb5YcpWUvQOJFbOm6iCavGu4ziXX-7C3g6bflYZ3e1Y/edit?usp=sharing',
+  /** Link Google Sheet Remote Config (2 tab: Features & Config) điều khiển bật/tắt chức năng từ xa */
+  remoteConfigSheetUrl:
+    'https://docs.google.com/spreadsheets/d/1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g/edit?usp=sharing',
+  /** Thời gian cache Remote Config trên localStorage trước khi tự kiểm tra lại (mili-giây) */
+  remoteConfigTtlMs: 120_000,
   /** Chu kỳ tự động kiểm tra giá mới khi khách đang mở trang (mili-giây) */
   pricingRefreshIntervalMs: 60_000,
   /** Tài khoản nhận thanh toán mặc định của KTIT Store (dùng khi bấm tạo QR trên trang Bảng giá) */

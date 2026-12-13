@@ -1,12 +1,14 @@
-import { ArrowRight, Clock, QrCode, Search, ShieldCheck, ShoppingBag, Sparkles, Star, X, Zap } from 'lucide-react';
+import { ArrowRight, Clock, QrCode, Search, ShieldCheck, ShoppingBag, Sparkles, Star, Wrench, X, Zap } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SeoHead } from '../components/ui/SeoHead';
 import { CATEGORY_ORDER, PRODUCT_CATEGORIES } from '../data/products';
 import { SITE_CONFIG } from '../data/siteConfig';
+import { useRemoteConfig } from '../hooks/useRemoteConfig';
 import { useSheetProducts } from '../hooks/useSheetProducts';
 import { formatInt } from '../lib/format';
-import { TOOLS, TOOL_CATEGORIES, type ToolCategoryId, type ToolDefinition } from '../registry/tools';
+import type { ResolvedTool } from '../lib/remoteConfig';
+import { TOOL_CATEGORIES, type ToolCategoryId } from '../registry/tools';
 
 interface Props {
   isPinned: (slug: string) => boolean;
@@ -18,12 +20,13 @@ function ToolCard({
   pinned,
   onTogglePin,
 }: {
-  tool: ToolDefinition;
+  tool: ResolvedTool;
   pinned: boolean;
   onTogglePin: (slug: string) => void;
 }) {
   const Icon = tool.icon;
-  const ready = tool.status === 'ready';
+  const ready = tool.status === 'active';
+  const maintenance = tool.status === 'maintenance';
   const cat = TOOL_CATEGORIES[tool.category];
 
   const inner = (
@@ -49,7 +52,12 @@ function ToolCard({
                 {tool.badge}
               </span>
             )}
-            {!ready && (
+            {maintenance && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <Wrench className="h-3 w-3" /> Đang bảo trì
+              </span>
+            )}
+            {!ready && !maintenance && (
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-gray-800 dark:text-slate-400">
                 <Clock className="h-3 w-3" /> Sắp ra mắt
               </span>
@@ -96,7 +104,20 @@ function ToolCard({
     </div>
   );
 
-  return ready ? (
+  if (ready && tool.externalUrl) {
+    return (
+      <a
+        href={tool.externalUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="block h-full focus:outline-none"
+      >
+        {inner}
+      </a>
+    );
+  }
+
+  return ready || maintenance ? (
     <Link to={`/${tool.slug}`} className="block h-full focus:outline-none">
       {inner}
     </Link>
@@ -107,24 +128,28 @@ function ToolCard({
 
 export default function HomePage({ isPinned, onTogglePin }: Props) {
   const { products, source } = useSheetProducts();
+  const { visibleTools, siteConfig } = useRemoteConfig();
   const [category, setCategory] = useState<'all' | ToolCategoryId>('all');
   const [query, setQuery] = useState('');
 
   const filteredTools = useMemo(() => {
     const kw = query.trim().toLowerCase();
-    return TOOLS.filter((t) => {
+    return visibleTools.filter((t) => {
       if (category !== 'all' && t.category !== category) return false;
       if (!kw) return true;
       return `${t.title} ${t.description} ${t.keywords}`.toLowerCase().includes(kw);
     });
-  }, [category, query]);
+  }, [category, query, visibleTools]);
 
   const readyList = useMemo(() => {
-    const items = filteredTools.filter((t) => t.status === 'ready');
+    const items = filteredTools.filter((t) => t.status === 'active');
     return [...items].sort((a, b) => Number(isPinned(b.slug)) - Number(isPinned(a.slug)));
   }, [filteredTools, isPinned]);
 
-  const upcomingList = useMemo(() => filteredTools.filter((t) => t.status === 'coming-soon'), [filteredTools]);
+  const upcomingList = useMemo(
+    () => filteredTools.filter((t) => t.status === 'coming_soon' || t.status === 'maintenance'),
+    [filteredTools],
+  );
 
   // Thống kê trực tiếp từ danh sách sản phẩm đồng bộ Google Sheet
   const categoryHighlights = useMemo(() => {
@@ -189,13 +214,25 @@ export default function HomePage({ isPinned, onTogglePin }: Props) {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <Link
-              to="/bang-gia"
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:-translate-y-0.5 hover:bg-blue-700"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Xem Bảng Giá ({products.length} gói)
-            </Link>
+            {siteConfig.priceListUrl && /^https?:\/\//i.test(siteConfig.priceListUrl) ? (
+              <a
+                href={siteConfig.priceListUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:-translate-y-0.5 hover:bg-blue-700"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Xem Bảng Giá ({products.length} gói)
+              </a>
+            ) : (
+              <Link
+                to="/bang-gia"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:-translate-y-0.5 hover:bg-blue-700"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Xem Bảng Giá ({products.length} gói)
+              </Link>
+            )}
             <Link
               to="/tinh-so-dien"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:text-amber-600 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-amber-400 dark:hover:text-amber-400"

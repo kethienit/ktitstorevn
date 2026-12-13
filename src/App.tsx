@@ -1,15 +1,17 @@
+import { Megaphone } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CommandSearch } from './components/shell/CommandSearch';
 import { Navbar } from './components/shell/Navbar';
 import { SiteFooter } from './components/shell/SiteFooter';
+import { ToolStatusScreen } from './components/ui/ToolStatusScreen';
 import { usePinnedTools } from './hooks/usePinnedTools';
+import { useRemoteConfig } from './hooks/useRemoteConfig';
 import { useTheme } from './hooks/useTheme';
 import AboutPage from './pages/AboutPage';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
 import ToolHostPage from './pages/ToolHostPage';
-import { READY_TOOLS } from './registry/tools';
 
 const StandaloneQrPage = lazy(() => import('./pages/StandaloneQrPage'));
 
@@ -17,6 +19,7 @@ function AppRoutes() {
   const location = useLocation();
   const { theme, toggle } = useTheme();
   const { isPinned, togglePin, markVisited } = usePinnedTools();
+  const { allTools, siteConfig } = useRemoteConfig();
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Khi truy cập /tao-ma-vietqr?bank=...&account=... -> chỉ hiển thị duy nhất ảnh QR, không có giao diện web
@@ -48,25 +51,37 @@ function AppRoutes() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {siteConfig.topBannerText && (
+        <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 px-4 py-2 text-center text-xs font-semibold text-white">
+          <span className="inline-flex items-center justify-center gap-1.5">
+            <Megaphone className="h-3.5 w-3.5 shrink-0" />
+            <span>{siteConfig.topBannerText}</span>
+          </span>
+        </div>
+      )}
+
       <Navbar theme={theme} onToggleTheme={toggle} onOpenSearch={() => setSearchOpen(true)} />
 
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 sm:px-6">
         <Routes>
           <Route path="/" element={<HomePage isPinned={isPinned} onTogglePin={togglePin} />} />
-          {READY_TOOLS.map((tool) => (
-            <Route
-              key={tool.slug}
-              path={`/${tool.slug}`}
-              element={
+          {allTools.map((tool) => {
+            const element =
+              tool.status === 'hidden' ? (
+                <NotFoundPage />
+              ) : tool.status === 'maintenance' || tool.status === 'coming_soon' ? (
+                <ToolStatusScreen tool={tool} />
+              ) : (
                 <ToolHostPage
                   tool={tool}
                   pinned={isPinned(tool.slug)}
                   onTogglePin={togglePin}
                   onVisited={markVisited}
                 />
-              }
-            />
-          ))}
+              );
+
+            return <Route key={tool.slug} path={`/${tool.slug}`} element={element} />;
+          })}
           <Route path="/gioi-thieu" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

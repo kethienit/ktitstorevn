@@ -2,9 +2,9 @@ import { ArrowRight, Search, ShoppingBag, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PRODUCT_CATEGORIES } from '../../data/products';
+import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useSheetProducts } from '../../hooks/useSheetProducts';
 import { formatInt } from '../../lib/format';
-import { TOOLS } from '../../registry/tools';
 
 interface Props {
   open: boolean;
@@ -13,6 +13,7 @@ interface Props {
 
 export function CommandSearch({ open, onClose }: Props) {
   const { products } = useSheetProducts();
+  const { visibleTools } = useRemoteConfig();
   const [q, setQ] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -34,9 +35,11 @@ export function CommandSearch({ open, onClose }: Props) {
 
   const matchedTools = useMemo(() => {
     const kw = q.trim().toLowerCase();
-    if (!kw) return TOOLS.filter((t) => t.status === 'ready');
-    return TOOLS.filter((t) => `${t.title} ${t.description} ${t.keywords}`.toLowerCase().includes(kw));
-  }, [q]);
+    if (!kw) return visibleTools.filter((t) => t.status === 'active');
+    return visibleTools.filter((t) =>
+      `${t.title} ${t.description} ${t.keywords}`.toLowerCase().includes(kw),
+    );
+  }, [q, visibleTools]);
 
   const matchedProducts = useMemo(() => {
     const kw = q.trim().toLowerCase();
@@ -90,13 +93,21 @@ export function CommandSearch({ open, onClose }: Props) {
               <ul className="space-y-1">
                 {matchedTools.map((t) => {
                   const Icon = t.icon;
-                  const ready = t.status === 'ready';
+                  const clickable = t.status === 'active' || t.status === 'maintenance';
                   return (
                     <li key={t.slug}>
                       <button
                         type="button"
-                        disabled={!ready}
-                        onClick={() => ready && go(`/${t.slug}`)}
+                        disabled={!clickable}
+                        onClick={() => {
+                          if (!clickable) return;
+                          if (t.externalUrl && t.status === 'active') {
+                            onClose();
+                            window.open(t.externalUrl, '_blank', 'noopener,noreferrer');
+                          } else {
+                            go(`/${t.slug}`);
+                          }
+                        }}
                         className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-55 dark:hover:bg-gray-800"
                       >
                         <span className="flex items-center gap-3">
@@ -115,8 +126,12 @@ export function CommandSearch({ open, onClose }: Props) {
                             </span>
                           </span>
                         </span>
-                        {ready ? (
+                        {t.status === 'active' ? (
                           <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+                        ) : t.status === 'maintenance' ? (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                            Bảo trì
+                          </span>
                         ) : (
                           <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-gray-800">
                             Sắp mở

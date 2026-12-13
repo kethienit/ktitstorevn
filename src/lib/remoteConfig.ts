@@ -1,0 +1,307 @@
+import type { SITE_CONFIG } from '../data/siteConfig';
+import type { ToolDefinition } from '../registry/tools';
+
+export type RemoteFeatureStatus = 'active' | 'hidden' | 'maintenance' | 'coming_soon';
+
+export interface RemoteFeatureOverride {
+  slug: string;
+  status?: RemoteFeatureStatus;
+  /** undefined = giữ mặc định trong code; '' = ẩn nhãn; chuỗi khác = ghi đè nhãn */
+  badge?: string;
+  order?: number;
+  notice?: string;
+}
+
+export type RemoteConfigMap = Record<string, string>;
+
+export interface RemoteConfigPayload {
+  features: Record<string, RemoteFeatureOverride>;
+  config: RemoteConfigMap;
+}
+
+export interface ResolvedTool extends Omit<ToolDefinition, 'status'> {
+  status: RemoteFeatureStatus;
+  notice?: string;
+  /** Nếu đặt price_list_url là link ngoài (https://...), mục Bảng giá sẽ mở sang link này */
+  externalUrl?: string;
+}
+
+export interface ResolvedSiteConfig {
+  pricingSheetUrl: string;
+  priceListUrl: string;
+  topBannerText: string;
+  contacts: {
+    zaloPhone: string;
+    zaloUrl: string;
+    facebookUrl: string;
+    messengerUrl: string;
+    telegramHandle: string;
+    telegramUrl: string;
+    supportHours: string;
+  };
+}
+
+interface GvizCell {
+  v?: string | number | boolean | null;
+  f?: string | null;
+}
+
+interface GvizRow {
+  c?: Array<GvizCell | null>;
+}
+
+interface GvizResponse {
+  status?: string;
+  table?: {
+    cols?: Array<{ label?: string }>;
+    rows?: GvizRow[];
+  };
+}
+
+const VALID_STATUSES = new Set<RemoteFeatureStatus>([
+  'active',
+  'hidden',
+  'maintenance',
+  'coming_soon',
+]);
+
+export function isSafeUrl(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function isExternalHttpUrl(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Tạo URL Google Visualization JSON theo tên Tab (VD: "Features", "Config").
+ */
+export function buildSheetTabGvizUrl(
+  sheetUrl: string,
+  tabName: string,
+  bustCache = true,
+): string | null {
+  const match = sheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (!match) return null;
+  const id = match[1];
+  const params = new URLSearchParams({
+    tqx: 'out:json',
+    sheet: tabName,
+  });
+  if (bustCache) params.set('_ts', String(Date.now()));
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?${params.toString()}`;
+}
+
+function cellToString(cell: GvizCell | null | undefined): string {
+  if (!cell || (cell.v === null && cell.v === undefined && !cell.f)) return '';
+  if (typeof cell.v === 'string') return cell.v.trim();
+  if (typeof cell.v === 'number') return String(cell.v);
+  if (typeof cell.v === 'boolean') return cell.v ? 'true' : 'false';
+  if (typeof cell.f === 'string') return cell.f.trim();
+  return '';
+}
+
+function parseGvizJson(rawText: string): GvizResponse {
+  const start = rawText.indexOf('{');
+  const end = rawText.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('Phản hồi Google Sheet không đúng định dạng gviz JSON.');
+  }
+  const parsed = JSON.parse(rawText.slice(start, end + 1)) as GvizResponse;
+  if (parsed.status !== 'ok' || !Array.isArray(parsed.table?.rows)) {
+    throw new Error('Không đọc được dữ liệu bảng từ Google Sheet.');
+  }
+  return parsed;
+}
+
+/**
+ * Parse tab `Features` (cột: slug | status | badge | order | notice).
+ */
+export function parseFeaturesGviz(rawText: string): Record<string, RemoteFeatureOverride> {
+  const parsed = parseGvizJson(rawText);
+  const rows = parsed.table?.rows ?? [];
+  const result: Record<string, RemoteFeatureOverride> = {};
+
+  for (const row of rows) {
+    const cells = row.c ?? [];
+    const slug = cellToString(cells[0]).toLowerCase();
+    if (!slug || slug === 'slug') continue;
+
+    const rawStatus = cellToString(cells[1]).toLowerCase().replace(/-/g, '_');
+    const status = VALID_STATUSES.has(rawStatus as RemoteFeatureStatus)
+      ? (rawStatus as RemoteFeatureStatus)
+      : undefined;
+
+    const rawBadge = cellToString(cells[2]);
+    let badge: string | undefined;
+    if (rawBadge) {
+      badge = rawBadge.toLowerCase() === 'none' || rawBadge === '-' ? '' : rawBadge;
+    }
+
+    const rawOrder = cellToString(cells[3]);
+    const parsedOrder = rawOrder !== '' ? Number(rawOrder) : NaN;
+    const order = Number.isFinite(parsedOrder) ? parsedOrder : undefined;
+
+    const notice = cellToString(cells[4]) || undefined;
+
+    result[slug] = {
+      slug,
+      ...(status !== undefined ? { status } : {}),
+      ...(badge !== undefined ? { badge } : {}),
+      ...(order !== undefined ? { order } : {}),
+      ...(notice !== undefined ? { notice } : {}),
+    };
+  }
+
+  return result;
+}
+
+/**
+ * Parse tab `Config` (cột: key | value | description).
+ */
+export function parseConfigGviz(rawText: string): RemoteConfigMap {
+  const parsed = parseGvizJson(rawText);
+  const rows = parsed.table?.rows ?? [];
+  const result: RemoteConfigMap = {};
+
+  for (const row of rows) {
+    const cells = row.c ?? [];
+    const key = cellToString(cells[0]).toLowerCase();
+    if (!key || key === 'key') continue;
+    const value = cellToString(cells[1]);
+    result[key] = value;
+  }
+
+  return result;
+}
+
+export async function fetchRemoteConfigFromSheet(sheetUrl: string): Promise<RemoteConfigPayload> {
+  const featuresUrl = buildSheetTabGvizUrl(sheetUrl, 'Features', true);
+  const configUrl = buildSheetTabGvizUrl(sheetUrl, 'Config', true);
+  if (!featuresUrl || !configUrl) {
+    throw new Error('Link Google Sheet Remote Config không hợp lệ.');
+  }
+
+  const [featuresRes, configRes] = await Promise.allSettled([
+    fetch(featuresUrl, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
+    fetch(configUrl, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }),
+  ]);
+
+  if (featuresRes.status === 'rejected' && configRes.status === 'rejected') {
+    throw new Error('Không thể kết nối tới Google Sheet Remote Config.');
+  }
+
+  const features =
+    featuresRes.status === 'fulfilled' ? parseFeaturesGviz(featuresRes.value) : {};
+  const config =
+    configRes.status === 'fulfilled' ? parseConfigGviz(configRes.value) : {};
+
+  return { features, config };
+}
+
+function defaultStatusOf(tool: ToolDefinition): RemoteFeatureStatus {
+  return tool.status === 'ready' ? 'active' : 'coming_soon';
+}
+
+/**
+ * Hợp nhất danh bạ công cụ mặc định trong code với cấu hình từ Google Sheet.
+ */
+export function mergeToolsWithRemoteConfig(
+  baseTools: ToolDefinition[],
+  remoteFeatures: Record<string, RemoteFeatureOverride>,
+  remoteConfig: RemoteConfigMap,
+): {
+  allTools: ResolvedTool[];
+  visibleTools: ResolvedTool[];
+  activeTools: ResolvedTool[];
+} {
+  const rawPriceListUrl = remoteConfig.price_list_url?.trim();
+  const externalPriceUrl = isExternalHttpUrl(rawPriceListUrl) ? rawPriceListUrl : undefined;
+
+  const indexed = baseTools.map((tool, baseIndex) => {
+    const ov = remoteFeatures[tool.slug];
+    const status: RemoteFeatureStatus = ov?.status ?? defaultStatusOf(tool);
+    const badge = ov?.badge !== undefined ? (ov.badge || undefined) : tool.badge;
+    const order = ov?.order !== undefined ? ov.order : 1000 + baseIndex;
+
+    const resolved: ResolvedTool = {
+      ...tool,
+      status,
+      badge,
+      notice: ov?.notice,
+      externalUrl: tool.slug === 'bang-gia' ? externalPriceUrl : undefined,
+    };
+
+    return { resolved, order, baseIndex };
+  });
+
+  indexed.sort((a, b) => (a.order !== b.order ? a.order - b.order : a.baseIndex - b.baseIndex));
+
+  const allTools = indexed.map((x) => x.resolved);
+  const visibleTools = allTools.filter((t) => t.status !== 'hidden');
+  const activeTools = allTools.filter((t) => t.status === 'active');
+
+  return { allTools, visibleTools, activeTools };
+}
+
+/**
+ * Hợp nhất cấu hình chung SITE_CONFIG với tab `Config` từ Google Sheet.
+ */
+export function mergeSiteConfig(
+  base: typeof SITE_CONFIG,
+  remoteConfig: RemoteConfigMap,
+): ResolvedSiteConfig {
+  const pricingSheetUrl = isExternalHttpUrl(remoteConfig.pricing_sheet_url)
+    ? remoteConfig.pricing_sheet_url.trim()
+    : base.pricingSheetUrl;
+
+  const priceListUrl = isSafeUrl(remoteConfig.price_list_url)
+    ? remoteConfig.price_list_url.trim()
+    : '';
+
+  const topBannerText = remoteConfig.top_banner_text?.trim() ?? '';
+
+  return {
+    pricingSheetUrl,
+    priceListUrl,
+    topBannerText,
+    contacts: {
+      zaloPhone: base.contacts.zaloPhone,
+      zaloUrl: isExternalHttpUrl(remoteConfig.zalo_url)
+        ? remoteConfig.zalo_url.trim()
+        : base.contacts.zaloUrl,
+      facebookUrl: isExternalHttpUrl(remoteConfig.facebook_url)
+        ? remoteConfig.facebook_url.trim()
+        : base.contacts.facebookUrl,
+      messengerUrl: isExternalHttpUrl(remoteConfig.messenger_url)
+        ? remoteConfig.messenger_url.trim()
+        : base.contacts.messengerUrl,
+      telegramHandle: base.contacts.telegramHandle,
+      telegramUrl: isExternalHttpUrl(remoteConfig.telegram_url)
+        ? remoteConfig.telegram_url.trim()
+        : base.contacts.telegramUrl,
+      supportHours: remoteConfig.support_hours?.trim() || base.contacts.supportHours,
+    },
+  };
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { FALLBACK_NOTICE, FALLBACK_PRODUCTS, type DigitalProduct } from '../data/products';
 import { SITE_CONFIG } from '../data/siteConfig';
 import { fetchGoogleSheetPricing } from '../lib/googleSheetPricing';
+import { getCurrentPricingSheetUrl } from './useRemoteConfig';
 
 const CACHE_KEY = 'ktit:sheet-pricing:v2';
 
@@ -65,11 +66,12 @@ function setState(patch: Partial<SheetStoreState>) {
 }
 
 export async function refreshSheetPricing(): Promise<void> {
-  if (!SITE_CONFIG.pricingSheetUrl) return;
+  const sheetUrl = getCurrentPricingSheetUrl();
+  if (!sheetUrl) return;
   if (inflight) return inflight;
 
   setState({ syncing: true, error: null });
-  inflight = fetchGoogleSheetPricing(SITE_CONFIG.pricingSheetUrl)
+  inflight = fetchGoogleSheetPricing(sheetUrl)
     .then((payload) => {
       const now = Date.now();
       setState({

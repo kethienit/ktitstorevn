@@ -2,12 +2,12 @@ import { ChevronDown, Compass, Info, Menu, Search, Sparkles, X } from 'lucide-re
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { SITE_CONFIG } from '../../data/siteConfig';
+import { useRemoteConfig } from '../../hooks/useRemoteConfig';
+import type { ResolvedTool } from '../../lib/remoteConfig';
 import {
   TOOL_CATEGORIES,
-  TOOLS,
   type ToolCategory,
   type ToolCategoryId,
-  type ToolDefinition,
 } from '../../registry/tools';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
@@ -19,13 +19,14 @@ interface Props {
 
 interface CategoryGroup {
   category: ToolCategory;
-  tools: ToolDefinition[];
+  tools: ResolvedTool[];
 }
 
 const CLOSE_DELAY_MS = 120;
 
 export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
   const location = useLocation();
+  const { visibleTools } = useRemoteConfig();
   const headerRef = useRef<HTMLElement>(null);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -33,24 +34,24 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({});
 
-  // Nguồn dữ liệu động: tự động gom nhóm trực tiếp từ TOOL_CATEGORIES và TOOLS
+  // Nguồn dữ liệu động: tự động gom nhóm trực tiếp từ TOOL_CATEGORIES và Remote Config
   const categoryGroups = useMemo<CategoryGroup[]>(() => {
     const categories = Object.values(TOOL_CATEGORIES);
     return categories
       .map((category) => ({
         category,
-        tools: TOOLS.filter((t) => t.category === category.id),
+        tools: visibleTools.filter((t) => t.category === category.id),
       }))
       .filter((group) => group.tools.length > 0);
-  }, []);
+  }, [visibleTools]);
 
   // Xác định danh mục chứa công cụ đang mở
   const activeCategoryId = useMemo<ToolCategoryId | null>(() => {
     const slug = location.pathname.replace(/^\/+/, '').split('/')[0];
     if (!slug) return null;
-    const found = TOOLS.find((t) => t.slug === slug);
+    const found = visibleTools.find((t) => t.slug === slug);
     return found ? found.category : null;
-  }, [location.pathname]);
+  }, [location.pathname, visibleTools]);
 
   // Đóng dropdown & mobile menu khi chuyển trang
   useEffect(() => {
@@ -222,7 +223,8 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                     >
                       {tools.map((tool) => {
                         const Icon = tool.icon;
-                        const isComingSoon = tool.status === 'coming-soon';
+                        const isComingSoon = tool.status === 'coming_soon';
+                        const isMaintenance = tool.status === 'maintenance';
                         const isToolActive = location.pathname === `/${tool.slug}`;
 
                         if (isComingSoon) {
@@ -251,18 +253,8 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                           );
                         }
 
-                        return (
-                          <Link
-                            key={tool.slug}
-                            to={`/${tool.slug}`}
-                            role="menuitem"
-                            onClick={() => setOpenCategory(null)}
-                            className={`group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                              isToolActive
-                                ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
-                                : 'text-slate-700 hover:bg-slate-100/90 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-gray-800 dark:hover:text-white'
-                            }`}
-                          >
+                        const itemContent = (
+                          <>
                             <span className="flex min-w-0 items-center gap-2.5">
                               <span
                                 className="grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-transform duration-150 group-hover:scale-105"
@@ -273,7 +265,11 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                               <span className="truncate font-medium">{tool.shortTitle}</span>
                             </span>
 
-                            {tool.badge && (
+                            {isMaintenance ? (
+                              <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-600 dark:text-amber-400">
+                                Bảo trì
+                              </span>
+                            ) : tool.badge ? (
                               <span
                                 className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                                   tool.badge === 'Mới'
@@ -285,7 +281,41 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                               >
                                 {tool.badge}
                               </span>
-                            )}
+                            ) : null}
+                          </>
+                        );
+
+                        const itemClass = `group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                          isToolActive
+                            ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+                            : 'text-slate-700 hover:bg-slate-100/90 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-gray-800 dark:hover:text-white'
+                        }`;
+
+                        if (tool.externalUrl && !isMaintenance) {
+                          return (
+                            <a
+                              key={tool.slug}
+                              href={tool.externalUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              role="menuitem"
+                              onClick={() => setOpenCategory(null)}
+                              className={itemClass}
+                            >
+                              {itemContent}
+                            </a>
+                          );
+                        }
+
+                        return (
+                          <Link
+                            key={tool.slug}
+                            to={`/${tool.slug}`}
+                            role="menuitem"
+                            onClick={() => setOpenCategory(null)}
+                            className={itemClass}
+                          >
+                            {itemContent}
                           </Link>
                         );
                       })}
@@ -387,7 +417,8 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                     <ul className="space-y-0.5 border-t border-slate-200/70 bg-white p-1.5 dark:border-gray-800 dark:bg-gray-900">
                       {tools.map((tool) => {
                         const Icon = tool.icon;
-                        const isComingSoon = tool.status === 'coming-soon';
+                        const isComingSoon = tool.status === 'coming_soon';
+                        const isMaintenance = tool.status === 'maintenance';
                         const isToolActive = location.pathname === `/${tool.slug}`;
 
                         if (isComingSoon) {
@@ -414,40 +445,64 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
                           );
                         }
 
+                        const mobileLinkClass = `flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+                          isToolActive
+                            ? 'bg-blue-50 font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'
+                            : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-800'
+                        }`;
+
+                        const mobileContent = (
+                          <>
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
+                                style={{ backgroundColor: `${tool.accent}1A`, color: tool.accent }}
+                              >
+                                <Icon className="h-4 w-4" />
+                              </span>
+                              <span className="truncate font-medium">{tool.shortTitle}</span>
+                            </span>
+                            {isMaintenance ? (
+                              <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold leading-none text-amber-600 dark:text-amber-400">
+                                Bảo trì
+                              </span>
+                            ) : tool.badge ? (
+                              <span
+                                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                  tool.badge === 'Mới'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                    : tool.badge === 'Nổi bật'
+                                      ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                }`}
+                              >
+                                {tool.badge}
+                              </span>
+                            ) : null}
+                          </>
+                        );
+
                         return (
                           <li key={tool.slug}>
-                            <Link
-                              to={`/${tool.slug}`}
-                              onClick={() => setMobileOpen(false)}
-                              className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                                isToolActive
-                                  ? 'bg-blue-50 font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'
-                                  : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-800'
-                              }`}
-                            >
-                              <span className="flex min-w-0 items-center gap-2.5">
-                                <span
-                                  className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
-                                  style={{ backgroundColor: `${tool.accent}1A`, color: tool.accent }}
-                                >
-                                  <Icon className="h-4 w-4" />
-                                </span>
-                                <span className="truncate font-medium">{tool.shortTitle}</span>
-                              </span>
-                              {tool.badge && (
-                                <span
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                                    tool.badge === 'Mới'
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                      : tool.badge === 'Nổi bật'
-                                        ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                  }`}
-                                >
-                                  {tool.badge}
-                                </span>
-                              )}
-                            </Link>
+                            {tool.externalUrl && !isMaintenance ? (
+                              <a
+                                href={tool.externalUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => setMobileOpen(false)}
+                                className={mobileLinkClass}
+                              >
+                                {mobileContent}
+                              </a>
+                            ) : (
+                              <Link
+                                to={`/${tool.slug}`}
+                                onClick={() => setMobileOpen(false)}
+                                className={mobileLinkClass}
+                              >
+                                {mobileContent}
+                              </Link>
+                            )}
                           </li>
                         );
                       })}
