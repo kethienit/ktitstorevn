@@ -171,6 +171,25 @@ export function computeRenewalDates(
 }
 
 /**
+ * Tính ngày hết hạn dựa trên ô Ngày mua người dùng đang nhập:
+ * - Nếu Ngày mua hợp lệ (dd-mm-yyyy): giữ nguyên Ngày mua đó và cộng thêm `months` tháng.
+ * - Nếu Ngày mua trống hoặc sai định dạng: lấy hôm nay làm mốc.
+ */
+export function computeExpireDateFromBuyDate(
+  buyDateStr: string | undefined,
+  months: number,
+  now: Date = new Date(),
+): { buyDate: string; expireDate: string } {
+  const parsedBuy = parseDdMmYyyy(buyDateStr);
+  const anchor = parsedBuy ?? startOfDay(now);
+  const nextExp = addCalendarMonths(anchor, months);
+  return {
+    buyDate: parsedBuy ? buyDateStr!.trim() : formatDdMmYyyy(anchor),
+    expireDate: formatDdMmYyyy(nextExp),
+  };
+}
+
+/**
  * Quy đổi số gọn trên Sheet (VD: 100 -> 100.000đ, 360 -> 360.000đ) sang VNĐ chuẩn.
  * Nếu số đã nhập dạng đầy đủ (>= 10.000) thì giữ nguyên.
  */

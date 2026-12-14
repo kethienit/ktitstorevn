@@ -42,6 +42,36 @@ import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types'
 type StatusFilter = 'all' | 'expiring' | 'expired' | 'empty';
 type ViewLayout = 'groups' | 'flat';
 
+const TAB_BRAND_STYLES: Record<
+  ServiceTabName,
+  { active: string; inactive: string; dot: string; badgeActive: string }
+> = {
+  'YTB VN': {
+    active:
+      'bg-red-50 text-red-600 shadow-sm ring-1 ring-red-200 dark:bg-red-500/20 dark:text-red-300 dark:ring-red-500/40',
+    inactive:
+      'text-red-600/75 hover:bg-red-500/10 hover:text-red-600 dark:text-red-400/75 dark:hover:text-red-300',
+    dot: 'bg-red-500',
+    badgeActive: 'bg-red-100 text-red-700 dark:bg-red-500/30 dark:text-red-200',
+  },
+  'GG One': {
+    active:
+      'bg-blue-50 text-blue-600 shadow-sm ring-1 ring-blue-200 dark:bg-sky-500/20 dark:text-sky-300 dark:ring-sky-500/40',
+    inactive:
+      'text-blue-600/75 hover:bg-blue-500/10 hover:text-blue-600 dark:text-sky-400/75 dark:hover:text-sky-300',
+    dot: 'bg-blue-500 dark:bg-sky-400',
+    badgeActive: 'bg-blue-100 text-blue-700 dark:bg-sky-500/30 dark:text-sky-200',
+  },
+  'Office 365': {
+    active:
+      'bg-orange-50 text-orange-600 shadow-sm ring-1 ring-orange-200 dark:bg-orange-500/20 dark:text-orange-300 dark:ring-orange-500/40',
+    inactive:
+      'text-orange-600/75 hover:bg-orange-500/10 hover:text-orange-600 dark:text-orange-400/75 dark:hover:text-orange-300',
+    dot: 'bg-orange-500',
+    badgeActive: 'bg-orange-100 text-orange-700 dark:bg-orange-500/30 dark:text-orange-200',
+  },
+};
+
 export default function AdminPage() {
   const { siteConfig, refresh: refreshRemoteConfig } = useRemoteConfig();
   const { theme, setTheme } = useTheme();
@@ -421,9 +451,10 @@ export default function AdminPage() {
         {/* Service Tabs + Search + Filter + View Mode */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+            <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
               {SERVICE_TABS.map((tab) => {
                 const active = activeTab === tab;
+                const style = TAB_BRAND_STYLES[tab];
                 const count = records.filter((r) => r.tab === tab && r.customer.trim()).length;
                 return (
                   <button
@@ -431,13 +462,18 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => setActiveTab(tab)}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                      active ? style.active : style.inactive
                     }`}
                   >
+                    <span className={`h-2 w-2 rounded-full ${style.dot}`} />
                     <span>{tab}</span>
-                    <span className="num rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-white/10 dark:text-zinc-300">
+                    <span
+                      className={`num rounded-full px-1.5 py-0.5 text-[10px] ${
+                        active
+                          ? style.badgeActive
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
                       {count}
                     </span>
                   </button>

@@ -1,12 +1,14 @@
 import { Sparkles, UserPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
+  computeExpireDateFromBuyDate,
   computeRenewalDates,
   formatDdMmYyyy,
   formatPlanFromMonths,
   formatShortPriceVnd,
   isLifetimePlan,
   normalizeSheetPlan,
+  parseDdMmYyyy,
   parsePlanToMonths,
   SHEET_PLAN_OPTIONS,
 } from '../lib/customerLogic';
@@ -53,7 +55,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
   const lifetimeActive = isLifetimePlan(plan);
 
   const handleQuickPlan = (m: number) => {
-    const next = computeRenewalDates(undefined, m);
+    const next = computeExpireDateFromBuyDate(buyDate, m);
     setPlan(formatPlanFromMonths(m));
     setBuyDate(next.buyDate);
     setExpireDate(next.expireDate);
@@ -67,8 +69,19 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
     }
     const months = parsePlanToMonths(nextPlan);
     if (months !== null) {
-      const next = computeRenewalDates(undefined, months);
+      const next = computeExpireDateFromBuyDate(buyDate, months);
       setBuyDate(next.buyDate);
+      setExpireDate(next.expireDate);
+    }
+  };
+
+  const handleBuyDateChange = (nextBuyDate: string) => {
+    setBuyDate(nextBuyDate);
+    if (isLifetimePlan(plan)) return;
+    if (!parseDdMmYyyy(nextBuyDate)) return;
+    const months = parsePlanToMonths(plan);
+    if (months !== null) {
+      const next = computeExpireDateFromBuyDate(nextBuyDate, months);
       setExpireDate(next.expireDate);
     }
   };
@@ -216,7 +229,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
               <input
                 type="text"
                 value={buyDate}
-                onChange={(e) => setBuyDate(e.target.value)}
+                onChange={(e) => handleBuyDateChange(e.target.value)}
                 className="num w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               />
             </div>

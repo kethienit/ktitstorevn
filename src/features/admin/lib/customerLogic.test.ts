@@ -4,6 +4,7 @@ import {
   buildRenewalReminderMessage,
   classifyCustomerBucket,
   computeDashboardStats,
+  computeExpireDateFromBuyDate,
   computeRemainingDays,
   computeRenewalDates,
   extractContactUrl,
@@ -60,6 +61,16 @@ describe('Admin CRM Customer Logic', () => {
     // Expired customer: starts from today (14-12-2026 + 1 month -> 14-01-2027)
     const expiredRenew = computeRenewalDates('10-12-2026', 1, NOW);
     expect(expiredRenew).toEqual({ buyDate: '14-12-2026', expireDate: '14-01-2027' });
+
+    // Custom buy date preserved when picking 12T / 6T
+    expect(computeExpireDateFromBuyDate('01-11-2026', 12, NOW)).toEqual({
+      buyDate: '01-11-2026',
+      expireDate: '01-11-2027',
+    });
+    expect(computeExpireDateFromBuyDate('', 6, NOW)).toEqual({
+      buyDate: '14-12-2026',
+      expireDate: '14-06-2027',
+    });
   });
 
   it('normalizes shorthand thousand prices (100 -> 100.000, 360 -> 360.000) and full VND', () => {
