@@ -108,4 +108,22 @@ describe('Remote Config (Google Sheet Features & Config)', () => {
     expect(pricingTool.badge).toBe('SALE');
     expect(pricingTool.externalUrl).toBe('https://docs.google.com/spreadsheets/d/abc/edit');
   });
+
+  it('validates admin_path, admin_user, and admin_api_url safely without colliding with tool slugs', () => {
+    const valid = mergeSiteConfig(SITE_CONFIG, {
+      admin_path: 'quan-tri-ktit',
+      admin_user: 'kethienit',
+      admin_api_url: 'https://script.google.com/macros/s/abc123/exec',
+    });
+    expect(valid.adminPath).toBe('/quan-tri-ktit');
+    expect(valid.adminUser).toBe('kethienit');
+    expect(valid.adminApiUrl).toBe('https://script.google.com/macros/s/abc123/exec');
+
+    const colliding = mergeSiteConfig(SITE_CONFIG, {
+      admin_path: '/bang-gia',
+      admin_api_url: 'javascript:alert(1)',
+    });
+    expect(colliding.adminPath).toBe('/admin-panel');
+    expect(colliding.adminApiUrl).toBe('');
+  });
 });

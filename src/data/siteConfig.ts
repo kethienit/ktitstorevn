@@ -10,11 +10,11 @@ export const SITE_CONFIG = {
     'Kho công cụ tiện ích trực tuyến miễn phí kết hợp cung cấp 50+ gói tài khoản, sản phẩm số chính hãng (YouTube, Netflix, Spotify, ChatGPT, Gemini, Canva, CapCut, Google One, Office 365...) bảo hành Full-time.',
   warrantyBadge: 'Bảo hành FULL-TIME 1 đổi 1',
   /**
-   * Link Google Sheet bảng giá trực tiếp (chế độ: Bất kỳ ai có đường liên kết đều có thể xem).
+   * Link Google Sheet bảng giá trực tiếp (tab "Bảng Giá" gid=1352102384).
    * Có thể dán nguyên link trình duyệt (.../edit?usp=sharing hoặc có kèm #gid=...).
    */
   pricingSheetUrl:
-    'https://docs.google.com/spreadsheets/d/1Xb5YcpWUvQOJFbOm6iCavGu4ziXX-7C3g6bflYZ3e1Y/edit?usp=sharing',
+    'https://docs.google.com/spreadsheets/d/1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g/edit#gid=1352102384',
   /** Link Google Sheet Remote Config (2 tab: Features & Config) điều khiển bật/tắt chức năng từ xa */
   remoteConfigSheetUrl:
     'https://docs.google.com/spreadsheets/d/1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g/edit?usp=sharing',
@@ -39,5 +39,11 @@ export const SITE_CONFIG = {
     telegramHandle: 'kethienit',
     telegramUrl: 'https://t.me/kethienit',
     supportHours: '08:00 – 23:00 hằng ngày',
+  },
+  /** Cấu hình mặc định trang Quản trị Khách hàng (Admin CRM) — có thể ghi đè từ tab Config trên Sheet */
+  admin: {
+    path: '/admin-panel',
+    user: 'admin',
+    apiUrl: '',
   },
 } as const;

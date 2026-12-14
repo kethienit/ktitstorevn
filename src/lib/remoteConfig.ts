@@ -30,6 +30,10 @@ export interface ResolvedSiteConfig {
   pricingSheetUrl: string;
   priceListUrl: string;
   topBannerText: string;
+  orderCopyTemplate: string;
+  adminPath: string;
+  adminUser: string;
+  adminApiUrl: string;
   contacts: {
     zaloPhone: string;
     zaloUrl: string;
@@ -265,6 +269,40 @@ export function mergeToolsWithRemoteConfig(
   return { allTools, visibleTools, activeTools };
 }
 
+const RESERVED_ADMIN_PATHS = new Set([
+  '/',
+  '/gioi-thieu',
+  '/bang-gia',
+  '/tinh-so-dien',
+  '/tinh-tien-nuoc',
+  '/lich-am-duong',
+  '/mo-phong-mach-dien',
+  '/tao-ma-vietqr',
+  '/doc-so-tien-ngoai-te',
+  '/tinh-tra-gop',
+  '/tinh-lai-kep',
+  '/tao-ma-qr',
+  '/so-sanh-gia',
+  '/kiem-tra-go-phim',
+  '/lay-ma-mau',
+]);
+
+export function normalizeAdminPath(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  const cleaned = withSlash.replace(/\/+$/, '');
+  if (!/^\/[a-zA-Z0-9_-]{2,60}$/.test(cleaned)) return fallback;
+  if (RESERVED_ADMIN_PATHS.has(cleaned.toLowerCase())) return fallback;
+  return cleaned;
+}
+
+function cleanConfigUrl(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+}
+
 /**
  * Hợp nhất cấu hình chung SITE_CONFIG với tab `Config` từ Google Sheet.
  */
@@ -272,20 +310,29 @@ export function mergeSiteConfig(
   base: typeof SITE_CONFIG,
   remoteConfig: RemoteConfigMap,
 ): ResolvedSiteConfig {
-  const pricingSheetUrl = isExternalHttpUrl(remoteConfig.pricing_sheet_url)
-    ? remoteConfig.pricing_sheet_url.trim()
+  const cleanPricingSheet = cleanConfigUrl(remoteConfig.pricing_sheet_url);
+  const pricingSheetUrl = isExternalHttpUrl(cleanPricingSheet)
+    ? cleanPricingSheet
     : base.pricingSheetUrl;
 
-  const priceListUrl = isSafeUrl(remoteConfig.price_list_url)
-    ? remoteConfig.price_list_url.trim()
-    : '';
+  const cleanPriceList = cleanConfigUrl(remoteConfig.price_list_url);
+  const priceListUrl = isSafeUrl(cleanPriceList) ? cleanPriceList : '';
 
   const topBannerText = remoteConfig.top_banner_text?.trim() ?? '';
+  const orderCopyTemplate = remoteConfig.order_copy_template?.trim() ?? '';
+  const adminPath = normalizeAdminPath(remoteConfig.admin_path, base.admin.path);
+  const adminUser = remoteConfig.admin_user?.trim() || base.admin.user;
+  const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
+  const adminApiUrl = isExternalHttpUrl(cleanAdminApi) ? cleanAdminApi : base.admin.apiUrl;
 
   return {
     pricingSheetUrl,
     priceListUrl,
     topBannerText,
+    orderCopyTemplate,
+    adminPath,
+    adminUser,
+    adminApiUrl,
     contacts: {
       zaloPhone: base.contacts.zaloPhone,
       zaloUrl: isExternalHttpUrl(remoteConfig.zalo_url)

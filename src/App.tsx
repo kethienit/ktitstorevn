@@ -14,10 +14,11 @@ import NotFoundPage from './pages/NotFoundPage';
 import ToolHostPage from './pages/ToolHostPage';
 
 const StandaloneQrPage = lazy(() => import('./pages/StandaloneQrPage'));
+const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 
 function AppRoutes() {
   const location = useLocation();
-  const { theme, toggle } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { isPinned, togglePin, markVisited } = usePinnedTools();
   const { allTools, siteConfig } = useRemoteConfig();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -29,8 +30,12 @@ function AppRoutes() {
     Boolean(params.get('bank')) &&
     Boolean(params.get('account') || params.get('acc'));
 
+  const isAdminRoute =
+    location.pathname.replace(/\/+$/, '').toLowerCase() ===
+    siteConfig.adminPath.replace(/\/+$/, '').toLowerCase();
+
   useEffect(() => {
-    if (isStandaloneQr) return;
+    if (isStandaloneQr || isAdminRoute) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -39,12 +44,27 @@ function AppRoutes() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStandaloneQr]);
+  }, [isStandaloneQr, isAdminRoute]);
 
   if (isStandaloneQr) {
     return (
       <Suspense fallback={null}>
         <StandaloneQrPage />
+      </Suspense>
+    );
+  }
+
+  // Trang Quản trị Khách hàng (Admin CRM) — hoàn toàn ẩn khỏi Navbar, Footer và Ctrl+K
+  if (isAdminRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center text-sm font-medium text-slate-400">
+            Đang tải trang quản trị...
+          </div>
+        }
+      >
+        <AdminPage />
       </Suspense>
     );
   }
@@ -60,7 +80,7 @@ function AppRoutes() {
         </div>
       )}
 
-      <Navbar theme={theme} onToggleTheme={toggle} onOpenSearch={() => setSearchOpen(true)} />
+      <Navbar theme={theme} onSelectTheme={setTheme} onOpenSearch={() => setSearchOpen(true)} />
 
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-6 sm:px-6">
         <Routes>

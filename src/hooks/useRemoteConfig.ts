@@ -9,7 +9,7 @@ import {
 } from '../lib/remoteConfig';
 import { TOOLS } from '../registry/tools';
 
-const CACHE_KEY = 'ktit:remote-config:v1';
+const CACHE_KEY = 'ktit:remote-config:v5';
 
 interface RemoteStoreState {
   features: Record<string, RemoteFeatureOverride>;

@@ -1,0 +1,690 @@
+import {
+  Check,
+  KeyRound,
+  LayoutGrid,
+  List,
+  LogOut,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { SITE_CONFIG } from '../../data/siteConfig';
+import { useRemoteConfig } from '../../hooks/useRemoteConfig';
+import { useTheme } from '../../hooks/useTheme';
+import { CustomerFormDialog } from './components/CustomerFormDialog';
+import { CustomerRow } from './components/CustomerRow';
+import { DashboardCards } from './components/DashboardCards';
+import { LoginForm } from './components/LoginForm';
+import { RenewDialog } from './components/RenewDialog';
+import { useAdminSession } from './hooks/useAdminSession';
+import {
+  adminAddCustomer,
+  AdminApiError,
+  adminChangePassword,
+  adminClearSlot,
+  adminListCustomers,
+  adminLogin,
+  adminRenewCustomer,
+  adminUpdateCustomer,
+} from './lib/adminApi';
+import {
+  buildRenewalReminderMessage,
+  classifyCustomerBucket,
+  computeDashboardStats,
+  groupByFamily,
+} from './lib/customerLogic';
+import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types';
+
+type StatusFilter = 'all' | 'expiring' | 'expired' | 'empty';
+type ViewLayout = 'groups' | 'flat';
+
+export default function AdminPage() {
+  const { siteConfig, refresh: refreshRemoteConfig } = useRemoteConfig();
+  const { theme, setTheme } = useTheme();
+  const { session, saveSession, clearSession } = useAdminSession();
+
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const [records, setRecords] = useState<CustomerRecord[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [savingRowKey, setSavingRowKey] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<ServiceTabName>('YTB VN');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [viewLayout, setViewLayout] = useState<ViewLayout>('groups');
+  const [query, setQuery] = useState('');
+
+  const [renewTarget, setRenewTarget] = useState<{
+    record: CustomerRecord;
+    months: number;
+  } | null>(null);
+  const [formTarget, setFormTarget] = useState<{
+    mode: 'add' | 'edit';
+    record: CustomerRecord;
+  } | null>(null);
+  const [passModalOpen, setPassModalOpen] = useState(false);
+  const [oldPass, setOldPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [passSaving, setPassSaving] = useState(false);
+
+  // Gắn meta noindex, nofollow để công cụ tìm kiếm không lập chỉ mục trang Admin
+  useEffect(() => {
+    document.title = `Admin CRM – ${SITE_CONFIG.name}`;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const created = !meta;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    const prevContent = meta.content;
+    meta.content = 'noindex, nofollow';
+    return () => {
+      if (created && meta) meta.remove();
+      else if (meta) meta.content = prevContent;
+    };
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((cur) => (cur === msg ? null : cur));
+    }, 2800);
+  }, []);
+
+  const handleApiError = useCallback(
+    (err: unknown) => {
+      if (err instanceof AdminApiError && err.code === 'UNAUTHORIZED') {
+        clearSession();
+        setLoginError(err.message);
+        return;
+      }
+      const msg = err instanceof Error ? err.message : 'Đã có lỗi xảy ra.';
+      setListError(msg);
+      showToast(msg);
+    },
+    [clearSession, showToast],
+  );
+
+  const fetchAll = useCallback(async () => {
+    if (!session || !siteConfig.adminApiUrl) return;
+    setLoadingList(true);
+    setListError(null);
+    try {
+      const res = await adminListCustomers(siteConfig.adminApiUrl, session.token);
+      setRecords(res.items);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setLoadingList(false);
+    }
+  }, [session, siteConfig.adminApiUrl, handleApiError]);
+
+  // Làm mới cấu hình từ Sheet Config ngay khi mở trang Admin để luôn nhận admin_api_url mới nhất
+  useEffect(() => {
+    refreshRemoteConfig();
+  }, [refreshRemoteConfig]);
+
+  useEffect(() => {
+    if (session && siteConfig.adminApiUrl) {
+      void fetchAll();
+    }
+  }, [session, siteConfig.adminApiUrl, fetchAll]);
+
+  const handleLogin = async (username: string, password: string) => {
+    setLoginLoading(true);
+    setLoginError(null);
+    try {
+      const sess = await adminLogin(
+        siteConfig.adminApiUrl,
+        username,
+        password,
+        siteConfig.adminUser,
+      );
+      saveSession(sess);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const stats = useMemo(() => computeDashboardStats(records), [records]);
+
+  const filteredTabRecords = useMemo(() => {
+    const kw = query.trim().toLowerCase();
+    return records.filter((r) => {
+      if (r.tab !== activeTab) return false;
+      const bucket = classifyCustomerBucket(r);
+      if (statusFilter === 'expiring' && bucket !== 'expiring') return false;
+      if (statusFilter === 'expired' && bucket !== 'expired') return false;
+      if (statusFilter === 'empty' && bucket !== 'empty') return false;
+      if (!kw) return true;
+      return `${r.ownerMail} ${r.customer} ${r.contact} ${r.code} ${r.capacity} ${r.plan}`
+        .toLowerCase()
+        .includes(kw);
+    });
+  }, [records, activeTab, statusFilter, query]);
+
+  const familyGroups = useMemo(() => groupByFamily(filteredTabRecords), [filteredTabRecords]);
+
+  const rowKeyOf = (r: CustomerRecord) => `${r.tab}:${r.row}`;
+
+  const handleInlineSavePrice = async (record: CustomerRecord, nextPrice: number | null) => {
+    if (!session) return;
+    const key = rowKeyOf(record);
+    setSavingRowKey(key);
+    try {
+      await adminUpdateCustomer(siteConfig.adminApiUrl, session.token, {
+        tab: record.tab,
+        row: record.row,
+        expectedOwner: record.ownerMail,
+        expectedCustomer: record.customer,
+        price: nextPrice,
+      });
+      setRecords((prev) =>
+        prev.map((item) => (rowKeyOf(item) === key ? { ...item, price: nextPrice } : item)),
+      );
+      showToast(`Đã cập nhật giá cho ${record.customer}`);
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setSavingRowKey(null);
+    }
+  };
+
+  const handleConfirmRenew = async (data: {
+    plan: string;
+    buyDate: string;
+    expireDate: string;
+    price: number | null;
+  }) => {
+    if (!session || !renewTarget) return;
+    const { record } = renewTarget;
+    const key = rowKeyOf(record);
+    setSavingRowKey(key);
+    try {
+      await adminRenewCustomer(siteConfig.adminApiUrl, session.token, {
+        tab: record.tab,
+        row: record.row,
+        expectedOwner: record.ownerMail,
+        expectedCustomer: record.customer,
+        ...data,
+      });
+      setRenewTarget(null);
+      showToast(`Đã gia hạn ${record.customer} đến ${data.expireDate}`);
+      await fetchAll();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setSavingRowKey(null);
+    }
+  };
+
+  const handleSaveCustomerForm = async (data: {
+    customer: string;
+    capacity: string;
+    plan: string;
+    buyDate: string;
+    expireDate: string;
+    contact: string;
+    price: number | null;
+    status: boolean;
+  }) => {
+    if (!session || !formTarget) return;
+    const { mode, record } = formTarget;
+    const key = rowKeyOf(record);
+    setSavingRowKey(key);
+    try {
+      if (mode === 'add') {
+        await adminAddCustomer(siteConfig.adminApiUrl, session.token, {
+          tab: record.tab,
+          row: record.row,
+          expectedOwner: record.ownerMail,
+          ...data,
+        });
+        showToast(`Đã thêm ${data.customer} vào dòng ${record.row}`);
+      } else {
+        await adminUpdateCustomer(siteConfig.adminApiUrl, session.token, {
+          tab: record.tab,
+          row: record.row,
+          expectedOwner: record.ownerMail,
+          expectedCustomer: record.customer,
+          ...data,
+        });
+        showToast(`Đã lưu thay đổi cho ${data.customer}`);
+      }
+      setFormTarget(null);
+      await fetchAll();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setSavingRowKey(null);
+    }
+  };
+
+  const handleClearSlot = async (record: CustomerRecord) => {
+    if (!session) return;
+    const ok = window.confirm(
+      `Xóa khách "${record.customer}" khỏi dòng ${record.row} (${record.tab}) để trả về slot trống?\n(Ô gộp Mail chủ và công thức Số ngày còn lại vẫn giữ nguyên.)`,
+    );
+    if (!ok) return;
+
+    const key = rowKeyOf(record);
+    setSavingRowKey(key);
+    try {
+      await adminClearSlot(siteConfig.adminApiUrl, session.token, {
+        tab: record.tab,
+        row: record.row,
+        expectedOwner: record.ownerMail,
+        expectedCustomer: record.customer,
+      });
+      showToast(`Đã giải phóng slot dòng ${record.row}`);
+      await fetchAll();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setSavingRowKey(null);
+    }
+  };
+
+  const handleCopyReminder = async (record: CustomerRecord, remainingDays: number | null) => {
+    const msg = buildRenewalReminderMessage(record, remainingDays, SITE_CONFIG.name);
+    try {
+      await navigator.clipboard.writeText(msg);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = msg;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showToast(`Đã copy tin nhắc gia hạn cho ${record.customer}`);
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+    setPassSaving(true);
+    try {
+      const next = await adminChangePassword(
+        siteConfig.adminApiUrl,
+        session.token,
+        oldPass,
+        newPass,
+      );
+      saveSession({ ...session, token: next.token, expiresAt: next.expiresAt });
+      setOldPass('');
+      setNewPass('');
+      setPassModalOpen(false);
+      showToast('Đã đổi mật khẩu Admin thành công');
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setPassSaving(false);
+    }
+  };
+
+  if (!session) {
+    return (
+      <LoginForm
+        defaultUsername={siteConfig.adminUser}
+        hasApiUrl={Boolean(siteConfig.adminApiUrl)}
+        loading={loginLoading}
+        error={loginError}
+        onSubmit={handleLogin}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-14">
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-cyan-500 dark:text-slate-950"
+        >
+          <Check className="h-4 w-4 shrink-0" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Standalone Admin Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-night/90">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <div>
+              <h1 className="text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
+                KTIT Admin CRM
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                Đang đăng nhập: <strong>{session.username}</strong>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void fetchAll()}
+              disabled={loadingList}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Làm mới</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPassModalOpen(true)}
+              title="Đổi mật khẩu Admin"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Đổi MK</span>
+            </button>
+
+            <ThemeToggle theme={theme} onSelectTheme={setTheme} />
+
+            <button
+              type="button"
+              onClick={clearSession}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Đăng xuất</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1280px] space-y-6 px-4 pt-6 sm:px-6">
+        <DashboardCards stats={stats} />
+
+        {listError && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+            {listError}
+          </div>
+        )}
+
+        {/* Service Tabs + Search + Filter + View Mode */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+              {SERVICE_TABS.map((tab) => {
+                const active = activeTab === tab;
+                const count = records.filter((r) => r.tab === tab && r.customer.trim()).length;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{tab}</span>
+                    <span className="num rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-white/10 dark:text-zinc-300">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+              <button
+                type="button"
+                onClick={() => setViewLayout('groups')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  viewLayout === 'groups'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                    : 'text-slate-500 dark:text-zinc-400'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Nhóm Family
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout('flat')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  viewLayout === 'flat'
+                    ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                    : 'text-slate-500 dark:text-zinc-400'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                Danh sách phẳng
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm theo email khách, mail chủ, liên hệ..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-cyan-400"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+              {(
+                [
+                  { id: 'all', label: 'Tất cả' },
+                  { id: 'expiring', label: 'Sắp hết hạn (≤7d)' },
+                  { id: 'expired', label: 'Đã quá hạn' },
+                  { id: 'empty', label: 'Slot trống' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setStatusFilter(f.id)}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    statusFilter === f.id
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-cyan-400/60 dark:bg-cyan-500/20 dark:text-cyan-200'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Customer List / Family Groups */}
+        {loadingList && records.length === 0 ? (
+          <div className="cyber-pricing-card rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400 dark:border-white/10 dark:bg-gray-900">
+            Đang tải dữ liệu khách hàng từ Google Sheet...
+          </div>
+        ) : filteredTabRecords.length === 0 ? (
+          <div className="cyber-pricing-card rounded-2xl border border-dashed border-slate-200 bg-white py-14 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-gray-900 dark:text-zinc-400">
+            Không có dòng dữ liệu nào phù hợp với bộ lọc hiện tại.
+          </div>
+        ) : viewLayout === 'groups' ? (
+          <div className="space-y-4">
+            {familyGroups.map((group) => (
+              <section
+                key={group.groupKey}
+                className="cyber-pricing-card rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-gray-900"
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-white/10">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-400">
+                      <Users className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        {group.code && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-white/10 dark:text-zinc-300">
+                            {group.code}
+                          </span>
+                        )}
+                        <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          {group.ownerMail || '(Chưa gắn Mail chủ)'}
+                        </h2>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="num rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
+                    {group.usedSlots}/{group.totalSlots} slot · còn {group.emptySlots} trống
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {group.records.map((rec) => (
+                    <CustomerRow
+                      key={rowKeyOf(rec)}
+                      record={rec}
+                      saving={savingRowKey === rowKeyOf(rec)}
+                      onAddToSlot={(r) => setFormTarget({ mode: 'add', record: r })}
+                      onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
+                      onQuickRenew={(r, m) => setRenewTarget({ record: r, months: m })}
+                      onInlineSavePrice={handleInlineSavePrice}
+                      onClearSlot={handleClearSlot}
+                      onCopyReminder={handleCopyReminder}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredTabRecords.map((rec) => (
+              <CustomerRow
+                key={rowKeyOf(rec)}
+                record={rec}
+                showOwner
+                saving={savingRowKey === rowKeyOf(rec)}
+                onAddToSlot={(r) => setFormTarget({ mode: 'add', record: r })}
+                onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
+                onQuickRenew={(r, m) => setRenewTarget({ record: r, months: m })}
+                onInlineSavePrice={handleInlineSavePrice}
+                onClearSlot={handleClearSlot}
+                onCopyReminder={handleCopyReminder}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Dialogs */}
+      {renewTarget && (
+        <RenewDialog
+          record={renewTarget.record}
+          initialMonths={renewTarget.months}
+          saving={savingRowKey === rowKeyOf(renewTarget.record)}
+          onClose={() => setRenewTarget(null)}
+          onConfirm={handleConfirmRenew}
+        />
+      )}
+
+      {formTarget && (
+        <CustomerFormDialog
+          mode={formTarget.mode}
+          record={formTarget.record}
+          saving={savingRowKey === rowKeyOf(formTarget.record)}
+          onClose={() => setFormTarget(null)}
+          onSave={handleSaveCustomerForm}
+        />
+      )}
+
+      {passModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setPassModalOpen(false)}
+        >
+          <div
+            className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Đổi mật khẩu Admin
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPassModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                  Mật khẩu hiện tại
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={oldPass}
+                  onChange={(e) => setOldPass(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                  Mật khẩu mới (tối thiểu 4 ký tự)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={4}
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPassModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-zinc-300"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={passSaving}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950"
+                >
+                  {passSaving ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

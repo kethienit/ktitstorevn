@@ -7,13 +7,22 @@
     <meta name="description" content="KTIT Store – Kho công cụ tiện ích trực tuyến miễn phí và bảng giá sản phẩm số chính hãng bảo hành Full-time." />
     <title>KTIT Store – Kho Công Cụ Tiện Ích &amp; Sản Phẩm Số</title>
     <script>
-      // Áp dụng theme trước khi render để tránh nháy trắng
+      // Áp dụng theme (light / dark / cyber) trước khi render để tránh nháy trang
       (function () {
         try {
           var q = new URLSearchParams(location.search).get('theme');
           var saved = localStorage.getItem('tsd:theme');
-          var dark = q ? q === 'dark' : saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (dark) document.documentElement.classList.add('dark');
+          var mode =
+            q === 'light' || q === 'dark' || q === 'cyber'
+              ? q
+              : saved === 'light' || saved === 'dark' || saved === 'cyber'
+                ? saved
+                : window.matchMedia('(prefers-color-scheme: dark)').matches
+                  ? 'dark'
+                  : 'light';
+          var root = document.documentElement;
+          root.classList.toggle('dark', mode === 'dark' || mode === 'cyber');
+          root.classList.toggle('theme-cyber', mode === 'cyber');
         } catch (e) {}
       })();
     </script>

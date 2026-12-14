@@ -11,6 +11,83 @@
   }
 }
 
+/* =========================================================================
+   CHẾ ĐỘ TỐI KÍNH MỜ CÔNG NGHỆ (CYBER GLASSMORPHISM - MẪU 4)
+   Kích hoạt độc lập khi <html class="dark theme-cyber">
+   Tối ưu GPU: Không dùng background-attachment: fixed hay hàng chục lớp
+   backdrop-filter lặp lại gây tràn bộ nhớ tile trên trình duyệt Chromium khi cuộn.
+   ========================================================================= */
+html.theme-cyber {
+  background-color: #09090b;
+}
+
+html.theme-cyber body {
+  position: relative;
+  background-color: transparent;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+  background-size: 36px 36px;
+  color: #f4f4f5;
+}
+
+/* Ánh sáng môi trường (Ambient Glow) cố định mượt mà bằng radial-gradient thuần (0 tốn GPU blur) */
+html.theme-cyber body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(600px circle at 12% 12%, rgba(6, 182, 212, 0.14), transparent 70%),
+    radial-gradient(560px circle at 88% 20%, rgba(16, 185, 129, 0.13), transparent 70%),
+    radial-gradient(620px circle at 45% 92%, rgba(6, 182, 212, 0.09), transparent 72%);
+}
+
+html.theme-cyber header {
+  background-color: rgba(9, 9, 11, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  backdrop-filter: blur(14px);
+}
+
+html.theme-cyber footer {
+  background-color: rgba(9, 9, 11, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Các khối thẻ/panel chung trên toàn web (trừ thẻ tùy biến riêng .cyber-pricing-card) */
+html.theme-cyber .cyber-glass:not(.cyber-pricing-card),
+html.theme-cyber .cyber-panel:not(.cyber-pricing-card),
+html.theme-cyber main .dark\:bg-gray-900:not(.cyber-pricing-card) {
+  background-color: rgba(22, 24, 30, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Thẻ sản phẩm bán trong suốt cho /bang-gia ở chế độ Cyber (nhẹ GPU, cuộn mượt 120fps không mất thẻ) */
+html.theme-cyber .cyber-pricing-card {
+  background: linear-gradient(
+    180deg,
+    rgba(28, 30, 38, 0.78) 0%,
+    rgba(17, 18, 23, 0.84) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 10px 28px -12px rgba(0, 0, 0, 0.65);
+}
+
+html.theme-cyber .cyber-pricing-card:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(34, 37, 46, 0.86) 0%,
+    rgba(20, 22, 29, 0.9) 100%
+  );
+  border-color: rgba(34, 211, 238, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 32px -12px rgba(6, 182, 212, 0.22);
+}
+
 @layer utilities {
   .num {
     font-variant-numeric: tabular-nums;

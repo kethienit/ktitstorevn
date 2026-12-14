@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
+import type { ThemeMode } from '../../hooks/useTheme';
 import type { ResolvedTool } from '../../lib/remoteConfig';
 import {
   TOOL_CATEGORIES,
@@ -12,8 +13,8 @@ import {
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 interface Props {
-  theme: 'light' | 'dark';
-  onToggleTheme: () => void;
+  theme: ThemeMode;
+  onSelectTheme: (mode: ThemeMode) => void;
   onOpenSearch: () => void;
 }
 
@@ -24,7 +25,7 @@ interface CategoryGroup {
 
 const CLOSE_DELAY_MS = 120;
 
-export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
+export function Navbar({ theme, onSelectTheme, onOpenSearch }: Props) {
   const location = useLocation();
   const { visibleTools } = useRemoteConfig();
   const headerRef = useRef<HTMLElement>(null);
@@ -342,7 +343,7 @@ export function Navbar({ theme, onToggleTheme, onOpenSearch }: Props) {
             </kbd>
           </button>
 
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <ThemeToggle theme={theme} onSelectTheme={onSelectTheme} />
 
           <button
             type="button"

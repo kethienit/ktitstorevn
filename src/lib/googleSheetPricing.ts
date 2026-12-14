@@ -46,10 +46,40 @@ function cleanText(raw: string): string {
 
 function cellText(cell: GvizCell | null | undefined): string {
   if (!cell) return '';
+  if (typeof cell.v === 'boolean') return cell.v ? 'TRUE' : 'FALSE';
   if (typeof cell.v === 'string') return cleanText(cell.v);
   if (typeof cell.f === 'string') return cleanText(cell.f);
   if (typeof cell.v === 'number') return String(cell.v);
   return '';
+}
+
+type VisibilityParse =
+  | { kind: 'visible' }
+  | { kind: 'hidden' }
+  | { kind: 'empty' }
+  | { kind: 'highlight'; label: string };
+
+/**
+ * Đọc cột H (ẨN/HIỆN):
+ * - T / TRUE / 1 / Hiện -> Hiện sản phẩm
+ * - F / FALSE / 0 / Ẩn -> Ẩn sản phẩm
+ * - Trống -> Kế thừa trạng thái của ô gộp phía trên (mặc định Hiện)
+ * - Chuỗi khác -> Hiện kèm nhãn highlight
+ */
+function parseVisibilityCell(cell: GvizCell | null | undefined): VisibilityParse {
+  if (!cell) return { kind: 'empty' };
+  if (typeof cell.v === 'boolean') {
+    return cell.v ? { kind: 'visible' } : { kind: 'hidden' };
+  }
+  const txt = cellText(cell);
+  if (!txt) return { kind: 'empty' };
+  if (/^(t|true|1|hiện|hien|show|yes|y)$/i.test(txt)) {
+    return { kind: 'visible' };
+  }
+  if (/^(f|false|0|ẩn|an|hide|hidden|no|n)$/i.test(txt)) {
+    return { kind: 'hidden' };
+  }
+  return { kind: 'highlight', label: txt };
 }
 
 function parsePrice(cell: GvizCell | null | undefined): { price: number | null; priceLabel?: string } {
@@ -93,6 +123,8 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
   let lastType = '';
   let lastWarranty = 'FULL-TIME';
   let lastNote = '';
+  let lastVisible = true;
+  let lastHighlight: string | undefined;
 
   let nameGroup = 0;
   let typeGroup = 0;
@@ -109,7 +141,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
     const { price, priceLabel } = parsePrice(c[4]);
     const rawWarranty = cellText(c[5]);
     const rawNote = cellText(c[6]);
-    const rawExtra = cellText(c[7]); // Cột H tùy chọn: "Ẩn" để ẩn dòng, hoặc nhãn Highlight
+    const visibility = parseVisibilityCell(c[7]); // Cột H: T/TRUE hiện, F/FALSE ẩn, kế thừa theo ô gộp dọc
 
     // Bỏ qua dòng tiêu đề nếu lọt xuống rows
     if (
@@ -148,6 +180,9 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
     if (rawName) {
       lastName = rawName;
       nameGroup++;
+      // Sang sản phẩm mới -> reset trạng thái hiển thị về mặc định Hiện trước khi đọc cột H của dòng này
+      lastVisible = true;
+      lastHighlight = undefined;
     }
     if (rawType) {
       lastType = rawType;
@@ -161,8 +196,19 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       noteGroup++;
     }
 
-    // Cho phép chủ shop tạm ẩn 1 gói trên Sheet bằng cách gõ "Ẩn" ở cột H
-    if (/^(ẩn|an|hide|hidden|0)$/i.test(rawExtra)) {
+    if (visibility.kind === 'visible') {
+      lastVisible = true;
+      lastHighlight = undefined;
+    } else if (visibility.kind === 'hidden') {
+      lastVisible = false;
+      lastHighlight = undefined;
+    } else if (visibility.kind === 'highlight') {
+      lastVisible = true;
+      lastHighlight = visibility.label;
+    }
+
+    // Ẩn sản phẩm khi cột H là F / FALSE / Ẩn (bao gồm các dòng con trong khối ô gộp dọc)
+    if (!lastVisible) {
       continue;
     }
 
@@ -170,7 +216,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
 
     autoStt = hasValidStt ? numericStt : autoStt + 1;
     const highlight =
-      rawExtra ||
+      lastHighlight ||
       (rawDuration.includes('+') ? 'Tặng thêm tháng' : undefined);
 
     products.push({

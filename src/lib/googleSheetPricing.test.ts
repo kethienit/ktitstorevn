@@ -55,4 +55,25 @@ describe('googleSheetPricing', () => {
     expect(products[3].category).toBe('ai');
     expect(products[3].type).toBe('Nâng Cấp Chính Chủ · Cấp Tài Khoản');
   });
+
+  it('xử lý chính xác cột H (ẨN/HIỆN): T/TRUE hiện không bị lẫn vào highlight, F/FALSE ẩn toàn bộ khối ô gộp dọc', () => {
+    const gvizWithVisibility = `/*O_o*/
+google.visualization.Query.setResponse({"version":"0.6","status":"ok","table":{"cols":[],"rows":[
+  {"c":[{"v":1},{"v":"Youtube Premium"},{"v":"Family"},{"v":"1 THÁNG"},{"v":45000},{"v":"FULL-TIME"},{"v":"Add Family"},{"v":true,"f":"TRUE"}]},
+  {"c":[{"v":2},null,null,{"v":"3 THÁNG"},{"v":130000},{"v":"FULL-TIME"},null,null]},
+  {"c":[{"v":3},{"v":"Netflix 4k Private Slot"},{"v":"Cấp Tài Khoản"},{"v":"1 THÁNG"},{"v":65000},{"v":"FULL-TIME"},{"v":"Không đổi MK"},{"v":false,"f":"FALSE"}]},
+  {"c":[{"v":4},null,null,{"v":"3 THÁNG"},null,{"v":"FULL-TIME"},null,null]},
+  {"c":[{"v":5},{"v":"Google One 1TB"},{"v":"Chính chủ"},{"v":"12 THÁNG"},{"v":250000},{"v":"FULL-TIME"},{"v":"Add Family"},{"v":"F"}]},
+  {"c":[{"v":6},{"v":"Google One 2TB"},null,{"v":"12 THÁNG"},{"v":450000},{"v":"FULL-TIME"},null,{"v":"T"}]}
+]}});`;
+
+    const { products } = parseGoogleSheetGviz(gvizWithVisibility);
+    // Youtube Premium (2 dòng) + Google One 2TB (1 dòng) = 3 dòng; Netflix (2 dòng) và Google One 1TB bị ẩn
+    expect(products).toHaveLength(3);
+    expect(products.map((p) => p.stt)).toEqual([1, 2, 6]);
+    expect(products[0].highlight).toBeUndefined();
+    // Google One 2TB vẫn kế thừa đúng Loại & Ghi chú dù Google One 1TB phía trên bị ẩn
+    expect(products[2].type).toBe('Chính chủ');
+    expect(products[2].note).toBe('Add Family');
+  });
 });
