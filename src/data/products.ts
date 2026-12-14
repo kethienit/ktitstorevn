@@ -109,7 +109,7 @@ export const CATEGORY_ORDER: ProductCategoryId[] = [
 /** Tự động phân nhóm dựa theo tên sản phẩm (hỗ trợ cả sản phẩm mới thêm trên Google Sheet) */
 export function classifyProductCategory(name: string): ProductCategoryId {
   const s = name.toLowerCase();
-  if (/youtube|netflix|spotify|vieon|disney|apple\s*music|fpt\s*play|tidal/.test(s)) return 'entertainment';
+  if (/youtube|netflix|spotify|locket|vieon|disney|apple\s*music|fpt\s*play|tidal/.test(s)) return 'entertainment';
   if (/google\s*one|icloud|office|microsoft\s*365|one\s*drive|onedrive|dropbox|windows/.test(s)) return 'cloud-office';
   if (/chat\s*gpt|openai|gemini|claude|cursor|grok|copilot|perplexity|midjourney|\bai\b/.test(s)) return 'ai';
   if (/canva|capcut|cap\s*cut|adobe|photoshop|lightroom|figma|picsart|freepik/.test(s)) return 'design';

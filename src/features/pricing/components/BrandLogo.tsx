@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { BrandKind, BrandVisual } from '../lib/pricingGroups';
 
-export type BrandTone = 'red' | 'emerald' | 'orange' | 'blue' | 'cyan' | 'violet' | 'slate';
+export type BrandTone = 'red' | 'emerald' | 'orange' | 'amber' | 'blue' | 'cyan' | 'violet' | 'slate';
 
 export interface BrandStyleClasses {
   cyberIconBox: string;
@@ -45,6 +45,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-orange-50 border border-orange-100 dark:bg-orange-500/10 dark:border-orange-500/20',
     cyberActivePill:
       'bg-orange-500/15 border-orange-400/60 text-orange-200 shadow-[0_0_14px_-2px_rgba(249,115,22,0.48)]',
+  },
+  amber: {
+    cyberIconBox:
+      'bg-amber-500/15 border border-amber-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_22px_-4px_rgba(245,158,11,0.55)]',
+    lightIconBox:
+      'bg-amber-50 border border-amber-200 dark:bg-amber-500/15 dark:border-amber-400/30',
+    cyberActivePill:
+      'bg-amber-500/15 border-amber-400/60 text-amber-200 shadow-[0_0_14px_-2px_rgba(245,158,11,0.5)]',
   },
   blue: {
     cyberIconBox:
@@ -93,6 +101,8 @@ export function getBrandTone(kind: BrandKind): BrandTone {
     case 'claude':
     case 'office':
       return 'orange';
+    case 'locket':
+      return 'amber';
     case 'canva':
     case 'cursor':
       return 'violet';
@@ -223,6 +233,23 @@ export function BrandLogo({ brand, isCyber }: Props) {
             <rect x="12.7" y="2.5" width="8.8" height="8.8" rx="1.4" fill="#7FBA00" />
             <rect x="2.5" y="12.7" width="8.8" height="8.8" rx="1.4" fill="#00A4EF" />
             <rect x="12.7" y="12.7" width="8.8" height="8.8" rx="1.4" fill="#FFB900" />
+          </svg>
+        );
+      case 'locket':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            <defs>
+              <linearGradient id="ktit-locket-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#FDE047" />
+                <stop offset="50%" stopColor="#F59E0B" />
+                <stop offset="100%" stopColor="#D97706" />
+              </linearGradient>
+            </defs>
+            <rect x="2.2" y="2.2" width="19.6" height="19.6" rx="5.6" fill="url(#ktit-locket-gold)" />
+            <path
+              d="M12 16.9s-4.7-2.9-4.7-6.1a2.7 2.7 0 0 1 4.7-1.8 2.7 2.7 0 0 1 4.7 1.8c0 3.2-4.7 6.1-4.7 6.1Z"
+              fill="#FFFFFF"
+            />
           </svg>
         );
       case 'icloud':

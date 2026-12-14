@@ -10,6 +10,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Table2,
   X,
 } from 'lucide-react';
@@ -108,6 +109,12 @@ function isNoWarranty(raw: string | undefined): boolean {
   return /không\s*(bảo\s*hành|bh)|khong\s*(bao\s*hanh|bh)|no\s*warranty|^none$/i.test(raw.trim());
 }
 
+function isLifetimeDuration(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const s = removeVietnameseTones(raw).toLowerCase().trim();
+  return s.includes('vinh vien') || s.includes('lifetime') || s.includes('tron doi');
+}
+
 function formatPriceText(p: DigitalProduct) {
   return p.price === null ? (p.priceLabel ?? 'Liên hệ') : `${formatInt(p.price)} đ`;
 }
@@ -157,13 +164,22 @@ function SmartServiceCard({
   const brandTone = getBrandTone(group.brand.kind);
   const toneClasses = BRAND_TONE_CLASSES[brandTone];
   const segmentGridCols = SEGMENT_GRID_COLS[group.variants.length] ?? 'grid-cols-3';
+  const activeLifetime = isLifetimeDuration(active.duration);
 
   return (
     <article
       className={
         isCyber
-          ? 'cyber-pricing-card group flex h-full flex-col justify-between rounded-2xl border border-white/10 p-5 transition-colors duration-200'
-          : 'group flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700'
+          ? `cyber-pricing-card group flex h-full flex-col justify-between rounded-2xl border p-5 transition-colors duration-200 ${
+              activeLifetime
+                ? 'border-amber-400/50 shadow-[0_0_26px_-6px_rgba(245,158,11,0.35)]'
+                : 'border-white/10'
+            }`
+          : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
+              activeLifetime
+                ? 'border-amber-300 ring-1 ring-amber-200/80 hover:border-amber-400 dark:border-amber-500/45 dark:ring-amber-500/20'
+                : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
+            }`
       }
     >
       <div>
@@ -171,9 +187,17 @@ function SmartServiceCard({
         <div className="flex items-start gap-3">
           <BrandLogo brand={group.brand} isCyber={isCyber} />
           <div className="min-w-0 flex-1">
-            <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 dark:text-white">
-              {group.name}
-            </h3>
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 dark:text-white">
+                {group.name}
+              </h3>
+              {activeLifetime && (
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-orange-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:text-amber-300">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  Vĩnh viễn
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 truncate text-xs font-medium text-slate-500 dark:text-zinc-400">
               {group.type}
             </p>
@@ -189,19 +213,25 @@ function SmartServiceCard({
           >
             {group.variants.map((variant, idx) => {
               const isSelected = idx === safeIdx;
+              const isLt = isLifetimeDuration(variant.duration);
               return (
                 <button
                   key={variant.stt}
                   type="button"
                   onClick={() => setSelectedIdx(idx)}
                   aria-pressed={isSelected}
-                  className={`truncate rounded-lg border px-2 py-1.5 text-center text-xs font-semibold transition-all ${
+                  className={`inline-flex items-center justify-center gap-1 truncate rounded-lg border px-2 py-1.5 text-center text-xs font-semibold transition-all ${
                     isSelected
-                      ? toneClasses.cyberActivePill
-                      : 'border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                      ? isLt
+                        ? 'border-amber-400/75 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-orange-500/25 text-amber-200 shadow-[0_0_16px_-2px_rgba(245,158,11,0.55)]'
+                        : toneClasses.cyberActivePill
+                      : isLt
+                        ? 'border-transparent text-amber-300/80 hover:bg-amber-500/10 hover:text-amber-200'
+                        : 'border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
                   }`}
                 >
-                  {formatDurationPill(variant.duration)}
+                  {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
+                  {isLt ? '∞ Vĩnh viễn' : formatDurationPill(variant.duration)}
                 </button>
               );
             })}
@@ -214,19 +244,25 @@ function SmartServiceCard({
           >
             {group.variants.map((variant, idx) => {
               const isSelected = idx === safeIdx;
+              const isLt = isLifetimeDuration(variant.duration);
               return (
                 <button
                   key={variant.stt}
                   type="button"
                   onClick={() => setSelectedIdx(idx)}
                   aria-pressed={isSelected}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                     isSelected
-                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
-                      : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-slate-300 dark:hover:border-gray-600'
+                      ? isLt
+                        ? 'border-amber-400 bg-gradient-to-r from-amber-500 to-yellow-500 text-white shadow-[0_0_14px_-2px_rgba(245,158,11,0.55)]'
+                        : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
+                      : isLt
+                        ? 'border-amber-300/80 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
+                        : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-slate-300 dark:hover:border-gray-600'
                   }`}
                 >
-                  {formatDurationPill(variant.duration)}
+                  {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
+                  {isLt ? '∞ Vĩnh viễn' : formatDurationPill(variant.duration)}
                 </button>
               );
             })}
@@ -679,7 +715,14 @@ export default function PricingBoard() {
                         </td>
                       )}
                       <td className="px-3.5 py-3 font-semibold text-slate-700 dark:text-slate-200">
-                        {formatDurationPill(p.duration)}
+                        {isLifetimeDuration(p.duration) ? (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-orange-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:text-amber-300">
+                            <Sparkles className="h-3 w-3" />
+                            ∞ Vĩnh viễn
+                          </span>
+                        ) : (
+                          formatDurationPill(p.duration)
+                        )}
                       </td>
                       <td className="num px-3.5 py-3 text-right text-sm font-extrabold text-slate-950 dark:text-cyan-300">
                         {formatPriceText(p)}

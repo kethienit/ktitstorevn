@@ -18,6 +18,7 @@ export type BrandKind =
   | 'adobe'
   | 'cursor'
   | 'grok'
+  | 'locket'
   | 'generic';
 
 export interface BrandVisual {
@@ -86,6 +87,9 @@ export function detectBrandVisual(name: string, category: ProductCategoryId): Br
   }
   if (/cursor/.test(s)) {
     return { kind: 'cursor', shortText: 'CR', accent: '#6366F1', bgGradient: 'from-indigo-500 to-slate-800' };
+  }
+  if (/locket/.test(s)) {
+    return { kind: 'locket', shortText: 'LG', accent: '#F59E0B', bgGradient: 'from-amber-400 to-yellow-500' };
   }
   if (/grok/.test(s)) {
     return { kind: 'grok', shortText: 'GK', accent: '#94A3B8', bgGradient: 'from-zinc-700 to-zinc-900' };
