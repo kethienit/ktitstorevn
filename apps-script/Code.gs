@@ -88,7 +88,7 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '1.0.0',
+    version: '1.1.0',
   });
 }
 
@@ -313,6 +313,7 @@ function readTabRecords(sheet, tabName, schema) {
   var maxCol = schema.priceCol;
   if (lastRow <= 1) return [];
 
+  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
   var range = sheet.getRange(1, 1, lastRow, maxCol);
   var values = range.getValues();
   var displayValues = range.getDisplayValues();
@@ -369,8 +370,8 @@ function readTabRecords(sheet, tabName, schema) {
     }
 
     var groupKey = groupIdByRow[rowIdx] || (tabName + ':single:' + ownerMail);
-    var buyDateStr = formatCellDate(rowVals[schema.buyDateCol - 1], rowDisp[schema.buyDateCol - 1]);
-    var expDateStr = formatCellDate(rowVals[schema.expDateCol - 1], rowDisp[schema.expDateCol - 1]);
+    var buyDateStr = formatCellDate(rowVals[schema.buyDateCol - 1], rowDisp[schema.buyDateCol - 1], tz);
+    var expDateStr = formatCellDate(rowVals[schema.expDateCol - 1], rowDisp[schema.expDateCol - 1], tz);
     var priceRaw = rowVals[schema.priceCol - 1];
     var priceNum = parsePriceNumber(priceRaw, rowDisp[schema.priceCol - 1]);
 
@@ -437,6 +438,7 @@ function handleAddCustomer(body) {
 
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tabName);
   if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName };
+  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
 
   var row = Number(body.row);
   validateRowTarget(sheet, tabName, schema, row, body.expectedOwner, '');
@@ -446,8 +448,8 @@ function handleAddCustomer(body) {
     writeSafeCell(sheet, schema, row, schema.capacityCol, String(body.capacity || '').trim());
   }
   writeSafeCell(sheet, schema, row, schema.planCol, String(body.plan || '').trim());
-  writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate));
-  writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate));
+  writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
+  writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
   writeSafeCell(sheet, schema, row, schema.contactCol, String(body.contact || '').trim());
   if (body.price !== undefined && body.price !== null && body.price !== '') {
     writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
@@ -466,6 +468,7 @@ function handleUpdateCustomer(body) {
 
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tabName);
   if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName };
+  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
 
   var row = Number(body.row);
   validateRowTarget(sheet, tabName, schema, row, body.expectedOwner, body.expectedCustomer);
@@ -480,10 +483,10 @@ function handleUpdateCustomer(body) {
     writeSafeCell(sheet, schema, row, schema.planCol, String(body.plan || '').trim());
   }
   if (body.buyDate !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate));
+    writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
   }
   if (body.expireDate !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate));
+    writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
   }
   if (body.contact !== undefined) {
     writeSafeCell(sheet, schema, row, schema.contactCol, String(body.contact || '').trim());
@@ -506,6 +509,7 @@ function handleRenew(body) {
 
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tabName);
   if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName };
+  var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
 
   var row = Number(body.row);
   validateRowTarget(sheet, tabName, schema, row, body.expectedOwner, body.expectedCustomer);
@@ -514,10 +518,10 @@ function handleRenew(body) {
     writeSafeCell(sheet, schema, row, schema.planCol, String(body.plan || '').trim());
   }
   if (body.buyDate !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate));
+    writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
   }
   if (body.expireDate !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate));
+    writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
   }
   if (body.price !== undefined && body.price !== null && body.price !== '') {
     writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
@@ -557,24 +561,31 @@ function handleClearSlot(body) {
 // HELPERS
 // ============================================================================
 
-function formatCellDate(val, disp) {
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    var d = ('0' + val.getDate()).slice(-2);
-    var m = ('0' + (val.getMonth() + 1)).slice(-2);
-    var y = val.getFullYear();
-    return d + '-' + m + '-' + y;
-  }
+function formatCellDate(val, disp, tz) {
+  // Ưu tiên lấy đúng chuỗi ngày đang hiển thị trên Google Sheet (tránh tuyệt đối lệch múi giờ +-1 ngày)
   var s = String(disp || '').trim();
+  var dispMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dispMatch) {
+    var dd = ('0' + dispMatch[1]).slice(-2);
+    var mm = ('0' + dispMatch[2]).slice(-2);
+    return dd + '-' + mm + '-' + dispMatch[3];
+  }
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, tz || 'Asia/Ho_Chi_Minh', 'dd-MM-yyyy');
+  }
   if (!s) return '';
   return s.replace(/\//g, '-');
 }
 
-function parseDateForSheet(str) {
+function parseDateForSheet(str, tz) {
   var s = String(str || '').trim();
   if (!s) return '';
   var m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if (m) {
-    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    var dd = ('0' + m[1]).slice(-2);
+    var mm = ('0' + m[2]).slice(-2);
+    // Dùng đúng múi giờ của file Sheet để ghi vào ô không bao giờ bị lệch +-1 ngày
+    return Utilities.parseDate(dd + '-' + mm + '-' + m[3], tz || 'Asia/Ho_Chi_Minh', 'dd-MM-yyyy');
   }
   return s;
 }
