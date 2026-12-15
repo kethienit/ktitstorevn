@@ -50,7 +50,7 @@ function parseJsonResponse<T extends ApiResponseBase>(rawText: string): T {
  * 2. Tự động fallback sang gọi trực tiếp Simple Request (không custom headers, body chuỗi thuần)
  *    nếu triển khai trên static hosting thuần không có /api/admin-proxy.
  */
-async function postAppsScript<T extends ApiResponseBase>(
+export async function postAppsScript<T extends ApiResponseBase>(
   apiUrl: string,
   payload: Record<string, unknown>,
 ): Promise<T> {

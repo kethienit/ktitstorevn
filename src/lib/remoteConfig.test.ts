@@ -6,6 +6,7 @@ import {
   isSafeUrl,
   mergeSiteConfig,
   mergeToolsWithRemoteConfig,
+  parseAdminIdleMinutes,
   parseConfigGviz,
   parseFeaturesGviz,
 } from './remoteConfig';
@@ -30,9 +31,20 @@ describe('Remote Config (Google Sheet Features & Config)', () => {
       false,
     );
     expect(url).toBe(
-      'https://docs.google.com/spreadsheets/d/1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g/gviz/tq?tqx=out%3Ajson&sheet=Features',
+      'https://docs.google.com/spreadsheets/d/1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g/gviz/tq?tqx=out%3Ajson&sheet=Features&headers=1',
     );
     expect(buildSheetTabGvizUrl('https://example.com/not-a-sheet', 'Features')).toBeNull();
+  });
+
+  it('parses admin_idle_minutes strictly (blank or <= 0 disables, > 0 enables)', () => {
+    expect(parseAdminIdleMinutes(undefined)).toBe(0);
+    expect(parseAdminIdleMinutes('')).toBe(0);
+    expect(parseAdminIdleMinutes('0')).toBe(0);
+    expect(parseAdminIdleMinutes('-5')).toBe(0);
+    expect(parseAdminIdleMinutes('abc')).toBe(0);
+    expect(parseAdminIdleMinutes('1')).toBe(1);
+    expect(parseAdminIdleMinutes('15')).toBe(15);
+    expect(parseAdminIdleMinutes('30')).toBe(30);
   });
 
   it('parses Features tab with case-insensitivity, whitespace trimming, badge clearing, and invalid status fallback', () => {

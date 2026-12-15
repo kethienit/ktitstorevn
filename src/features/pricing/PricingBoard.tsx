@@ -31,6 +31,7 @@ import { removeVietnameseTones } from '../vietqr/lib/vietqrPayload';
 import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './components/BrandLogo';
 import { formatOrderCopyText } from './lib/orderTemplate';
 import {
+  detectBrandVisual,
   formatDurationPill,
   groupProductsIntoServiceCards,
   type ServiceCardGroup,
@@ -171,13 +172,11 @@ function SmartServiceCard({
       className={
         isCyber
           ? `cyber-pricing-card group flex h-full flex-col justify-between rounded-2xl border p-5 transition-colors duration-200 ${
-              activeLifetime
-                ? 'border-amber-400/50 shadow-[0_0_26px_-6px_rgba(245,158,11,0.35)]'
-                : 'border-white/10'
+              activeLifetime ? toneClasses.cyberLifetimeCard : 'border-white/10'
             }`
           : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
               activeLifetime
-                ? 'border-amber-300 ring-1 ring-amber-200/80 hover:border-amber-400 dark:border-amber-500/45 dark:ring-amber-500/20'
+                ? toneClasses.lightLifetimeCard
                 : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
             }`
       }
@@ -192,7 +191,9 @@ function SmartServiceCard({
                 {group.name}
               </h3>
               {activeLifetime && (
-                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-orange-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:text-amber-300">
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${toneClasses.lifetimeBadge}`}
+                >
                   <Sparkles className="h-2.5 w-2.5" />
                   Vĩnh viễn
                 </span>
@@ -222,12 +223,8 @@ function SmartServiceCard({
                   aria-pressed={isSelected}
                   className={`inline-flex items-center justify-center gap-1 truncate rounded-lg border px-2 py-1.5 text-center text-xs font-semibold transition-all ${
                     isSelected
-                      ? isLt
-                        ? 'border-amber-400/75 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-orange-500/25 text-amber-200 shadow-[0_0_16px_-2px_rgba(245,158,11,0.55)]'
-                        : toneClasses.cyberActivePill
-                      : isLt
-                        ? 'border-transparent text-amber-300/80 hover:bg-amber-500/10 hover:text-amber-200'
-                        : 'border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
+                      ? toneClasses.cyberActivePill
+                      : 'border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
                   }`}
                 >
                   {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
@@ -254,10 +251,10 @@ function SmartServiceCard({
                   className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
                     isSelected
                       ? isLt
-                        ? 'border-amber-400 bg-gradient-to-r from-amber-500 to-yellow-500 text-white shadow-[0_0_14px_-2px_rgba(245,158,11,0.55)]'
+                        ? toneClasses.lightLifetimePill
                         : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
                       : isLt
-                        ? 'border-amber-300/80 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
+                        ? toneClasses.lifetimeBadge
                         : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-slate-300 dark:hover:border-gray-600'
                   }`}
                 >
@@ -716,7 +713,13 @@ export default function PricingBoard() {
                       )}
                       <td className="px-3.5 py-3 font-semibold text-slate-700 dark:text-slate-200">
                         {isLifetimeDuration(p.duration) ? (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/60 bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-orange-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:text-amber-300">
+                          <span
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                              BRAND_TONE_CLASSES[
+                                getBrandTone(detectBrandVisual(p.name, p.category).kind)
+                              ].lifetimeBadge
+                            }`}
+                          >
                             <Sparkles className="h-3 w-3" />
                             ∞ Vĩnh viễn
                           </span>

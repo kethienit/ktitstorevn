@@ -1,5 +1,6 @@
 import {
   Check,
+  Clock,
   KeyRound,
   LayoutGrid,
   List,
@@ -20,7 +21,9 @@ import { CustomerRow } from './components/CustomerRow';
 import { DashboardCards } from './components/DashboardCards';
 import { LoginForm } from './components/LoginForm';
 import { RenewDialog } from './components/RenewDialog';
+import { useAdminIdleLogout } from './hooks/useAdminIdleLogout';
 import { useAdminSession } from './hooks/useAdminSession';
+import { VaultSection } from './vault/VaultSection';
 import {
   adminAddCustomer,
   AdminApiError,
@@ -87,6 +90,7 @@ export default function AdminPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ServiceTabName>('YTB VN');
+  const [adminSection, setAdminSection] = useState<'customers' | 'vault'>('customers');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewLayout, setViewLayout] = useState<ViewLayout>('groups');
   const [query, setQuery] = useState('');
@@ -103,6 +107,22 @@ export default function AdminPage() {
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [passSaving, setPassSaving] = useState(false);
+
+  const handleIdleLogout = useCallback(() => {
+    setRenewTarget(null);
+    setFormTarget(null);
+    setPassModalOpen(false);
+    clearSession();
+    setLoginError(
+      `Đã tự động đăng xuất do không thao tác trong ${siteConfig.adminIdleMinutes} phút.`,
+    );
+  }, [clearSession, siteConfig.adminIdleMinutes]);
+
+  const { warningSecondsLeft, keepAlive } = useAdminIdleLogout({
+    enabled: Boolean(session),
+    idleMinutes: siteConfig.adminIdleMinutes,
+    onLogout: handleIdleLogout,
+  });
 
   // Gắn meta noindex, nofollow để công cụ tìm kiếm không lập chỉ mục trang Admin
   useEffect(() => {
@@ -440,7 +460,46 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-[1280px] space-y-6 px-4 pt-6 sm:px-6">
-        <DashboardCards stats={stats} />
+        {/* Thanh chuyển phân khu: Khách hàng (mặc định) | Tài khoản gốc (tách biệt) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex gap-1 rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+            <button
+              type="button"
+              onClick={() => setAdminSection('customers')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                adminSection === 'customers'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Khách hàng
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('vault')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                adminSection === 'vault'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Tài khoản gốc
+            </button>
+          </div>
+        </div>
+
+        {adminSection === 'vault' ? (
+          <VaultSection
+            apiUrl={siteConfig.adminApiUrl}
+            token={session.token}
+            onApiError={handleApiError}
+            onToast={showToast}
+          />
+        ) : (
+          <>
+            <DashboardCards stats={stats} />
 
         {listError && (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
@@ -631,6 +690,8 @@ export default function AdminPage() {
             ))}
           </div>
         )}
+          </>
+        )}
       </main>
 
       {/* Dialogs */}
@@ -718,6 +779,49 @@ export default function AdminPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal cảnh báo sắp tự động đăng xuất do không thao tác */}
+      {warningSecondsLeft !== null && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-amber-300/60 bg-white p-6 shadow-2xl dark:border-amber-400/40 dark:bg-gray-900">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300">
+                <Clock className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Phiên làm việc sắp hết hạn
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Bạn không thao tác trong thời gian dài
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-center text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              Hệ thống sẽ tự động đăng xuất sau{' '}
+              <strong className="num text-base font-extrabold">{warningSecondsLeft}s</strong>
+            </p>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={handleIdleLogout}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"
+              >
+                Đăng xuất ngay
+              </button>
+              <button
+                type="button"
+                onClick={keepAlive}
+                className="rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
+              >
+                Tiếp tục làm việc
+              </button>
+            </div>
           </div>
         </div>
       )}

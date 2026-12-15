@@ -1,11 +1,8 @@
 import {
   Cloud,
-  Cpu,
-  GraduationCap,
   Layers,
   Palette,
   Shield,
-  Video,
 } from 'lucide-react';
 import type { BrandKind, BrandVisual } from '../lib/pricingGroups';
 
@@ -15,6 +12,10 @@ export interface BrandStyleClasses {
   cyberIconBox: string;
   lightIconBox: string;
   cyberActivePill: string;
+  cyberLifetimeCard: string;
+  lightLifetimeCard: string;
+  lifetimeBadge: string;
+  lightLifetimePill: string;
 }
 
 /**
@@ -29,6 +30,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-red-50 border border-red-100 dark:bg-red-500/10 dark:border-red-500/20',
     cyberActivePill:
       'bg-red-500/15 border-red-500/60 text-red-200 shadow-[0_0_14px_-2px_rgba(239,68,68,0.48)]',
+    cyberLifetimeCard:
+      'border-red-400/50 shadow-[0_0_26px_-6px_rgba(239,68,68,0.38)]',
+    lightLifetimeCard:
+      'border-red-300 ring-1 ring-red-200/80 hover:border-red-400 dark:border-red-500/45 dark:ring-red-500/20',
+    lifetimeBadge:
+      'border-red-400/60 bg-red-500/15 text-red-700 shadow-[0_0_12px_rgba(239,68,68,0.28)] dark:text-red-300',
+    lightLifetimePill:
+      'border-red-500 bg-red-600 text-white shadow-[0_0_14px_-2px_rgba(239,68,68,0.5)]',
   },
   emerald: {
     cyberIconBox:
@@ -37,6 +46,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-emerald-50 border border-emerald-100 dark:bg-emerald-500/10 dark:border-emerald-500/20',
     cyberActivePill:
       'bg-emerald-500/15 border-emerald-400/60 text-emerald-200 shadow-[0_0_14px_-2px_rgba(16,185,129,0.48)]',
+    cyberLifetimeCard:
+      'border-emerald-400/50 shadow-[0_0_26px_-6px_rgba(16,185,129,0.38)]',
+    lightLifetimeCard:
+      'border-emerald-300 ring-1 ring-emerald-200/80 hover:border-emerald-400 dark:border-emerald-500/45 dark:ring-emerald-500/20',
+    lifetimeBadge:
+      'border-emerald-400/60 bg-emerald-500/15 text-emerald-700 shadow-[0_0_12px_rgba(16,185,129,0.28)] dark:text-emerald-300',
+    lightLifetimePill:
+      'border-emerald-500 bg-emerald-600 text-white shadow-[0_0_14px_-2px_rgba(16,185,129,0.5)]',
   },
   orange: {
     cyberIconBox:
@@ -45,6 +62,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-orange-50 border border-orange-100 dark:bg-orange-500/10 dark:border-orange-500/20',
     cyberActivePill:
       'bg-orange-500/15 border-orange-400/60 text-orange-200 shadow-[0_0_14px_-2px_rgba(249,115,22,0.48)]',
+    cyberLifetimeCard:
+      'border-orange-400/50 shadow-[0_0_26px_-6px_rgba(249,115,22,0.38)]',
+    lightLifetimeCard:
+      'border-orange-300 ring-1 ring-orange-200/80 hover:border-orange-400 dark:border-orange-500/45 dark:ring-orange-500/20',
+    lifetimeBadge:
+      'border-orange-400/60 bg-orange-500/15 text-orange-700 shadow-[0_0_12px_rgba(249,115,22,0.28)] dark:text-orange-300',
+    lightLifetimePill:
+      'border-orange-500 bg-orange-600 text-white shadow-[0_0_14px_-2px_rgba(249,115,22,0.5)]',
   },
   amber: {
     cyberIconBox:
@@ -53,6 +78,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-amber-50 border border-amber-200 dark:bg-amber-500/15 dark:border-amber-400/30',
     cyberActivePill:
       'bg-amber-500/15 border-amber-400/60 text-amber-200 shadow-[0_0_14px_-2px_rgba(245,158,11,0.5)]',
+    cyberLifetimeCard:
+      'border-amber-400/50 shadow-[0_0_26px_-6px_rgba(245,158,11,0.38)]',
+    lightLifetimeCard:
+      'border-amber-300 ring-1 ring-amber-200/80 hover:border-amber-400 dark:border-amber-500/45 dark:ring-amber-500/20',
+    lifetimeBadge:
+      'border-amber-400/60 bg-amber-500/15 text-amber-700 shadow-[0_0_12px_rgba(245,158,11,0.28)] dark:text-amber-300',
+    lightLifetimePill:
+      'border-amber-500 bg-amber-500 text-white shadow-[0_0_14px_-2px_rgba(245,158,11,0.5)]',
   },
   blue: {
     cyberIconBox:
@@ -61,6 +94,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-blue-50 border border-blue-100 dark:bg-blue-500/10 dark:border-blue-500/20',
     cyberActivePill:
       'bg-blue-500/15 border-blue-400/60 text-blue-200 shadow-[0_0_14px_-2px_rgba(59,130,246,0.48)]',
+    cyberLifetimeCard:
+      'border-blue-400/50 shadow-[0_0_26px_-6px_rgba(59,130,246,0.38)]',
+    lightLifetimeCard:
+      'border-blue-300 ring-1 ring-blue-200/80 hover:border-blue-400 dark:border-blue-500/45 dark:ring-blue-500/20',
+    lifetimeBadge:
+      'border-blue-400/60 bg-blue-500/15 text-blue-700 shadow-[0_0_12px_rgba(59,130,246,0.28)] dark:text-blue-300',
+    lightLifetimePill:
+      'border-blue-500 bg-blue-600 text-white shadow-[0_0_14px_-2px_rgba(59,130,246,0.5)]',
   },
   cyan: {
     cyberIconBox:
@@ -69,6 +110,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-cyan-50 border border-cyan-100 dark:bg-cyan-500/10 dark:border-cyan-500/20',
     cyberActivePill:
       'bg-cyan-500/15 border-cyan-400/60 text-cyan-200 shadow-[0_0_14px_-2px_rgba(6,182,212,0.48)]',
+    cyberLifetimeCard:
+      'border-cyan-400/50 shadow-[0_0_26px_-6px_rgba(6,182,212,0.38)]',
+    lightLifetimeCard:
+      'border-cyan-300 ring-1 ring-cyan-200/80 hover:border-cyan-400 dark:border-cyan-500/45 dark:ring-cyan-500/20',
+    lifetimeBadge:
+      'border-cyan-400/60 bg-cyan-500/15 text-cyan-700 shadow-[0_0_12px_rgba(6,182,212,0.28)] dark:text-cyan-300',
+    lightLifetimePill:
+      'border-cyan-500 bg-cyan-600 text-white shadow-[0_0_14px_-2px_rgba(6,182,212,0.5)]',
   },
   violet: {
     cyberIconBox:
@@ -77,6 +126,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-violet-50 border border-violet-100 dark:bg-violet-500/10 dark:border-violet-500/20',
     cyberActivePill:
       'bg-violet-500/15 border-violet-400/60 text-violet-200 shadow-[0_0_14px_-2px_rgba(139,92,246,0.48)]',
+    cyberLifetimeCard:
+      'border-violet-400/50 shadow-[0_0_26px_-6px_rgba(139,92,246,0.38)]',
+    lightLifetimeCard:
+      'border-violet-300 ring-1 ring-violet-200/80 hover:border-violet-400 dark:border-violet-500/45 dark:ring-violet-500/20',
+    lifetimeBadge:
+      'border-violet-400/60 bg-violet-500/15 text-violet-700 shadow-[0_0_12px_rgba(139,92,246,0.28)] dark:text-violet-300',
+    lightLifetimePill:
+      'border-violet-500 bg-violet-600 text-white shadow-[0_0_14px_-2px_rgba(139,92,246,0.5)]',
   },
   slate: {
     cyberIconBox:
@@ -85,6 +142,14 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
       'bg-slate-100 border border-slate-200 dark:bg-white/10 dark:border-white/15',
     cyberActivePill:
       'bg-cyan-500/15 border-cyan-400/60 text-cyan-200 shadow-[0_0_14px_-2px_rgba(6,182,212,0.42)]',
+    cyberLifetimeCard:
+      'border-white/30 shadow-[0_0_26px_-6px_rgba(255,255,255,0.22)]',
+    lightLifetimeCard:
+      'border-slate-400 ring-1 ring-slate-300/80 hover:border-slate-500 dark:border-white/30 dark:ring-white/15',
+    lifetimeBadge:
+      'border-slate-400/60 bg-slate-500/15 text-slate-700 shadow-[0_0_12px_rgba(148,163,184,0.28)] dark:text-zinc-200',
+    lightLifetimePill:
+      'border-slate-800 bg-slate-900 text-white shadow-sm dark:border-white/40 dark:bg-white/20',
   },
 };
 
@@ -102,6 +167,7 @@ export function getBrandTone(kind: BrandKind): BrandTone {
     case 'office':
       return 'orange';
     case 'locket':
+    case 'hma':
       return 'amber';
     case 'canva':
     case 'cursor':
@@ -109,11 +175,14 @@ export function getBrandTone(kind: BrandKind): BrandTone {
     case 'gemini':
     case 'googleone':
     case 'icloud':
+    case 'nordvpn':
     case 'vpn':
       return 'blue';
     case 'elsa':
-    case 'capcut':
       return 'cyan';
+    case 'capcut':
+    case 'grok':
+      return 'slate';
     default:
       return 'slate';
   }
@@ -220,10 +289,24 @@ export function BrandLogo({ brand, isCyber }: Props) {
       case 'googleone':
         return (
           <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
-            <path d="M12.5 4.2v15.6" stroke="#4285F4" strokeWidth="3.6" strokeLinecap="round" />
-            <path d="M8.4 8.2L12.5 4.4" stroke="#EA4335" strokeWidth="3.6" strokeLinecap="round" />
-            <path d="M12.5 10.6v4.6" stroke="#FBBC05" strokeWidth="3.6" strokeLinecap="round" />
-            <path d="M12.5 15.2v4.6" stroke="#34A853" strokeWidth="3.6" strokeLinecap="round" />
+            <defs>
+              <clipPath id="ktit-g1-clip">
+                {/* Thân dọc bo tròn 2 đầu */}
+                <rect x="11.4" y="2.2" width="4.8" height="19.6" rx="2.4" />
+                {/* Nhánh chéo trên bên trái nối liền mượt vào đỉnh */}
+                <path d="M12.23 2.78a2.4 2.4 0 0 1 3.14 3.63l-5.6 4.82a2.4 2.4 0 1 1-3.14-3.63l5.6-4.82Z" />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#ktit-g1-clip)">
+              {/* Nhánh chéo trái: Vàng */}
+              <rect x="0" y="0" width="11.45" height="24" fill="#FBBC04" />
+              {/* Đỉnh trên + lát cắt chéo lên phải: Đỏ */}
+              <polygon points="11.4,0 24,0 24,5.4 11.4,9.8" fill="#EA4335" />
+              {/* Thân giữa: Xanh dương */}
+              <polygon points="11.4,9.8 24,5.4 24,18.4 11.4,14.6" fill="#4285F4" />
+              {/* Chân dưới + lát cắt chéo xuống phải: Xanh lá */}
+              <polygon points="11.4,14.6 24,18.4 24,24 11.4,24" fill="#34A853" />
+            </g>
           </svg>
         );
       case 'office':
@@ -255,17 +338,150 @@ export function BrandLogo({ brand, isCyber }: Props) {
       case 'icloud':
         return <Cloud className="h-5 w-5 text-sky-400" strokeWidth={1.9} />;
       case 'capcut':
-        return <Video className="h-5 w-5 text-cyan-400" strokeWidth={1.9} />;
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn CapCut: 2 dải cắt chéo đối xứng trên nền đen bo góc */}
+            <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#111113" stroke="rgba(255,255,255,0.14)" strokeWidth="0.9" />
+            <path
+              d="M16.8 7.4L7.2 12.7c-.55.3-.9.88-.9 1.5v1.1c0 .95.77 1.7 1.7 1.7h6.3c.93 0 1.7-.75 1.7-1.7v-.35"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="1.95"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M16.8 16.6L7.2 11.3c-.55-.3-.9-.88-.9-1.5V8.7c0-.95.77-1.7 1.7-1.7h6.3c.93 0 1.7.75 1.7 1.7v.35"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="1.95"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
+      case 'cursor':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn Cursor AI: khối lập phương lục giác 3D với mũi tên con trỏ sáng */}
+            <polygon points="12,2.2 20.5,7.1 20.5,16.9 12,21.8 3.5,16.9 3.5,7.1" fill="#18181B" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
+            <polygon points="12,2.2 20.5,7.1 12,12 3.5,7.1" fill="#52525B" />
+            <polygon points="12,12 20.5,7.1 20.5,16.9 12,21.8" fill="#27272A" />
+            <polygon points="12,12 12,21.8 3.5,16.9 3.5,7.1" fill="#3F3F46" />
+            {/* Mũi tên tam giác Cursor sắc nét ở mặt trước */}
+            <polygon points="12,4.4 18.8,8.3 12,19.4 12,12 5.2,8.3" fill="#FFFFFF" fillOpacity="0.94" />
+            <polygon points="12,12 18.8,8.3 12,19.4" fill="#D4D4D8" />
+          </svg>
+        );
+      case 'grok':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn xAI Grok: vòng quỹ đạo hở kèm nét chéo sắc nét trên nền đen */}
+            <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#09090B" stroke="rgba(255,255,255,0.16)" strokeWidth="0.9" />
+            <path
+              d="M16.2 8.4a5.6 5.6 0 1 0 1.4 3.7"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            />
+            <line
+              x1="7.2"
+              y1="16.8"
+              x2="17.4"
+              y2="6.6"
+              stroke="#FFFFFF"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        );
+      case 'elsa':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn ELSA Speak: vòng tròn gradient xanh ngọc-tím kèm sóng giọng nói & chữ e cách điệu */}
+            <defs>
+              <linearGradient id="ktit-elsa-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#22D3EE" />
+                <stop offset="55%" stopColor="#0EA5E9" />
+                <stop offset="100%" stopColor="#6366F1" />
+              </linearGradient>
+            </defs>
+            <circle cx="12" cy="12" r="10.2" fill="url(#ktit-elsa-grad)" />
+            <path
+              d="M7.8 12.2h7.6c.2-2.2-1.4-3.8-3.6-3.8-2.3 0-4.1 1.7-4.1 4s1.8 4 4.3 4c1.4 0 2.6-.5 3.4-1.4"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="16.4" cy="7.6" r="1.2" fill="#A5F3FC" />
+          </svg>
+        );
+      case 'duolingo':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn Duolingo: mặt cú xanh lá Duo với đôi mắt to & mỏ vàng cam */}
+            <path
+              d="M5.5 6.4c0-1.2 1.2-1.9 2.2-1.2l1.6 1.1c.8-.3 1.7-.5 2.7-.5s1.9.2 2.7.5l1.6-1.1c1-.7 2.2 0 2.2 1.2v4.8c0 4.5-2.9 7.8-6.5 7.8S5.5 15.7 5.5 11.2V6.4Z"
+              fill="#58CC02"
+            />
+            {/* Vành mắt xanh nhạt */}
+            <circle cx="9.2" cy="11.2" r="2.9" fill="#89E219" />
+            <circle cx="14.8" cy="11.2" r="2.9" fill="#89E219" />
+            {/* Tròng trắng */}
+            <circle cx="9.2" cy="11.2" r="2.2" fill="#FFFFFF" />
+            <circle cx="14.8" cy="11.2" r="2.2" fill="#FFFFFF" />
+            {/* Con ngươi */}
+            <circle cx="9.5" cy="11.2" r="1.15" fill="#1F2937" />
+            <circle cx="14.5" cy="11.2" r="1.15" fill="#1F2937" />
+            <circle cx="9.9" cy="10.7" r="0.38" fill="#FFFFFF" />
+            <circle cx="14.9" cy="10.7" r="0.38" fill="#FFFFFF" />
+            {/* Mỏ cú vàng cam */}
+            <path d="M10.8 13.8c0-.7.55-1.1 1.2-1.1s1.2.4 1.2 1.1c0 .9-.65 1.8-1.2 2.1-.55-.3-1.2-1.2-1.2-2.1Z" fill="#FF9600" />
+          </svg>
+        );
+      case 'nordvpn':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn NordVPN: hình tròn xanh dương Nord với đỉnh núi tuyết trắng đặc trưng */}
+            <circle cx="12" cy="12" r="10.2" fill="#4687FF" />
+            <path
+              d="M4.8 16.4a8.2 8.2 0 0 1 14.4 0l-2.6-4.7-1.6 2.5-2.2-4.2-2.4 4.2-1.5-2.2-4.1 4.4Z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M10.4 14.2l2.4-4.2 1.5 2.8-1.4 1.4-2.5 0Z"
+              fill="#DBEAFE"
+            />
+          </svg>
+        );
+      case 'hma':
+        return (
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            {/* Chuẩn HMA VPN: nền vàng đặc trưng với mặt chú lừa đeo mặt nạ/tai dựng */}
+            <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#FFCC00" />
+            {/* 2 tai lừa */}
+            <path d="M7.6 10.2L6.2 5.4c-.2-.7.6-1.2 1.2-.8l3.1 2.4" fill="#1E293B" />
+            <path d="M16.4 10.2l1.4-4.8c.2-.7-.6-1.2-1.2-.8l-3.1 2.4" fill="#1E293B" />
+            {/* Đầu & mõm */}
+            <ellipse cx="12" cy="13.2" rx="5.3" ry="5.1" fill="#1E293B" />
+            <ellipse cx="12" cy="15.3" rx="3.3" ry="2.2" fill="#FFFFFF" />
+            {/* Mắt sáng */}
+            <circle cx="9.9" cy="11.7" r="1.15" fill="#FFFFFF" />
+            <circle cx="14.1" cy="11.7" r="1.15" fill="#FFFFFF" />
+            <circle cx="10.1" cy="11.7" r="0.55" fill="#0F172A" />
+            <circle cx="13.9" cy="11.7" r="0.55" fill="#0F172A" />
+            {/* Lỗ mũi */}
+            <circle cx="10.8" cy="15.1" r="0.5" fill="#1E293B" />
+            <circle cx="13.2" cy="15.1" r="0.5" fill="#1E293B" />
+          </svg>
+        );
       case 'vpn':
         return <Shield className="h-5 w-5 text-blue-400" strokeWidth={1.9} />;
-      case 'duolingo':
-        return <GraduationCap className="h-5 w-5 text-emerald-400" strokeWidth={1.9} />;
-      case 'elsa':
-        return <GraduationCap className="h-5 w-5 text-cyan-400" strokeWidth={1.9} />;
       case 'adobe':
         return <Palette className="h-5 w-5 text-red-400" strokeWidth={1.9} />;
-      case 'cursor':
-        return <Cpu className="h-5 w-5 text-violet-400" strokeWidth={1.9} />;
       default:
         return <Layers className="h-5 w-5 text-cyan-400" strokeWidth={1.9} />;
     }

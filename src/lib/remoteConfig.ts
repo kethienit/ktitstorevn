@@ -34,6 +34,8 @@ export interface ResolvedSiteConfig {
   adminPath: string;
   adminUser: string;
   adminApiUrl: string;
+  /** Số phút không thao tác để tự động đăng xuất Admin (<= 0 hoặc trống = tắt) */
+  adminIdleMinutes: number;
   contacts: {
     zaloPhone: string;
     zaloUrl: string;
@@ -106,6 +108,7 @@ export function buildSheetTabGvizUrl(
   const params = new URLSearchParams({
     tqx: 'out:json',
     sheet: tabName,
+    headers: '1',
   });
   if (bustCache) params.set('_ts', String(Date.now()));
   return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?${params.toString()}`;
@@ -304,6 +307,20 @@ function cleanConfigUrl(raw: string | undefined): string {
 }
 
 /**
+ * Đọc `admin_idle_minutes` từ tab Config:
+ * - Trống, chưa khai báo, sai định dạng hoặc <= 0 -> trả về 0 (tắt tự động đăng xuất).
+ * - Số dương > 0 -> trả về số phút tương ứng.
+ */
+export function parseAdminIdleMinutes(raw: string | undefined): number {
+  if (!raw) return 0;
+  const cleaned = raw.trim().replace(',', '.');
+  if (!cleaned) return 0;
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return num;
+}
+
+/**
  * Hợp nhất cấu hình chung SITE_CONFIG với tab `Config` từ Google Sheet.
  */
 export function mergeSiteConfig(
@@ -324,6 +341,7 @@ export function mergeSiteConfig(
   const adminUser = remoteConfig.admin_user?.trim() || base.admin.user;
   const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
   const adminApiUrl = isExternalHttpUrl(cleanAdminApi) ? cleanAdminApi : base.admin.apiUrl;
+  const adminIdleMinutes = parseAdminIdleMinutes(remoteConfig.admin_idle_minutes);
 
   return {
     pricingSheetUrl,
@@ -333,6 +351,7 @@ export function mergeSiteConfig(
     adminPath,
     adminUser,
     adminApiUrl,
+    adminIdleMinutes,
     contacts: {
       zaloPhone: base.contacts.zaloPhone,
       zaloUrl: isExternalHttpUrl(remoteConfig.zalo_url)

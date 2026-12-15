@@ -14,6 +14,8 @@ export type BrandKind =
   | 'office'
   | 'duolingo'
   | 'elsa'
+  | 'nordvpn'
+  | 'hma'
   | 'vpn'
   | 'adobe'
   | 'cursor'
@@ -79,7 +81,13 @@ export function detectBrandVisual(name: string, category: ProductCategoryId): Br
   if (/elsa/.test(s)) {
     return { kind: 'elsa', shortText: 'EL', accent: '#06B6D4', bgGradient: 'from-cyan-500 to-blue-600' };
   }
-  if (/vpn|nord|hma|surfshark|express/.test(s)) {
+  if (/nord/.test(s)) {
+    return { kind: 'nordvpn', shortText: 'NV', accent: '#4687FF', bgGradient: 'from-blue-500 to-indigo-600' };
+  }
+  if (/\bhma\b|hidemyass/.test(s)) {
+    return { kind: 'hma', shortText: 'HM', accent: '#F59E0B', bgGradient: 'from-amber-400 to-yellow-500' };
+  }
+  if (/vpn|surfshark|express/.test(s)) {
     return { kind: 'vpn', shortText: 'VN', accent: '#3B82F6', bgGradient: 'from-blue-600 to-indigo-700' };
   }
   if (/adobe|photoshop|lightroom/.test(s)) {

@@ -88,7 +88,7 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '1.1.0',
+    version: '1.2.0',
   });
 }
 
@@ -112,6 +112,10 @@ function doPost(e) {
       return jsonOut(handleList());
     }
 
+    if (action === 'vaultList') {
+      return jsonOut(handleVaultList());
+    }
+
     if (action === 'changePassword') {
       return jsonOut(handleChangePassword(body, auth.user));
     }
@@ -127,6 +131,9 @@ function doPost(e) {
       if (action === 'updateCustomer') return jsonOut(handleUpdateCustomer(body));
       if (action === 'renew') return jsonOut(handleRenew(body));
       if (action === 'clearSlot') return jsonOut(handleClearSlot(body));
+      if (action === 'vaultAdd') return jsonOut(handleVaultAdd(body));
+      if (action === 'vaultUpdate') return jsonOut(handleVaultUpdate(body));
+      if (action === 'vaultDelete') return jsonOut(handleVaultDelete(body));
       return jsonOut({ ok: false, error: 'Action không hợp lệ: ' + action });
     } finally {
       lock.releaseLock();
@@ -609,4 +616,328 @@ function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON,
   );
+}
+
+// ============================================================================
+// KHO TÀI KHOẢN GỐC (MK KTIT APP) — TÁCH BIỆT HOÀN TOÀN VỚI KHÁCH HÀNG
+// ============================================================================
+
+var DEFAULT_VAULT_SHEET_ID = '1Btvr6rT8By200BGleEFSuH4GlKXdoWkeMU-CAREUh7c';
+
+var VAULT_SCHEMAS = {
+  'YTB VN': {
+    headerRow: 5,
+    dataStartRow: 8,
+    nameCol: 2,         // B: Tên
+    emailCol: 3,        // C: Email
+    passCol: 4,         // D: Mật khẩu
+    totpCol: 5,         // E: 2FA
+    countryCol: 6,      // F: Quốc gia Đăng ký
+    cardCol: 7,         // G: Thẻ gia hạn
+    monthlyRenewCol: 8, // H: Ngày gia hạn hằng tháng
+    maxCol: 8,
+  },
+  'GG One': {
+    headerRow: 5,
+    dataStartRow: 8,
+    codeCol: 2,         // B: Mã (01 - 10TB...)
+    familyOwnerCol: 3,  // C: Chủ Family
+    nameCol: 4,         // D: Tên
+    emailCol: 5,        // E: Email (có thể merge)
+    passCol: 6,         // F: Mật khẩu (có thể merge)
+    totpCol: 7,         // G: 2FA (có thể merge)
+    capacityCol: 8,     // H: Dung lượng
+    buyDateCol: 9,      // I: Ngày mua
+    expDateCol: 10,     // J: Ngày hết hạn
+    maxCol: 10,
+  },
+  'Office 365': {
+    headerRow: 5,
+    dataStartRow: 7,
+    nameCol: 2,         // B: Tên
+    emailCol: 3,        // C: Email
+    passCol: 4,         // D: Mật khẩu
+    totpCol: 5,         // E: 2FA
+    buyDateCol: 6,      // F: Ngày Mua Fam
+    expDateCol: 7,      // G: Ngày Hết hạn
+    formulaCol: 8,      // H: Thời gian còn lại (CÔNG THỨC - CẤM GHI)
+    planTypeCol: 9,     // I: Loại
+    priceCol: 10,       // J: Giá
+    sourceCol: 11,      // K: Nguồn
+    maxCol: 11,
+  },
+};
+
+function getVaultSpreadsheet() {
+  var props = PropertiesService.getScriptProperties();
+  var sheetId = String(props.getProperty('VAULT_SHEET_ID') || DEFAULT_VAULT_SHEET_ID).trim();
+  return SpreadsheetApp.openById(sheetId);
+}
+
+function handleVaultList() {
+  var ss = getVaultSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var tabNames = ['YTB VN', 'GG One', 'Office 365'];
+  var items = [];
+
+  for (var t = 0; t < tabNames.length; t++) {
+    var tabName = tabNames[t];
+    var sheet = ss.getSheetByName(tabName);
+    if (!sheet) continue;
+    var schema = VAULT_SCHEMAS[tabName];
+    var tabItems = readVaultTabRecords(sheet, tabName, schema, tz);
+    items = items.concat(tabItems);
+  }
+
+  return {
+    ok: true,
+    fetchedAt: Date.now(),
+    items: items,
+  };
+}
+
+function readVaultTabRecords(sheet, tabName, schema, tz) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < schema.dataStartRow) return [];
+
+  var numRows = lastRow - schema.dataStartRow + 1;
+  var range = sheet.getRange(schema.dataStartRow, 1, numRows, schema.maxCol);
+  var values = range.getValues();
+  var displayValues = range.getDisplayValues();
+  var mergedRanges = range.getMergedRanges();
+
+  // Lưu giá trị kế thừa cho các ô bị merge dọc (đặc biệt E/F/G ở GG One)
+  var mergedValByKey = {};
+  var sharedRows = {};
+  var mergeMasterByRow = {};
+
+  for (var m = 0; m < mergedRanges.length; m++) {
+    var mr = mergedRanges[m];
+    var startR = mr.getRow();
+    var endR = mr.getLastRow();
+    var startC = mr.getColumn();
+    var endC = mr.getLastColumn();
+    var localStartR = startR - schema.dataStartRow;
+    if (localStartR < 0 || localStartR >= displayValues.length) continue;
+
+    for (var c = startC; c <= endC; c++) {
+      if (c > schema.maxCol) continue;
+      var masterVal = String(displayValues[localStartR][c - 1] || '').trim();
+      for (var r = startR; r <= endR; r++) {
+        mergedValByKey[r + ':' + c] = masterVal;
+        if (endR > startR && (c === schema.emailCol || c === schema.passCol || c === schema.totpCol)) {
+          sharedRows[r] = true;
+          mergeMasterByRow[r] = startR;
+        }
+      }
+    }
+  }
+
+  function cellStr(rowIdx, localIdx, col) {
+    if (!col) return '';
+    var key = rowIdx + ':' + col;
+    if (mergedValByKey[key] !== undefined) return mergedValByKey[key];
+    return String(displayValues[localIdx][col - 1] || '').trim();
+  }
+
+  var records = [];
+  for (var i = 0; i < numRows; i++) {
+    var rowIdx = schema.dataStartRow + i;
+    var rowVals = values[i];
+    var rowDisp = displayValues[i];
+
+    var name = cellStr(rowIdx, i, schema.nameCol);
+    var code = cellStr(rowIdx, i, schema.codeCol);
+    var familyOwner = cellStr(rowIdx, i, schema.familyOwnerCol);
+    var email = cellStr(rowIdx, i, schema.emailCol);
+    var password = cellStr(rowIdx, i, schema.passCol);
+    var totpSecret = cellStr(rowIdx, i, schema.totpCol);
+
+    // Bỏ qua dòng trống phân cách
+    if (!name && !code && !email && !familyOwner) continue;
+
+    // Bỏ qua nếu vô tình gặp dòng tiêu đề phụ
+    if (/^(tên|mã|email|mật khẩu)$/i.test(name) && /email/i.test(email)) continue;
+
+    records.push({
+      tab: tabName,
+      row: rowIdx,
+      name: name,
+      code: code,
+      familyOwner: familyOwner,
+      email: email,
+      password: password,
+      totpSecret: totpSecret,
+      country: cellStr(rowIdx, i, schema.countryCol),
+      card: cellStr(rowIdx, i, schema.cardCol),
+      monthlyRenewDay: cellStr(rowIdx, i, schema.monthlyRenewCol),
+      capacity: cellStr(rowIdx, i, schema.capacityCol),
+      buyDate: schema.buyDateCol
+        ? formatCellDate(rowVals[schema.buyDateCol - 1], rowDisp[schema.buyDateCol - 1], tz)
+        : '',
+      expireDate: schema.expDateCol
+        ? formatCellDate(rowVals[schema.expDateCol - 1], rowDisp[schema.expDateCol - 1], tz)
+        : '',
+      planType: cellStr(rowIdx, i, schema.planTypeCol),
+      price: cellStr(rowIdx, i, schema.priceCol),
+      source: cellStr(rowIdx, i, schema.sourceCol),
+      sharedCreds: Boolean(sharedRows[rowIdx]),
+      mergeMasterRow: mergeMasterByRow[rowIdx] || undefined,
+    });
+  }
+
+  return records;
+}
+
+function writeVaultCellSafe(sheet, schema, row, col, value) {
+  if (!col || col === schema.formulaCol) return; // Bảo vệ tuyệt đối cột công thức
+  var cell = sheet.getRange(row, col);
+  if (cell.isPartOfMerge()) {
+    var mrs = cell.getMergedRanges();
+    if (mrs.length > 0) {
+      mrs[0].getCell(1, 1).setValue(value);
+      return;
+    }
+  }
+  cell.setValue(value);
+}
+
+function applyVaultPayloadToRow(sheet, schema, row, body, tz) {
+  if (schema.codeCol && body.code !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.codeCol, String(body.code || '').trim());
+  }
+  if (schema.familyOwnerCol && body.familyOwner !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.familyOwnerCol, String(body.familyOwner || '').trim());
+  }
+  if (schema.nameCol && body.name !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.nameCol, String(body.name || '').trim());
+  }
+  if (schema.emailCol && body.email !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.emailCol, String(body.email || '').trim());
+  }
+  if (schema.passCol && body.password !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.passCol, String(body.password || '').trim());
+  }
+  if (schema.totpCol && body.totpSecret !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.totpCol, String(body.totpSecret || '').trim());
+  }
+  if (schema.countryCol && body.country !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.countryCol, String(body.country || '').trim());
+  }
+  if (schema.cardCol && body.card !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.cardCol, String(body.card || '').trim());
+  }
+  if (schema.monthlyRenewCol && body.monthlyRenewDay !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.monthlyRenewCol, String(body.monthlyRenewDay || '').trim());
+  }
+  if (schema.capacityCol && body.capacity !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.capacityCol, String(body.capacity || '').trim());
+  }
+  if (schema.buyDateCol && body.buyDate !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
+  }
+  if (schema.expDateCol && body.expireDate !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
+  }
+  if (schema.planTypeCol && body.planType !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.planTypeCol, String(body.planType || '').trim());
+  }
+  if (schema.priceCol && body.price !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.priceCol, String(body.price || '').trim());
+  }
+  if (schema.sourceCol && body.source !== undefined) {
+    writeVaultCellSafe(sheet, schema, row, schema.sourceCol, String(body.source || '').trim());
+  }
+}
+
+function handleVaultAdd(body) {
+  var tabName = String(body.tab || '');
+  var schema = VAULT_SCHEMAS[tabName];
+  if (!schema) return { ok: false, error: 'Tab Kho tài khoản không hợp lệ.' };
+
+  var ss = getVaultSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+
+  var lastRow = Math.max(sheet.getLastRow(), schema.dataStartRow - 1);
+  var targetRow = lastRow + 1;
+
+  applyVaultPayloadToRow(sheet, schema, targetRow, body, tz);
+  return { ok: true, row: targetRow };
+}
+
+function handleVaultUpdate(body) {
+  var tabName = String(body.tab || '');
+  var schema = VAULT_SCHEMAS[tabName];
+  if (!schema) return { ok: false, error: 'Tab Kho tài khoản không hợp lệ.' };
+
+  var ss = getVaultSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+
+  var row = Number(body.row);
+  if (!row || row < schema.dataStartRow || row > sheet.getLastRow() + 5) {
+    return { ok: false, error: 'Số dòng không hợp lệ.' };
+  }
+
+  applyVaultPayloadToRow(sheet, schema, row, body, tz);
+  return { ok: true, row: row };
+}
+
+function isMultiRowMergedCell(sheet, row, col) {
+  if (!col) return false;
+  var cell = sheet.getRange(row, col);
+  if (!cell.isPartOfMerge()) return false;
+  var mrs = cell.getMergedRanges();
+  return mrs.length > 0 && mrs[0].getNumRows() > 1;
+}
+
+function handleVaultDelete(body) {
+  var tabName = String(body.tab || '');
+  var schema = VAULT_SCHEMAS[tabName];
+  if (!schema) return { ok: false, error: 'Tab Kho tài khoản không hợp lệ.' };
+
+  var ss = getVaultSpreadsheet();
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+
+  var row = Number(body.row);
+  if (!row || row < schema.dataStartRow || row > sheet.getLastRow() + 5) {
+    return { ok: false, error: 'Số dòng không hợp lệ.' };
+  }
+
+  // Chỉ xóa trắng nội dung các ô trên dòng đó — giữ nguyên công thức cột Thời gian còn lại & không vỡ ô merge
+  var ownCols = [
+    schema.codeCol,
+    schema.familyOwnerCol,
+    schema.nameCol,
+    schema.countryCol,
+    schema.cardCol,
+    schema.monthlyRenewCol,
+    schema.capacityCol,
+    schema.buyDateCol,
+    schema.expDateCol,
+    schema.planTypeCol,
+    schema.priceCol,
+    schema.sourceCol,
+  ];
+  for (var i = 0; i < ownCols.length; i++) {
+    var col = ownCols[i];
+    if (col && col !== schema.formulaCol && !isMultiRowMergedCell(sheet, row, col)) {
+      sheet.getRange(row, col).setValue('');
+    }
+  }
+
+  // Chỉ xóa Email / Mật khẩu / 2FA nếu KHÔNG thuộc vùng merge nhiều dòng (tránh xóa nhầm tài khoản dùng chung)
+  var credCols = [schema.emailCol, schema.passCol, schema.totpCol];
+  for (var j = 0; j < credCols.length; j++) {
+    var cCol = credCols[j];
+    if (cCol && !isMultiRowMergedCell(sheet, row, cCol)) {
+      sheet.getRange(row, cCol).setValue('');
+    }
+  }
+
+  return { ok: true, row: row };
 }
