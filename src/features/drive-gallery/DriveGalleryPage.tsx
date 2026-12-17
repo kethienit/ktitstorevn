@@ -71,6 +71,7 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
   const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('grid');
   const [columns, setColumns] = useState<GalleryColumnCount>(4);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [includeExtOnCopy, setIncludeExtOnCopy] = useState(true);
   const [favoriteList, setFavoriteList] = useState<string[]>(() => loadFavorites(urlFolderId));
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -321,13 +322,16 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
 
   const handleCopyFavoriteNames = () => {
     const media = folderData?.media ?? [];
-    const text = formatFavoriteFilenames(media, favoriteIds);
+    const text = formatFavoriteFilenames(media, favoriteIds, includeExtOnCopy);
     if (!text) {
       showToast('Chưa có ảnh yêu thích nào trong thư mục này.');
       return;
     }
     const count = text.split('\n').length;
-    void copyText(text, `Đã sao chép ${count} tên tệp đã chọn!`);
+    void copyText(
+      text,
+      `Đã sao chép ${count} tên tệp (${includeExtOnCopy ? 'có đuôi' : 'không đuôi'})!`,
+    );
   };
 
   const handleRefreshFolder = () => {
@@ -555,14 +559,25 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
               </button>
 
               {favoriteList.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleCopyFavoriteNames}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy danh sách tên file
-                </button>
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyFavoriteNames}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy danh sách tên file
+                  </button>
+                  <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={includeExtOnCopy}
+                      onChange={(e) => setIncludeExtOnCopy(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 accent-emerald-600 dark:accent-cyan-400"
+                    />
+                    <span>Kèm đuôi (.jpg)</span>
+                  </label>
+                </div>
               )}
             </div>
 

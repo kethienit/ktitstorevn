@@ -40,11 +40,24 @@ export function toggleFavoriteId(current: string[], fileId: string): string[] {
 }
 
 /**
+ * Bỏ phần đuôi mở rộng cuối cùng của tên tệp (VD: "IMG_001.jpg" -> "IMG_001").
+ */
+export function stripFileExtension(filename: string): string {
+  const dotIdx = filename.lastIndexOf('.');
+  if (dotIdx <= 0) return filename;
+  return filename.slice(0, dotIdx);
+}
+
+/**
  * Trả về danh sách tên file đã đánh dấu yêu thích theo đúng thứ tự hiển thị hiện tại (mỗi tên 1 dòng).
  */
-export function formatFavoriteFilenames(media: DriveMediaItem[], favIds: Set<string>): string {
+export function formatFavoriteFilenames(
+  media: DriveMediaItem[],
+  favIds: Set<string>,
+  includeExtension = true,
+): string {
   return media
     .filter((item) => favIds.has(item.id))
-    .map((item) => item.name)
+    .map((item) => (includeExtension ? item.name : stripFileExtension(item.name)))
     .join('\n');
 }

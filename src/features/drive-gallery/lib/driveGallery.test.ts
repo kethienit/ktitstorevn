@@ -133,15 +133,17 @@ describe('Drive Photo Gallery Core', () => {
     const toggledOff = toggleFavoriteId(favs, 'f2');
     expect(toggledOff).toEqual(['f1']);
 
-    const exported = formatFavoriteFilenames(
-      [
-        { id: 'f1', name: 'IMG_001.jpg', mimeType: 'image/jpeg', kind: 'image' },
-        { id: 'f2', name: 'IMG_002.jpg', mimeType: 'image/jpeg', kind: 'image' },
-        { id: 'f3', name: 'CLIP_01.mp4', mimeType: 'video/mp4', kind: 'video' },
-      ],
-      new Set(['f3', 'f1']),
+    const sampleMedia = [
+      { id: 'f1', name: 'IMG_001.jpg', mimeType: 'image/jpeg', kind: 'image' as const },
+      { id: 'f2', name: 'IMG_002.jpg', mimeType: 'image/jpeg', kind: 'image' as const },
+      { id: 'f3', name: 'CLIP_01.mp4', mimeType: 'video/mp4', kind: 'video' as const },
+    ];
+    expect(formatFavoriteFilenames(sampleMedia, new Set(['f3', 'f1']), true)).toBe(
+      'IMG_001.jpg\nCLIP_01.mp4',
     );
-    expect(exported).toBe('IMG_001.jpg\nCLIP_01.mp4');
+    expect(formatFavoriteFilenames(sampleMedia, new Set(['f3', 'f1']), false)).toBe(
+      'IMG_001\nCLIP_01',
+    );
   });
 
   it('maps HTTP errors (403/404/429) and checks drive_allowed_folders properly', () => {
