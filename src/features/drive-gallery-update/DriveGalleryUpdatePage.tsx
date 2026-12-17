@@ -41,6 +41,7 @@ import { CompareModal } from './components/CompareModal';
 import { FolderBreadcrumb } from './components/FolderBreadcrumb';
 import { GalleryGrid, type GalleryColumnCount } from './components/GalleryGrid';
 import { Lightbox } from './components/Lightbox';
+import { SavedAlbumTabs } from './components/SavedAlbumTabs';
 import {
   DriveApiError,
   fetchDriveFolderContentsUpdate,
@@ -50,6 +51,14 @@ import {
   type DriveMediaItemUpdate,
   type SortMode,
 } from './lib/driveApiUpdate';
+import {
+  loadSavedAlbums,
+  removeSavedAlbum,
+  reorderSavedAlbums,
+  saveSavedAlbums,
+  upsertSavedAlbum,
+  type SavedAlbumItem,
+} from './lib/savedAlbums';
 
 interface Props {
   standalone?: boolean;
@@ -105,6 +114,12 @@ export default function DriveGalleryUpdatePage({
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  // Danh sách album đã mở (lưu localStorage, ẩn hoàn toàn khi mở link gửi khách clean=1)
+  const showSavedTabs = !standalone;
+  const [savedAlbums, setSavedAlbums] = useState<SavedAlbumItem[]>(() =>
+    !standalone ? loadSavedAlbums() : [],
+  );
 
   // Menu dropdown Sắp xếp, Copy link chia sẻ & Modal QR Album
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
@@ -254,6 +269,18 @@ export default function DriveGalleryUpdatePage({
 
         if (opts.isRoot) {
           setBreadcrumbs([{ id: cleanId, name: resolvedName }]);
+          if (showSavedTabs) {
+            setSavedAlbums((prev) => {
+              const next = upsertSavedAlbum(prev, {
+                id: cleanId,
+                title: resolvedName,
+                count: res.media.length,
+                resourceKey: opts.resourceKey,
+              });
+              saveSavedAlbums(next);
+              return next;
+            });
+          }
           logDriveAlbumView({
             apiUrl: siteConfig.adminApiUrl,
             folderId: cleanId,
@@ -288,7 +315,13 @@ export default function DriveGalleryUpdatePage({
         setLoading(false);
       }
     },
-    [siteConfig.adminApiUrl, siteConfig.driveAllowedFolders, siteConfig.driveApiKey, standalone],
+    [
+      showSavedTabs,
+      siteConfig.adminApiUrl,
+      siteConfig.driveAllowedFolders,
+      siteConfig.driveApiKey,
+      standalone,
+    ],
   );
 
   // Tự mở album nếu URL đã có sẵn ?id=... và khi cấu hình Sheet Config (API key + adminApiUrl) đã sẵn sàng
@@ -344,6 +377,44 @@ export default function DriveGalleryUpdatePage({
       isRoot: true,
       resourceKey: parsed.resourceKey,
       titleOverride: customTitle.trim() || undefined,
+    });
+  };
+
+  const handleSelectSavedAlbum = (album: SavedAlbumItem) => {
+    setInputError(null);
+    setLinkInput(album.id);
+    setCustomTitle(album.title);
+    setFileQuery('');
+    setOnlyFavorites(false);
+
+    const nextParams = new URLSearchParams();
+    nextParams.set('id', album.id);
+    if (album.title.trim()) nextParams.set('title', album.title.trim());
+    if (album.resourceKey) nextParams.set('rk', album.resourceKey);
+    setSearchParams(nextParams);
+
+    setRootFolderId(album.id);
+    setRootResourceKey(album.resourceKey || '');
+    void loadFolder(album.id, {
+      isRoot: true,
+      resourceKey: album.resourceKey,
+      titleOverride: album.title.trim() || undefined,
+    });
+  };
+
+  const handleRemoveSavedAlbum = (albumId: string) => {
+    setSavedAlbums((prev) => {
+      const next = removeSavedAlbum(prev, albumId);
+      saveSavedAlbums(next);
+      return next;
+    });
+  };
+
+  const handleReorderSavedAlbums = (fromId: string, toId: string) => {
+    setSavedAlbums((prev) => {
+      const next = reorderSavedAlbums(prev, fromId, toId);
+      saveSavedAlbums(next);
+      return next;
     });
   };
 
@@ -637,7 +708,26 @@ export default function DriveGalleryUpdatePage({
           </section>
         )}
 
-        {/* Thanh Breadcrumb (ẩn thanh gốc khi clean=1 để giao diện sạch như trang album) + Thư mục con */}
+        {/* Thanh Tab Lưu Album Đã Mở (kéo-thả sắp xếp, ẩn hoàn toàn khi clean=1) */}
+        {showSavedTabs && savedAlbums.length > 0 && (
+          <SavedAlbumTabs
+            albums={savedAlbums}
+            activeAlbumId={rootFolderId}
+            activeCountText={
+              folderData
+                ? isFiltered
+                  ? `${displayedMedia.length} / ${totalCount}${plusSuffix} ảnh`
+                  : `${totalCount}${plusSuffix} ảnh`
+                : undefined
+            }
+            isCyber={isCyber}
+            onSelectAlbum={handleSelectSavedAlbum}
+            onRemoveAlbum={handleRemoveSavedAlbum}
+            onReorderAlbums={handleReorderSavedAlbums}
+          />
+        )}
+
+        {/* Thanh Breadcrumb (ẩn thanh gốc khi clean=1 hoặc khi đã có Thanh Tab Album ở trên) + Thư mục con */}
         {folderData && (
           <FolderBreadcrumb
             breadcrumbs={breadcrumbs}
@@ -646,7 +736,7 @@ export default function DriveGalleryUpdatePage({
             filteredCount={displayedMedia.length}
             isFiltered={isFiltered}
             hasMoreRemote={folderData.hasMoreRemote}
-            hideRootOnlyBreadcrumb={standalone}
+            hideRootOnlyBreadcrumb={standalone || (showSavedTabs && savedAlbums.length > 0)}
             onNavigateBreadcrumb={handleNavigateBreadcrumb}
             onOpenFolder={handleOpenSubfolder}
           />
