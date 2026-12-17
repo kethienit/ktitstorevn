@@ -25,6 +25,7 @@ import {
   fetchDriveFolderContents,
   isRootFolderAllowed,
 } from './lib/driveApi';
+import { formatDriveErrorStatus, logDriveAlbumView } from './lib/driveHistory';
 import { buildShareableAlbumUrl, parseDriveFolderInput } from './lib/driveUrl';
 import {
   formatFavoriteFilenames,
@@ -144,6 +145,15 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
         if (!isRootFolderAllowed(cleanId, siteConfig.driveAllowedFolders)) {
           setFolderData(null);
           setLoadError('Album này chưa được cho phép xem.');
+          logDriveAlbumView({
+            apiUrl: siteConfig.adminApiUrl,
+            folderId: cleanId,
+            albumTitle: opts.titleOverride || '—',
+            mediaCount: 0,
+            mode: standalone ? 'shared' : 'manual',
+            status: 'Bị chặn (Ngoài danh sách)',
+            resourceKey: opts.resourceKey,
+          });
           return;
         }
       }
@@ -165,11 +175,31 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
 
         if (opts.isRoot) {
           setBreadcrumbs([{ id: cleanId, name: resolvedName }]);
+          logDriveAlbumView({
+            apiUrl: siteConfig.adminApiUrl,
+            folderId: cleanId,
+            albumTitle: resolvedName,
+            mediaCount: res.media.length,
+            mode: standalone ? 'shared' : 'manual',
+            status: res.media.length > 0 ? 'Thành công' : 'Thành công (Trống)',
+            resourceKey: opts.resourceKey,
+          });
         } else if (opts.pushBreadcrumb) {
           setBreadcrumbs((prev) => [...prev, opts.pushBreadcrumb!]);
         }
       } catch (err) {
         setFolderData(null);
+        if (opts.isRoot) {
+          logDriveAlbumView({
+            apiUrl: siteConfig.adminApiUrl,
+            folderId: cleanId,
+            albumTitle: opts.titleOverride || '—',
+            mediaCount: 0,
+            mode: standalone ? 'shared' : 'manual',
+            status: formatDriveErrorStatus(err),
+            resourceKey: opts.resourceKey,
+          });
+        }
         if (err instanceof DriveApiError) {
           setLoadError(err.message);
         } else {
@@ -179,7 +209,7 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
         setLoading(false);
       }
     },
-    [siteConfig.driveAllowedFolders, siteConfig.driveApiKey],
+    [siteConfig.adminApiUrl, siteConfig.driveAllowedFolders, siteConfig.driveApiKey, standalone],
   );
 
   // Tự mở album nếu URL đã có sẵn ?id=... và khi API key vừa tải xong từ Sheet Config
@@ -204,6 +234,16 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
       setInputError(
         'Link hoặc Folder ID Google Drive chưa đúng định dạng (VD: https://drive.google.com/drive/folders/...).',
       );
+      if (linkInput.trim()) {
+        logDriveAlbumView({
+          apiUrl: siteConfig.adminApiUrl,
+          driveLink: linkInput.trim(),
+          albumTitle: customTitle.trim() || '—',
+          mediaCount: 0,
+          mode: 'manual',
+          status: 'Lỗi khác (Sai định dạng link)',
+        });
+      }
       return;
     }
 

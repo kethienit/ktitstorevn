@@ -88,7 +88,7 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '1.2.0',
+    version: '1.4.0',
   });
 }
 
@@ -100,6 +100,11 @@ function doPost(e) {
 
     if (action === 'login') {
       return jsonOut(handleLogin(body));
+    }
+
+    // Action ghi lịch sử xem Drive công khai (chỉ ghi nối thêm dòng, không đọc hay trả dữ liệu nhạy cảm)
+    if (action === 'logDriveHistory') {
+      return jsonOut(handleLogDriveHistory(body));
     }
 
     // Mọi action khác đều bắt buộc xác thực token HMAC
@@ -940,4 +945,75 @@ function handleVaultDelete(body) {
   }
 
   return { ok: true, row: row };
+}
+
+// ============================================================================
+// GHI LỊCH SỬ XEM ALBUM GOOGLE DRIVE (2 TAB: Drive_TuMo & Drive_ChiaSe)
+// ============================================================================
+
+var DEFAULT_CONFIG_SHEET_ID = '1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g';
+
+function handleLogDriveHistory(body) {
+  var rawFolderId = String(body.folderId || '').trim();
+  var folderId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawFolderId) ? rawFolderId : '—';
+  var driveLink = String(body.driveLink || '').trim().slice(0, 300);
+  if (folderId === '—' && !driveLink) {
+    return { ok: false, error: 'Thiếu thông tin link hoặc Folder ID.' };
+  }
+  if (!driveLink && folderId !== '—') {
+    driveLink = 'https://drive.google.com/drive/folders/' + folderId;
+  }
+
+  var mode = String(body.mode || 'manual') === 'shared' ? 'shared' : 'manual';
+  var tabName = mode === 'shared' ? 'Drive_ChiaSe' : 'Drive_TuMo';
+  var statusText = String(body.status || 'Thành công').trim().slice(0, 120) || 'Thành công';
+
+  // Chống bấm đúp cực ngắn (4 giây) cho cùng 1 link + trạng thái
+  var cache = CacheService.getScriptCache();
+  var dedupKey = 'ktit_drv_log_' + mode + '_' + folderId + '_' + statusText.slice(0, 20);
+  if (cache.get(dedupKey)) {
+    return { ok: true, skipped: true };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) {
+    return { ok: true, skipped: true };
+  }
+
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
+    var ss = SpreadsheetApp.openById(sheetId);
+    var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+
+    var sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      sheet = ss.insertSheet(tabName);
+      sheet.appendRow([
+        'Thời gian',
+        'Tên Album',
+        'Folder ID',
+        'Link Google Drive',
+        'Số ảnh / video',
+        'Trạng thái',
+      ]);
+      sheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    } else if (!String(sheet.getRange(1, 6).getDisplayValue() || '').trim()) {
+      // Bổ sung tiêu đề cột F nếu tab đã được tạo từ bản v1.3.0
+      sheet.getRange(1, 6).setValue('Trạng thái').setFontWeight('bold');
+    }
+
+    var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+    var albumTitle = String(body.albumTitle || '').trim().slice(0, 180) || '—';
+    var mediaCount = Number(body.mediaCount);
+    var countVal = isFinite(mediaCount) && mediaCount >= 0 ? mediaCount : 0;
+
+    sheet.appendRow([timestamp, albumTitle, folderId, driveLink, countVal, statusText]);
+    cache.put(dedupKey, '1', 4);
+
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
