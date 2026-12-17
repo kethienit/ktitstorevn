@@ -293,6 +293,7 @@ const RESERVED_ADMIN_PATHS = new Set([
   '/kiem-tra-go-phim',
   '/lay-ma-mau',
   '/drive-gallery',
+  '/drive-gallery-update',
 ]);
 
 export function normalizeAdminPath(raw: string | undefined, fallback: string): string {

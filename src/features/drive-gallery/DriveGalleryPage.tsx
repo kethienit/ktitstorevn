@@ -213,9 +213,9 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
     [siteConfig.adminApiUrl, siteConfig.driveAllowedFolders, siteConfig.driveApiKey, standalone],
   );
 
-  // Tự mở album nếu URL đã có sẵn ?id=... và khi API key vừa tải xong từ Sheet Config
+  // Tự mở album nếu URL đã có sẵn ?id=... và khi cấu hình Sheet Config (API key + adminApiUrl) đã sẵn sàng
   useEffect(() => {
-    if (!urlFolderId) return;
+    if (!urlFolderId || !siteConfig.driveApiKey) return;
     setRootFolderId(urlFolderId);
     setRootResourceKey(urlResourceKey);
     if (!linkInput) setLinkInput(urlFolderId);
@@ -225,7 +225,13 @@ export default function DriveGalleryPage({ standalone = false }: Props) {
       titleOverride: urlAlbumTitle || undefined,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlFolderId, urlResourceKey, siteConfig.driveApiKey, siteConfig.driveAllowedFolders]);
+  }, [
+    urlFolderId,
+    urlResourceKey,
+    siteConfig.driveApiKey,
+    siteConfig.adminApiUrl,
+    siteConfig.driveAllowedFolders,
+  ]);
 
   const handleSubmitLink = (e: FormEvent) => {
     e.preventDefault();

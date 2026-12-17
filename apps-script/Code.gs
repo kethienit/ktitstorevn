@@ -88,7 +88,7 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '1.4.0',
+    version: '1.5.0',
   });
 }
 
@@ -996,20 +996,26 @@ function handleLogDriveHistory(body) {
         'Link Google Drive',
         'Số ảnh / video',
         'Trạng thái',
+        'Thiết bị',
       ]);
-      sheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+      sheet.getRange(1, 1, 1, 7).setFontWeight('bold');
       sheet.setFrozenRows(1);
-    } else if (!String(sheet.getRange(1, 6).getDisplayValue() || '').trim()) {
-      // Bổ sung tiêu đề cột F nếu tab đã được tạo từ bản v1.3.0
-      sheet.getRange(1, 6).setValue('Trạng thái').setFontWeight('bold');
+    } else {
+      if (!String(sheet.getRange(1, 6).getDisplayValue() || '').trim()) {
+        sheet.getRange(1, 6).setValue('Trạng thái').setFontWeight('bold');
+      }
+      if (!String(sheet.getRange(1, 7).getDisplayValue() || '').trim()) {
+        sheet.getRange(1, 7).setValue('Thiết bị').setFontWeight('bold');
+      }
     }
 
     var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
     var albumTitle = String(body.albumTitle || '').trim().slice(0, 180) || '—';
     var mediaCount = Number(body.mediaCount);
     var countVal = isFinite(mediaCount) && mediaCount >= 0 ? mediaCount : 0;
+    var deviceStr = String(body.device || '').trim().slice(0, 120) || '—';
 
-    sheet.appendRow([timestamp, albumTitle, folderId, driveLink, countVal, statusText]);
+    sheet.appendRow([timestamp, albumTitle, folderId, driveLink, countVal, statusText, deviceStr]);
     cache.put(dedupKey, '1', 4);
 
     return { ok: true };

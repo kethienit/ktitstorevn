@@ -37,6 +37,53 @@ export function formatDriveErrorStatus(err: unknown): string {
   return 'Lỗi khác';
 }
 
+export function detectClientDevice(): string {
+  if (typeof navigator === 'undefined') return 'Unknown';
+  const ua = navigator.userAgent || '';
+
+  const isIpad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const isIphone = /iPhone|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const isAndroidMobile = isAndroid && /Mobile/i.test(ua);
+
+  const formFactor = isIpad || (isAndroid && !isAndroidMobile)
+    ? 'Tablet'
+    : isIphone || isAndroidMobile || /Mobi/i.test(ua)
+      ? 'Mobile'
+      : 'Desktop';
+
+  const os = isIphone
+    ? 'iPhone'
+    : isIpad
+      ? 'iPad'
+      : isAndroid
+        ? 'Android'
+        : /Windows/i.test(ua)
+          ? 'Windows'
+          : /Mac OS X|Macintosh/i.test(ua)
+            ? 'macOS'
+            : /Linux/i.test(ua)
+              ? 'Linux'
+              : 'Other';
+
+  const browser = /Edg\//i.test(ua)
+    ? 'Edge'
+    : /CriOS|Chrome\//i.test(ua)
+      ? 'Chrome'
+      : /FxiOS|Firefox\//i.test(ua)
+        ? 'Firefox'
+        : /Safari\//i.test(ua)
+          ? 'Safari'
+          : 'Browser';
+
+  const screenStr =
+    typeof window !== 'undefined' && window.screen
+      ? ` (${window.screen.width}x${window.screen.height})`
+      : '';
+
+  return `${formFactor} · ${os} (${browser})${screenStr}`;
+}
+
 /**
  * Ghi ngầm lịch sử mỗi lần bấm Mở album (hoặc mở link chia sẻ) về 2 tab trên Sheet Quản lý:
  * - mode === 'manual' -> tab `Drive_TuMo`
@@ -80,6 +127,7 @@ export function logDriveAlbumView({
     driveLink: resolvedLink,
     mediaCount,
     status,
+    device: detectClientDevice(),
   }).catch(() => {
     // Im lặng để không làm gián đoạn trải nghiệm xem ảnh của khách
   });

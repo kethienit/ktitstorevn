@@ -15,6 +15,9 @@ import ToolHostPage from './pages/ToolHostPage';
 
 const StandaloneQrPage = lazy(() => import('./pages/StandaloneQrPage'));
 const DriveGalleryPage = lazy(() => import('./features/drive-gallery/DriveGalleryPage'));
+const DriveGalleryUpdatePage = lazy(
+  () => import('./features/drive-gallery-update/DriveGalleryUpdatePage'),
+);
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 
 function AppRoutes() {
@@ -31,17 +34,19 @@ function AppRoutes() {
     Boolean(params.get('bank')) &&
     Boolean(params.get('account') || params.get('acc'));
 
+  const normalizedPath = location.pathname.replace(/\/+$/, '').toLowerCase();
   const isStandaloneGallery =
-    location.pathname.replace(/\/+$/, '').toLowerCase() === '/drive-gallery' &&
+    normalizedPath === '/drive-gallery' && Boolean(params.get('id')) && params.get('clean') === '1';
+  const isStandaloneGalleryUpdate =
+    normalizedPath === '/drive-gallery-update' &&
     Boolean(params.get('id')) &&
     params.get('clean') === '1';
 
   const isAdminRoute =
-    location.pathname.replace(/\/+$/, '').toLowerCase() ===
-    siteConfig.adminPath.replace(/\/+$/, '').toLowerCase();
+    normalizedPath === siteConfig.adminPath.replace(/\/+$/, '').toLowerCase();
 
   useEffect(() => {
-    if (isStandaloneQr || isStandaloneGallery || isAdminRoute) return;
+    if (isStandaloneQr || isStandaloneGallery || isStandaloneGalleryUpdate || isAdminRoute) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -50,7 +55,7 @@ function AppRoutes() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStandaloneQr, isStandaloneGallery, isAdminRoute]);
+  }, [isStandaloneQr, isStandaloneGallery, isStandaloneGalleryUpdate, isAdminRoute]);
 
   if (isStandaloneQr) {
     return (
@@ -60,7 +65,7 @@ function AppRoutes() {
     );
   }
 
-  if (isStandaloneGallery) {
+  if (isStandaloneGallery || isStandaloneGalleryUpdate) {
     return (
       <Suspense
         fallback={
@@ -69,7 +74,7 @@ function AppRoutes() {
           </div>
         }
       >
-        <DriveGalleryPage standalone />
+        {isStandaloneGalleryUpdate ? <DriveGalleryUpdatePage standalone /> : <DriveGalleryPage standalone />}
       </Suspense>
     );
   }
@@ -122,6 +127,20 @@ function AppRoutes() {
 
             return <Route key={tool.slug} path={`/${tool.slug}`} element={element} />;
           })}
+          <Route
+            path="/drive-gallery-update"
+            element={
+              <Suspense
+                fallback={
+                  <div className="grid min-h-[360px] place-items-center text-sm font-medium text-slate-400">
+                    Đang tải bản duyệt trước...
+                  </div>
+                }
+              >
+                <DriveGalleryUpdatePage />
+              </Suspense>
+            }
+          />
           <Route path="/gioi-thieu" element={<AboutPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
