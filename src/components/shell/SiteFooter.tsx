@@ -1,5 +1,6 @@
 import { Compass, Info, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import packageJson from '../../../package.json';
 import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { ContactIconGroup } from '../ui/ContactIcons';
@@ -94,6 +95,12 @@ export function SiteFooter() {
       <div className="mx-auto mt-8 flex max-w-[1200px] flex-wrap items-center justify-center gap-3 border-t border-slate-100 px-4 pt-5 text-center text-xs text-slate-400 dark:border-gray-800 sm:px-6">
         <span>
           © {new Date().getFullYear()} {SITE_CONFIG.name}. Nền tảng công cụ tiện ích &amp; sản phẩm số.
+        </span>
+        <span
+          title={`Phiên bản ${SITE_CONFIG.name} v${packageJson.version}`}
+          className="num inline-flex items-center rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-400"
+        >
+          v{packageJson.version}
         </span>
         <button
           type="button"
