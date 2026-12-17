@@ -5,6 +5,7 @@ import {
   Cpu,
   CreditCard,
   Droplets,
+  Images,
   Keyboard,
   Palette,
   QrCode,
@@ -246,6 +247,21 @@ export const TOOLS: ToolDefinition[] = [
     status: 'ready',
     keywords: 'chon mau lay ma mau color picker hex rgb rgba hsl tailwind pastel eyedropper hut mau wcag phoi mau',
     component: lazy(() => import('../features/color-picker/ColorPickerPage')),
+  },
+  {
+    slug: 'drive-gallery',
+    title: 'Xem Ảnh Từ Link Google Drive (Album)',
+    shortTitle: 'Xem ảnh Drive',
+    description:
+      'Xem album ảnh cưới, sự kiện & video từ link Google Drive công khai với Lightbox mượt, chọn ảnh yêu thích và link chia sẻ riêng.',
+    category: 'finance',
+    icon: Images,
+    accent: '#0EA5E9',
+    badge: 'Mới',
+    status: 'ready',
+    keywords:
+      'xem anh google drive gallery album anh cuoi su kien ky yeu video lightbox chon anh yeu thich chia se link',
+    component: lazy(() => import('../features/drive-gallery/DriveGalleryPage')),
   },
   {
     slug: 'tinh-luong-gross-net',

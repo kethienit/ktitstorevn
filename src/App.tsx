@@ -14,6 +14,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import ToolHostPage from './pages/ToolHostPage';
 
 const StandaloneQrPage = lazy(() => import('./pages/StandaloneQrPage'));
+const DriveGalleryPage = lazy(() => import('./features/drive-gallery/DriveGalleryPage'));
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 
 function AppRoutes() {
@@ -30,12 +31,17 @@ function AppRoutes() {
     Boolean(params.get('bank')) &&
     Boolean(params.get('account') || params.get('acc'));
 
+  const isStandaloneGallery =
+    location.pathname.replace(/\/+$/, '').toLowerCase() === '/drive-gallery' &&
+    Boolean(params.get('id')) &&
+    params.get('clean') === '1';
+
   const isAdminRoute =
     location.pathname.replace(/\/+$/, '').toLowerCase() ===
     siteConfig.adminPath.replace(/\/+$/, '').toLowerCase();
 
   useEffect(() => {
-    if (isStandaloneQr || isAdminRoute) return;
+    if (isStandaloneQr || isStandaloneGallery || isAdminRoute) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -44,12 +50,26 @@ function AppRoutes() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStandaloneQr, isAdminRoute]);
+  }, [isStandaloneQr, isStandaloneGallery, isAdminRoute]);
 
   if (isStandaloneQr) {
     return (
       <Suspense fallback={null}>
         <StandaloneQrPage />
+      </Suspense>
+    );
+  }
+
+  if (isStandaloneGallery) {
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center text-sm font-medium text-slate-400">
+            Đang tải album ảnh...
+          </div>
+        }
+      >
+        <DriveGalleryPage standalone />
       </Suspense>
     );
   }

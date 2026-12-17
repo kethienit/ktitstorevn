@@ -47,6 +47,7 @@ describe('KTIT Store pricing & tool registry', () => {
       'so-sanh-gia',
       'kiem-tra-go-phim',
       'lay-ma-mau',
+      'drive-gallery',
     ]);
   });
 });

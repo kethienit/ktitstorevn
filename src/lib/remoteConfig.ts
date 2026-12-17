@@ -36,6 +36,10 @@ export interface ResolvedSiteConfig {
   adminApiUrl: string;
   /** Số phút không thao tác để tự động đăng xuất Admin (<= 0 hoặc trống = tắt) */
   adminIdleMinutes: number;
+  /** Google Drive API v3 Key cho công cụ /drive-gallery (ưu tiên Sheet Config, fallback VITE_DRIVE_API_KEY) */
+  driveApiKey: string;
+  /** Danh sách ID folder gốc được phép xem (trống = cho phép mọi folder công khai) */
+  driveAllowedFolders: string[];
   contacts: {
     zaloPhone: string;
     zaloUrl: string;
@@ -288,6 +292,7 @@ const RESERVED_ADMIN_PATHS = new Set([
   '/so-sanh-gia',
   '/kiem-tra-go-phim',
   '/lay-ma-mau',
+  '/drive-gallery',
 ]);
 
 export function normalizeAdminPath(raw: string | undefined, fallback: string): string {
@@ -321,6 +326,17 @@ export function parseAdminIdleMinutes(raw: string | undefined): number {
 }
 
 /**
+ * Tách danh sách Folder ID được phép từ chuỗi cách nhau bằng dấu phẩy / khoảng trắng / xuống dòng.
+ */
+export function parseDriveAllowedFolders(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+}
+
+/**
  * Hợp nhất cấu hình chung SITE_CONFIG với tab `Config` từ Google Sheet.
  */
 export function mergeSiteConfig(
@@ -342,6 +358,13 @@ export function mergeSiteConfig(
   const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
   const adminApiUrl = isExternalHttpUrl(cleanAdminApi) ? cleanAdminApi : base.admin.apiUrl;
   const adminIdleMinutes = parseAdminIdleMinutes(remoteConfig.admin_idle_minutes);
+  const envDriveKey =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+        ?.VITE_DRIVE_API_KEY) ||
+    '';
+  const driveApiKey = remoteConfig.drive_api_key?.trim() || envDriveKey.trim();
+  const driveAllowedFolders = parseDriveAllowedFolders(remoteConfig.drive_allowed_folders);
 
   return {
     pricingSheetUrl,
@@ -352,6 +375,8 @@ export function mergeSiteConfig(
     adminUser,
     adminApiUrl,
     adminIdleMinutes,
+    driveApiKey,
+    driveAllowedFolders,
     contacts: {
       zaloPhone: base.contacts.zaloPhone,
       zaloUrl: isExternalHttpUrl(remoteConfig.zalo_url)

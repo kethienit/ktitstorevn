@@ -8,6 +8,7 @@ import {
   mergeToolsWithRemoteConfig,
   parseAdminIdleMinutes,
   parseConfigGviz,
+  parseDriveAllowedFolders,
   parseFeaturesGviz,
 } from './remoteConfig';
 
@@ -45,6 +46,18 @@ describe('Remote Config (Google Sheet Features & Config)', () => {
     expect(parseAdminIdleMinutes('1')).toBe(1);
     expect(parseAdminIdleMinutes('15')).toBe(15);
     expect(parseAdminIdleMinutes('30')).toBe(30);
+  });
+
+  it('parses drive_allowed_folders across blank, commas, spaces, and newlines', () => {
+    expect(parseDriveAllowedFolders(undefined)).toEqual([]);
+    expect(parseDriveAllowedFolders('')).toEqual([]);
+    expect(
+      parseDriveAllowedFolders('1AbCdEfGhIjKlMnOpQrS, 2XyZ_9876543210-abcd\n3MnOpQrStUvWxYz12345; short'),
+    ).toEqual([
+      '1AbCdEfGhIjKlMnOpQrS',
+      '2XyZ_9876543210-abcd',
+      '3MnOpQrStUvWxYz12345',
+    ]);
   });
 
   it('parses Features tab with case-insensitivity, whitespace trimming, badge clearing, and invalid status fallback', () => {

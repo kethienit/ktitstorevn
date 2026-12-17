@@ -1,0 +1,379 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Heart,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  buildLightboxImageUrl,
+  buildOriginalDownloadUrl,
+  buildVideoPreviewUrl,
+} from '../lib/driveUrl';
+import type { DriveMediaItem } from '../types';
+
+interface Props {
+  items: DriveMediaItem[];
+  index: number;
+  favoriteIds: Set<string>;
+  onChangeIndex: (nextIndex: number) => void;
+  onToggleFavorite: (fileId: string) => void;
+  onClose: () => void;
+}
+
+export function Lightbox({
+  items,
+  index,
+  favoriteIds,
+  onChangeIndex,
+  onToggleFavorite,
+  onClose,
+}: Props) {
+  const item = items[index];
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [imgLoaded, setImgLoaded] = useState(false);
+
+  const draggingRef = useRef(false);
+  const dragOriginRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const swipeOriginRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const pinchOriginDistRef = useRef<number | null>(null);
+  const pinchOriginZoomRef = useRef(1);
+  const lastTapRef = useRef(0);
+
+  const canPrev = index > 0;
+  const canNext = index < items.length - 1;
+
+  const resetZoom = useCallback(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const goPrev = useCallback(() => {
+    if (canPrev) {
+      resetZoom();
+      onChangeIndex(index - 1);
+    }
+  }, [canPrev, index, onChangeIndex, resetZoom]);
+
+  const goNext = useCallback(() => {
+    if (canNext) {
+      resetZoom();
+      onChangeIndex(index + 1);
+    }
+  }, [canNext, index, onChangeIndex, resetZoom]);
+
+  // Khóa cuộn nền & hỗ trợ phím mũi tên / Esc
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [goNext, goPrev, onClose]);
+
+  // Reset zoom & tải trước ảnh kế bên khi chuyển mục
+  useEffect(() => {
+    resetZoom();
+    setImgLoaded(false);
+
+    const neighbors = [items[index - 1], items[index + 1]];
+    for (const nb of neighbors) {
+      if (nb && nb.kind === 'image') {
+        const pre = new Image();
+        pre.referrerPolicy = 'no-referrer';
+        pre.src = buildLightboxImageUrl(nb.id, 2000);
+      }
+    }
+  }, [index, items, resetZoom]);
+
+  if (!item) return null;
+
+  const isFav = favoriteIds.has(item.id);
+  const clampZoom = (z: number) => Math.min(4, Math.max(1, Number(z.toFixed(2))));
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (item.kind !== 'image') return;
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    setZoom((cur) => {
+      const next = clampZoom(cur + delta);
+      if (next === 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (item.kind !== 'image' || zoom <= 1) return;
+    draggingRef.current = true;
+    dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!draggingRef.current || zoom <= 1) return;
+    setPan({
+      x: dragOriginRef.current.panX + (e.clientX - dragOriginRef.current.x),
+      y: dragOriginRef.current.panY + (e.clientY - dragOriginRef.current.y),
+    });
+  };
+
+  const handlePointerUp = () => {
+    draggingRef.current = false;
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && item.kind === 'image') {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchOriginDistRef.current = Math.hypot(dx, dy);
+      pinchOriginZoomRef.current = zoom;
+      swipeOriginRef.current = null;
+      return;
+    }
+    if (e.touches.length === 1) {
+      swipeOriginRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        time: Date.now(),
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchOriginDistRef.current && item.kind === 'image') {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const next = clampZoom(pinchOriginZoomRef.current * (dist / pinchOriginDistRef.current));
+      setZoom(next);
+      if (next === 1) setPan({ x: 0, y: 0 });
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    pinchOriginDistRef.current = null;
+    if (!swipeOriginRef.current || e.changedTouches.length === 0) return;
+
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    const dx = endX - swipeOriginRef.current.x;
+    const dy = endY - swipeOriginRef.current.y;
+    const dt = Date.now() - swipeOriginRef.current.time;
+    swipeOriginRef.current = null;
+
+    // Double-tap để phóng to / thu nhỏ ảnh trên điện thoại
+    if (item.kind === 'image' && Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 280) {
+      const now = Date.now();
+      if (now - lastTapRef.current < 300) {
+        if (zoom > 1) resetZoom();
+        else setZoom(2.2);
+        lastTapRef.current = 0;
+        return;
+      }
+      lastTapRef.current = now;
+      return;
+    }
+
+    // Vuốt ngang chuyển ảnh / video khi đang ở tỷ lệ 1x
+    if (zoom <= 1.05 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3 && dt < 600) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.name}
+    >
+      {/* Thanh trên cùng */}
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/50 px-3 py-2.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="num shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-zinc-200">
+            {index + 1} / {items.length}
+          </span>
+          <span className="truncate text-xs font-semibold text-zinc-100 sm:text-sm">
+            {item.name}
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {item.kind === 'image' && (
+            <div className="hidden items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:flex">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = clampZoom(zoom - 0.5);
+                  setZoom(next);
+                  if (next === 1) setPan({ x: 0, y: 0 });
+                }}
+                title="Thu nhỏ"
+                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 hover:bg-white/10"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+              <span className="num w-11 text-center text-xs font-bold text-zinc-200">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => clampZoom(z + 0.5))}
+                title="Phóng to"
+                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 hover:bg-white/10"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+              {zoom > 1 && (
+                <button
+                  type="button"
+                  onClick={resetZoom}
+                  title="Đặt lại tỷ lệ 100%"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 hover:bg-white/10"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onToggleFavorite(item.id)}
+            title={isFav ? 'Bỏ yêu thích' : 'Chọn ảnh yêu thích'}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+              isFav
+                ? 'border-rose-400 bg-rose-500 text-white'
+                : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
+            }`}
+          >
+            <Heart className="h-4 w-4" fill={isFav ? 'currentColor' : 'none'} />
+            <span className="hidden sm:inline">{isFav ? 'Đã thích' : 'Thích'}</span>
+          </button>
+
+          <a
+            href={buildOriginalDownloadUrl(item.id)}
+            target="_blank"
+            rel="noreferrer"
+            title={item.kind === 'video' ? 'Tải video gốc' : 'Tải ảnh gốc'}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-zinc-100 transition hover:bg-white/15"
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">
+              {item.kind === 'video' ? 'Tải video gốc' : 'Tải gốc'}
+            </span>
+          </a>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng trình xem"
+            className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-zinc-100 transition hover:bg-rose-500/80"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Vùng hiển thị Ảnh hoặc Video */}
+      <div
+        className="relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-6"
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        {canPrev && (
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Mục trước"
+            className="absolute left-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition hover:bg-black/80 sm:left-4"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+        )}
+
+        {item.kind === 'video' ? (
+          <div className="flex w-full max-w-4xl flex-col items-center gap-2">
+            <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl">
+              <iframe
+                key={item.id}
+                src={buildVideoPreviewUrl(item.id)}
+                title={item.name}
+                allow="autoplay; fullscreen"
+                allowFullScreen
+                className="h-full w-full border-0"
+              />
+            </div>
+            <p className="text-center text-[11px] text-zinc-400">
+              Trình phát Google Drive — dùng nút mũi tên hai bên hoặc tải video gốc nếu cần chất lượng cao nhất.
+            </p>
+          </div>
+        ) : (
+          <div className="relative flex max-h-full max-w-full items-center justify-center">
+            {!imgLoaded && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-cyan-400" />
+              </div>
+            )}
+            <img
+              key={item.id}
+              src={buildLightboxImageUrl(item.id, 2000)}
+              alt={item.name}
+              referrerPolicy="no-referrer"
+              draggable={false}
+              onLoad={() => setImgLoaded(true)}
+              onDoubleClick={() => {
+                if (zoom > 1) resetZoom();
+                else setZoom(2.2);
+              }}
+              style={{
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                cursor: zoom > 1 ? 'grab' : 'zoom-in',
+              }}
+              className={`max-h-[82vh] max-w-[92vw] rounded-lg object-contain transition-opacity duration-200 ${
+                imgLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          </div>
+        )}
+
+        {canNext && (
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Mục tiếp theo"
+            className="absolute right-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition hover:bg-black/80 sm:right-4"
+          >
+            <ChevronRight className="h-6 w-6" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
