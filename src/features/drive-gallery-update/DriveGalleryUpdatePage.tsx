@@ -1,30 +1,28 @@
 import {
   AlertCircle,
+  ArrowUpDown,
   Check,
+  ChevronDown,
   Columns,
   Copy,
   FolderOpen,
+  GitCompare,
   Heart,
   Images,
   LayoutGrid,
   Link as LinkIcon,
+  QrCode,
   RefreshCw,
+  Search,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
-import { FolderBreadcrumb } from './components/FolderBreadcrumb';
-import { GalleryGrid, type GalleryColumnCount } from './components/GalleryGrid';
-import { Lightbox } from './components/Lightbox';
-import {
-  DriveApiError,
-  fetchDriveFolderContents,
-  isRootFolderAllowed,
-} from '../drive-gallery/lib/driveApi';
 import { formatDriveErrorStatus, logDriveAlbumView } from '../drive-gallery/lib/driveHistory';
 import { buildShareableAlbumUrl, parseDriveFolderInput } from '../drive-gallery/lib/driveUrl';
 import {
@@ -35,18 +33,41 @@ import {
 } from '../drive-gallery/lib/favorites';
 import type {
   DriveBreadcrumbNode,
-  DriveFolderContents,
   DriveFolderItem,
   GalleryLayoutMode,
 } from '../drive-gallery/types';
+import { AlbumQrModal } from './components/AlbumQrModal';
+import { CompareModal } from './components/CompareModal';
+import { FolderBreadcrumb } from './components/FolderBreadcrumb';
+import { GalleryGrid, type GalleryColumnCount } from './components/GalleryGrid';
+import { Lightbox } from './components/Lightbox';
+import {
+  DriveApiError,
+  fetchDriveFolderContentsUpdate,
+  isRootFolderAllowed,
+  sortMediaItems,
+  type DriveFolderContentsUpdate,
+  type DriveMediaItemUpdate,
+  type SortMode,
+} from './lib/driveApiUpdate';
 
 interface Props {
   standalone?: boolean;
+  isPreview?: boolean;
 }
 
 const COLUMN_OPTIONS: GalleryColumnCount[] = [2, 3, 4, 5];
 
-export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
+const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
+  { value: 'az', label: 'A → Z' },
+  { value: 'za', label: 'Z → A' },
+  { value: 'newest', label: 'Mới nhất' },
+];
+
+export default function DriveGalleryUpdatePage({
+  standalone = false,
+  isPreview = true,
+}: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { siteConfig } = useRemoteConfig();
   const { theme, setTheme } = useTheme();
@@ -64,23 +85,51 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
   const [rootResourceKey, setRootResourceKey] = useState(urlResourceKey);
   const [breadcrumbs, setBreadcrumbs] = useState<DriveBreadcrumbNode[]>([]);
 
-  const [folderData, setFolderData] = useState<DriveFolderContents | null>(null);
+  const [folderData, setFolderData] = useState<DriveFolderContentsUpdate | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('grid');
+  const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('masonry');
   const [columns, setColumns] = useState<GalleryColumnCount>(4);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [includeExtOnCopy, setIncludeExtOnCopy] = useState(true);
+  const [fileQuery, setFileQuery] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('az');
   const [favoriteList, setFavoriteList] = useState<string[]>(() => loadFavorites(urlFolderId));
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxItems, setLightboxItems] = useState<DriveMediaItemUpdate[] | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  // Chế độ So sánh 2 ảnh song song
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  // Menu dropdown Sắp xếp, Copy link chia sẻ & Modal QR Album
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const sortMenuRef = useRef<HTMLDivElement | null>(null);
+  const shareMenuRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => {
-      setToast((cur) => (cur === msg ? null : cur));
-    }, 2500);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
   }, []);
 
   const copyText = useCallback(
@@ -99,6 +148,31 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
     },
     [showToast],
   );
+
+  // Đóng dropdown sắp xếp / chia sẻ khi click ngoài hoặc bấm Esc
+  useEffect(() => {
+    if (!shareMenuOpen && !sortMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (shareMenuRef.current && !shareMenuRef.current.contains(e.target as Node)) {
+        setShareMenuOpen(false);
+      }
+      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+        setSortMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShareMenuOpen(false);
+        setSortMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [shareMenuOpen, sortMenuOpen]);
 
   // Chế độ xem album chia sẻ (?clean=1): gắn tiêu đề & meta noindex
   useEffect(() => {
@@ -122,10 +196,11 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
     };
   }, [standalone, urlAlbumTitle, folderData?.folderName]);
 
-  // Nạp yêu thích khi đổi Album gốc
   useEffect(() => {
     setFavoriteList(loadFavorites(rootFolderId));
     setOnlyFavorites(false);
+    setCompareIds([]);
+    setCompareModalOpen(false);
   }, [rootFolderId]);
 
   const loadFolder = useCallback(
@@ -162,9 +237,12 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
       setLoading(true);
       setLoadError(null);
       setLightboxIndex(null);
+      setLightboxItems(null);
+      setCompareIds([]);
+      setCompareModalOpen(false);
 
       try {
-        const res = await fetchDriveFolderContents({
+        const res = await fetchDriveFolderContentsUpdate({
           folderId: cleanId,
           apiKey: siteConfig.driveApiKey,
           resourceKey: opts.resourceKey,
@@ -270,6 +348,8 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
   };
 
   const handleOpenSubfolder = (folder: DriveFolderItem) => {
+    setFileQuery('');
+    setOnlyFavorites(false);
     void loadFolder(folder.id, {
       isRoot: false,
       resourceKey: rootResourceKey || undefined,
@@ -281,6 +361,8 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
   const handleNavigateBreadcrumb = (idx: number) => {
     const target = breadcrumbs[idx];
     if (!target) return;
+    setFileQuery('');
+    setOnlyFavorites(false);
     setBreadcrumbs((prev) => prev.slice(0, idx + 1));
     void loadFolder(target.id, {
       isRoot: false,
@@ -300,35 +382,86 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
     [rootFolderId],
   );
 
+  const handleToggleCompare = useCallback((fileId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(fileId)) {
+        return prev.filter((id) => id !== fileId);
+      }
+      if (prev.length >= 2) {
+        setCompareModalOpen(true);
+        return [prev[1], fileId];
+      }
+      const next = [...prev, fileId];
+      if (next.length === 2) {
+        setCompareModalOpen(true);
+      }
+      return next;
+    });
+  }, []);
+
   const favoriteIds = useMemo(() => new Set(favoriteList), [favoriteList]);
+  const isFiltered = onlyFavorites || Boolean(fileQuery.trim());
 
   const displayedMedia = useMemo(() => {
-    const media = folderData?.media ?? [];
-    if (!onlyFavorites) return media;
-    return media.filter((m) => favoriteIds.has(m.id));
-  }, [folderData?.media, onlyFavorites, favoriteIds]);
+    let media = folderData?.media ?? [];
+    if (onlyFavorites) {
+      media = media.filter((m) => favoriteIds.has(m.id));
+    }
+    const q = fileQuery.trim().toLowerCase();
+    if (q) {
+      media = media.filter((m) => m.name.toLowerCase().includes(q));
+    }
+    return sortMediaItems(media, sortMode);
+  }, [folderData?.media, onlyFavorites, favoriteIds, fileQuery, sortMode]);
+
+  const comparePair = useMemo<[DriveMediaItemUpdate, DriveMediaItemUpdate] | null>(() => {
+    if (compareIds.length !== 2 || !folderData?.media) return null;
+    const first = folderData.media.find((m) => m.id === compareIds[0]);
+    const second = folderData.media.find((m) => m.id === compareIds[1]);
+    if (!first || !second) return null;
+    return [first, second];
+  }, [compareIds, folderData?.media]);
 
   const albumHeading =
     customTitle.trim() ||
     urlAlbumTitle ||
     (breadcrumbs[0]?.name ?? folderData?.folderName) ||
-    'Trình Xem Ảnh Từ Link Google Drive - Updating';
+    (isPreview
+      ? 'Trình Xem Ảnh Từ Link Google Drive - Updating'
+      : 'Trình Xem Ảnh Từ Link Google Drive');
 
-  const handleCopyShareLink = () => {
-    if (!rootFolderId || typeof window === 'undefined') return;
-    const shareUrl = buildShareableAlbumUrl(
-      window.location.origin,
-      rootFolderId,
-      albumHeading,
-      true,
-      rootResourceKey || undefined,
-    ).replace('/drive-gallery?', '/drive-gallery-update?');
-    void copyText(shareUrl, 'Đã sao chép link chia sẻ bản duyệt trước!');
+  const makeShareUrl = useCallback(
+    (clean: boolean) => {
+      if (!rootFolderId || typeof window === 'undefined') return '';
+      const url = buildShareableAlbumUrl(
+        window.location.origin,
+        rootFolderId,
+        albumHeading,
+        clean,
+        rootResourceKey || undefined,
+      );
+      return isPreview ? url.replace('/drive-gallery?', '/drive-gallery-update?') : url;
+    },
+    [albumHeading, isPreview, rootFolderId, rootResourceKey],
+  );
+
+  const handleCopyFullLink = () => {
+    const url = makeShareUrl(false);
+    if (!url) return;
+    setShareMenuOpen(false);
+    void copyText(url, 'Đã sao chép link đầy đủ!');
+  };
+
+  const handleCopyCleanLink = () => {
+    const url = makeShareUrl(true);
+    if (!url) return;
+    setShareMenuOpen(false);
+    void copyText(url, 'Đã sao chép link gửi khách!');
   };
 
   const handleCopyFavoriteNames = () => {
-    const media = folderData?.media ?? [];
-    const text = formatFavoriteFilenames(media, favoriteIds, includeExtOnCopy);
+    const sortedMedia = sortMediaItems(folderData?.media ?? [], sortMode);
+    const text = formatFavoriteFilenames(sortedMedia, favoriteIds, includeExtOnCopy);
     if (!text) {
       showToast('Chưa có ảnh yêu thích nào trong thư mục này.');
       return;
@@ -350,6 +483,14 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
       titleOverride: breadcrumbs.length <= 1 ? customTitle.trim() || urlAlbumTitle || undefined : undefined,
     });
   };
+
+  const totalCount = folderData?.media.length ?? 0;
+  const plusSuffix = folderData?.hasMoreRemote ? '+' : '';
+  const headerCountLabel = folderData
+    ? isFiltered
+      ? `${displayedMedia.length} / ${totalCount}${plusSuffix} ảnh & video`
+      : `${totalCount}${plusSuffix} ảnh & video`
+    : 'Album ảnh Google Drive';
 
   return (
     <div className={standalone ? 'min-h-screen pb-14' : 'space-y-5 pb-8'}>
@@ -375,8 +516,8 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
                 <h1 className="truncate text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
                   {albumHeading}
                 </h1>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  {folderData ? `${folderData.media.length} ảnh & video` : 'Album ảnh Google Drive'}
+                <p className="num text-[11px] text-slate-500 dark:text-zinc-400">
+                  {headerCountLabel}
                 </p>
               </div>
             </div>
@@ -406,15 +547,25 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    isPreview
+                      ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                      : 'bg-sky-50 text-sky-700 dark:bg-cyan-500/15 dark:text-cyan-300'
+                  }`}
+                >
                   <Sparkles className="h-3 w-3" />
-                  Bản duyệt trước (Updating) · Tách biệt với /drive-gallery
+                  {isPreview
+                    ? 'Bản duyệt trước (Updating) · Tách biệt với /drive-gallery'
+                    : 'Album Ảnh & Video Google Drive'}
                 </div>
                 <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-                  Trình Xem Ảnh Từ Link Google Drive - Updating
+                  {isPreview
+                    ? 'Trình Xem Ảnh Từ Link Google Drive - Updating'
+                    : 'Trình Xem Ảnh Từ Link Google Drive'}
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-zinc-400 sm:text-sm">
-                  Dán link thư mục Google Drive đã mở chia sẻ công khai để xem ảnh cưới, sự kiện, kỷ yếu siêu mượt kèm Lightbox & thả tim chọn ảnh.
+                  Dán link thư mục Google Drive đã mở chia sẻ công khai để xem ảnh cưới, sự kiện, kỷ yếu siêu mượt kèm Lightbox, So sánh 2 ảnh &amp; mã QR album.
                 </p>
               </div>
             </div>
@@ -486,95 +637,296 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
           </section>
         )}
 
-        {/* Thanh Breadcrumb & Thư mục con */}
+        {/* Thanh Breadcrumb (ẩn thanh gốc khi clean=1 để giao diện sạch như trang album) + Thư mục con */}
         {folderData && (
           <FolderBreadcrumb
             breadcrumbs={breadcrumbs}
             subfolders={folderData.folders}
+            totalCount={totalCount}
+            filteredCount={displayedMedia.length}
+            isFiltered={isFiltered}
+            hasMoreRemote={folderData.hasMoreRemote}
+            hideRootOnlyBreadcrumb={standalone}
             onNavigateBreadcrumb={handleNavigateBreadcrumb}
             onOpenFolder={handleOpenSubfolder}
           />
         )}
 
-        {/* Thanh công cụ điều khiển Album */}
+        {/* Thanh công cụ Sticky trên tablet/desktop (trên mobile cuộn tự nhiên cho thoáng màn hình) */}
         {folderData && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 dark:border-white/10 dark:bg-zinc-900/80">
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Grid / Masonry */}
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
-                <button
-                  type="button"
-                  onClick={() => setLayoutMode('grid')}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                    layoutMode === 'grid'
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  Lưới đều
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLayoutMode('masonry')}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                    layoutMode === 'masonry'
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-                  }`}
-                >
-                  <Columns className="h-3.5 w-3.5" />
-                  Masonry
-                </button>
-              </div>
-
-              {/* Số cột (Desktop/Tablet) */}
-              <div className="hidden items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 sm:inline-flex dark:border-white/10 dark:bg-white/[0.04]">
-                {COLUMN_OPTIONS.map((col) => (
+          <div
+            className={`sm:sticky z-20 space-y-2 rounded-2xl border px-3.5 py-2.5 shadow-sm backdrop-blur-md transition-colors ${
+              standalone ? 'sm:top-[61px]' : 'sm:top-[65px]'
+            } ${
+              isCyber
+                ? 'border-white/15 bg-zinc-950/85'
+                : 'border-slate-200/85 bg-white/90 dark:border-white/10 dark:bg-zinc-900/90'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Nhóm trái: Bố cục + Số cột + Yêu thích */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
                   <button
-                    key={col}
                     type="button"
-                    onClick={() => setColumns(col)}
-                    title={`Hiển thị ${col} cột`}
-                    className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
-                      columns === col
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                        : 'text-slate-500 dark:text-zinc-400'
+                    onClick={() => setLayoutMode('masonry')}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      layoutMode === 'masonry'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                     }`}
                   >
-                    {col} cột
+                    <Columns className="h-3.5 w-3.5" />
+                    Masonry
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setLayoutMode('grid')}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      layoutMode === 'grid'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                    Lưới đều
+                  </button>
+                </div>
+
+                <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                  {COLUMN_OPTIONS.map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => setColumns(col)}
+                      title={`Hiển thị ${col} cột`}
+                      className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
+                        columns === col
+                          ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                          : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {col} cột
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOnlyFavorites((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    onlyFavorites
+                      ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
+                  }`}
+                >
+                  <Heart
+                    className="h-3.5 w-3.5 text-rose-500"
+                    fill={onlyFavorites || favoriteList.length > 0 ? 'currentColor' : 'none'}
+                  />
+                  <span>Đã chọn ({favoriteList.length})</span>
+                </button>
               </div>
 
-              {/* Bộ lọc ảnh yêu thích */}
-              <button
-                type="button"
-                onClick={() => setOnlyFavorites((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  onlyFavorites
-                    ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
-                }`}
-              >
-                <Heart
-                  className="h-3.5 w-3.5 text-rose-500"
-                  fill={onlyFavorites || favoriteList.length > 0 ? 'currentColor' : 'none'}
-                />
-                <span>Đã chọn ({favoriteList.length})</span>
-              </button>
+              {/* Nhóm giữa: Ô tìm tên file + Sắp xếp */}
+              <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-initial">
+                <div className="relative min-w-[155px] flex-1 sm:w-48 sm:flex-initial">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={fileQuery}
+                    onChange={(e) => setFileQuery(e.target.value)}
+                    placeholder="Tìm tên file (0421)..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-7 text-xs font-medium text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-cyan-400"
+                  />
+                  {fileQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setFileQuery('')}
+                      aria-label="Xóa tìm kiếm"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
 
-              {favoriteList.length > 0 && (
-                <div className="inline-flex flex-wrap items-center gap-1.5">
+                <div ref={sortMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setSortMenuOpen((o) => !o)}
+                    aria-expanded={sortMenuOpen}
+                    aria-label="Sắp xếp ảnh"
+                    className={`inline-flex min-w-[118px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      sortMenuOpen
+                        ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-cyan-400/60 dark:bg-cyan-500/15 dark:text-cyan-200'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-cyan-400/50'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <ArrowUpDown className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-400" />
+                      <span>{SORT_OPTIONS.find((opt) => opt.value === sortMode)?.label}</span>
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        sortMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {sortMenuOpen && (
+                    <div className="absolute left-0 right-0 z-30 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-xl dark:border-white/15 dark:bg-zinc-900">
+                      {SORT_OPTIONS.map((opt) => {
+                        const active = sortMode === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setSortMode(opt.value);
+                              setSortMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition ${
+                              active
+                                ? 'bg-sky-50 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200'
+                                : 'text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/10'
+                            }`}
+                          >
+                            <span className="truncate">{opt.label}</span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Nhóm phải: So sánh + Dropdown Copy link chia sẻ + Làm mới */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompareMode((cur) => {
+                      const next = !cur;
+                      if (!next) {
+                        setCompareIds([]);
+                        setCompareModalOpen(false);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    compareMode
+                      ? 'border-cyan-400 bg-cyan-50 text-cyan-700 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
+                  }`}
+                >
+                  <GitCompare className="h-3.5 w-3.5" />
+                  <span>So sánh{compareMode ? ` (${compareIds.length}/2)` : ''}</span>
+                </button>
+
+                {rootFolderId && (
+                  <div ref={shareMenuRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShareMenuOpen((o) => !o)}
+                      aria-expanded={shareMenuOpen}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>Copy link chia sẻ</span>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          shareMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {shareMenuOpen && (
+                      <div className="absolute left-0 z-30 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/15 dark:bg-zinc-900 sm:left-auto sm:right-0">
+                        <button
+                          type="button"
+                          onClick={handleCopyCleanLink}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-white/10"
+                        >
+                          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-500" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
+                              <span>Copy link gửi khách</span>
+                              <span className="rounded-full bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
+                                Khuyên dùng
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                              Chỉ hiển thị album ảnh, ẩn ô nhập link
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopyFullLink}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-white/10"
+                        >
+                          <LinkIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-bold text-slate-800 dark:text-white">
+                              Copy link đầy đủ công cụ
+                            </span>
+                            <span className="mt-0.5 block text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                              Giữ nguyên menu web &amp; ô dán link Drive khác
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShareMenuOpen(false);
+                            setQrModalOpen(true);
+                          }}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-white/10"
+                        >
+                          <QrCode className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-xs font-bold text-slate-800 dark:text-white">
+                              Tạo mã QR album
+                            </span>
+                            <span className="mt-0.5 block text-[11px] font-normal text-slate-500 dark:text-zinc-400">
+                              Xuất ảnh thẻ QR nghệ thuật để in hoặc gửi Zalo
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleRefreshFolder}
+                  title="Tải lại từ Google Drive (bỏ qua cache)"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">Làm mới</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Hàng phụ gọn khi có ảnh đã chọn để copy gửi thợ ảnh */}
+            {favoriteList.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-white/10">
+                <div className="inline-flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleCopyFavoriteNames}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy danh sách tên file
                   </button>
-                  <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
+                  <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-emerald-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300">
                     <input
                       type="checkbox"
                       checked={includeExtOnCopy}
@@ -584,31 +936,15 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
                     <span>Kèm đuôi (.jpg)</span>
                   </label>
                 </div>
-              )}
-            </div>
 
-            <div className="flex items-center gap-2">
-              {!standalone && rootFolderId && (
-                <button
-                  type="button"
-                  onClick={handleCopyShareLink}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                  Copy link chia sẻ
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleRefreshFolder}
-                title="Tải lại từ Google Drive (bỏ qua cache)"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">Làm mới</span>
-              </button>
-            </div>
+                {isFiltered && (
+                  <span className="num text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                    Đang hiển thị {displayedMedia.length} / {totalCount}
+                    {plusSuffix} tệp
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -633,11 +969,13 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
 
         {folderData && !loading && displayedMedia.length === 0 && (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white/80 py-14 text-center text-sm font-medium text-slate-500 dark:border-white/15 dark:bg-white/[0.02] dark:text-zinc-400">
-            {onlyFavorites
-              ? 'Chưa có ảnh hoặc video nào được thả tim trong thư mục này.'
-              : folderData.folders.length > 0
-                ? 'Thư mục này chỉ chứa các thư mục con ở trên — hãy bấm vào một thư mục con để xem ảnh.'
-                : 'Thư mục này hiện chưa có ảnh hoặc video nào.'}
+            {fileQuery.trim()
+              ? `Không tìm thấy ảnh/video nào có tên khớp "${fileQuery.trim()}".`
+              : onlyFavorites
+                ? 'Chưa có ảnh hoặc video nào được thả tim trong thư mục này.'
+                : folderData.folders.length > 0
+                  ? 'Thư mục này chỉ chứa các thư mục con ở trên — hãy bấm vào một thư mục con để xem ảnh.'
+                  : 'Thư mục này hiện chưa có ảnh hoặc video nào.'}
           </div>
         )}
 
@@ -647,20 +985,99 @@ export default function DriveGalleryUpdatePage({ standalone = false }: Props) {
             layoutMode={layoutMode}
             columns={columns}
             favoriteIds={favoriteIds}
+            compareMode={compareMode}
+            compareIds={compareIds}
             onToggleFavorite={handleToggleFavorite}
-            onOpenLightbox={(idx) => setLightboxIndex(idx)}
+            onToggleCompare={handleToggleCompare}
+            onOpenLightbox={(idx) => {
+              setLightboxItems(displayedMedia);
+              setLightboxIndex(idx);
+            }}
           />
         )}
       </div>
 
-      {lightboxIndex !== null && displayedMedia[lightboxIndex] && (
+      {/* Thanh trạng thái nổi nhỏ khi đang bật Chế độ So sánh */}
+      {compareMode && !compareModalOpen && (
+        <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-cyan-400/40 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+          <GitCompare className="h-4 w-4 shrink-0 text-cyan-400" />
+          <span className="whitespace-nowrap">
+            {compareIds.length === 0
+              ? 'Chọn 2 ảnh bất kỳ để so sánh'
+              : compareIds.length === 1
+                ? 'Đã chọn 1/2 ảnh — chọn thêm 1 ảnh nữa'
+                : 'Đã chọn đủ 2/2 ảnh'}
+          </span>
+          {compareIds.length === 2 && comparePair && (
+            <button
+              type="button"
+              onClick={() => setCompareModalOpen(true)}
+              className="whitespace-nowrap rounded-lg bg-cyan-500 px-3 py-1 font-bold text-slate-950 hover:bg-cyan-400"
+            >
+              So sánh ngay
+            </button>
+          )}
+          {compareIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setCompareIds([])}
+              className="whitespace-nowrap rounded-lg border border-white/15 px-2.5 py-1 text-zinc-300 hover:bg-white/10"
+            >
+              Chọn lại
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setCompareMode(false);
+              setCompareIds([]);
+            }}
+            aria-label="Thoát chế độ so sánh"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {lightboxIndex !== null && lightboxItems && lightboxItems[lightboxIndex] && (
         <Lightbox
-          items={displayedMedia}
+          items={lightboxItems}
           index={lightboxIndex}
           favoriteIds={favoriteIds}
           onChangeIndex={(next) => setLightboxIndex(next)}
           onToggleFavorite={handleToggleFavorite}
-          onClose={() => setLightboxIndex(null)}
+          onClose={() => {
+            setLightboxIndex(null);
+            setLightboxItems(null);
+          }}
+        />
+      )}
+
+      {compareModalOpen && comparePair && (
+        <CompareModal
+          items={comparePair}
+          favoriteIds={favoriteIds}
+          onToggleFavorite={handleToggleFavorite}
+          onChangeSelection={() => {
+            setCompareModalOpen(false);
+            setCompareIds([]);
+            setCompareMode(true);
+          }}
+          onClose={() => setCompareModalOpen(false)}
+        />
+      )}
+
+      {qrModalOpen && rootFolderId && (
+        <AlbumQrModal
+          albumTitle={albumHeading}
+          cleanShareUrl={makeShareUrl(true)}
+          fullShareUrl={makeShareUrl(false)}
+          totalPhotos={totalCount}
+          coverCandidates={(folderData?.media ?? []).filter((m) => m.kind === 'image')}
+          onCopyUrl={(url, label) => void copyText(url, label)}
+          onNotify={showToast}
+          onClose={() => setQrModalOpen(false)}
         />
       )}
     </div>

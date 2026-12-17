@@ -4,6 +4,11 @@ import type { DriveBreadcrumbNode, DriveFolderItem } from '../../drive-gallery/t
 interface Props {
   breadcrumbs: DriveBreadcrumbNode[];
   subfolders: DriveFolderItem[];
+  totalCount: number;
+  filteredCount: number;
+  isFiltered: boolean;
+  hasMoreRemote?: boolean;
+  hideRootOnlyBreadcrumb?: boolean;
   onNavigateBreadcrumb: (index: number) => void;
   onOpenFolder: (folder: DriveFolderItem) => void;
 }
@@ -11,14 +16,27 @@ interface Props {
 export function FolderBreadcrumb({
   breadcrumbs,
   subfolders,
+  totalCount,
+  filteredCount,
+  isFiltered,
+  hasMoreRemote = false,
+  hideRootOnlyBreadcrumb = false,
   onNavigateBreadcrumb,
   onOpenFolder,
 }: Props) {
-  if (breadcrumbs.length === 0 && subfolders.length === 0) return null;
+  const showBreadcrumbBar =
+    breadcrumbs.length > 0 && !(hideRootOnlyBreadcrumb && breadcrumbs.length <= 1);
+
+  if (!showBreadcrumbBar && subfolders.length === 0) return null;
+
+  const plusSuffix = hasMoreRemote ? '+' : '';
+  const countText = isFiltered
+    ? `${filteredCount} / ${totalCount}${plusSuffix} ảnh`
+    : `${totalCount}${plusSuffix} ảnh`;
 
   return (
     <div className="space-y-3">
-      {breadcrumbs.length > 0 && (
+      {showBreadcrumbBar && (
         <nav
           aria-label="Đường dẫn thư mục"
           className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-zinc-900/80"
@@ -46,6 +64,11 @@ export function FolderBreadcrumb({
                     <Folder className="h-3.5 w-3.5 shrink-0" />
                   )}
                   <span className="max-w-[180px] truncate">{node.name}</span>
+                  {isLast && (
+                    <span className="num rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200">
+                      · {countText}
+                    </span>
+                  )}
                 </button>
               </div>
             );

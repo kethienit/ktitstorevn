@@ -37,6 +37,8 @@ export function Lightbox({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgError, setImgError] = useState(false);
+  const [imgRetryKey, setImgRetryKey] = useState(0);
 
   const draggingRef = useRef(false);
   const dragOriginRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
@@ -96,6 +98,8 @@ export function Lightbox({
   useEffect(() => {
     resetZoom();
     setImgLoaded(false);
+    setImgError(false);
+    setImgRetryKey(0);
 
     const neighbors = [items[index - 1], items[index + 1]];
     for (const nb of neighbors) {
@@ -336,30 +340,65 @@ export function Lightbox({
           </div>
         ) : (
           <div className="relative flex max-h-full max-w-full items-center justify-center">
-            {!imgLoaded && (
+            {!imgLoaded && !imgError && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-cyan-400" />
               </div>
             )}
-            <img
-              key={item.id}
-              src={buildLightboxImageUrl(item.id, 2000)}
-              alt={item.name}
-              referrerPolicy="no-referrer"
-              draggable={false}
-              onLoad={() => setImgLoaded(true)}
-              onDoubleClick={() => {
-                if (zoom > 1) resetZoom();
-                else setZoom(2.2);
-              }}
-              style={{
-                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-                cursor: zoom > 1 ? 'grab' : 'zoom-in',
-              }}
-              className={`max-h-[82vh] max-w-[92vw] rounded-lg object-contain transition-opacity duration-200 ${
-                imgLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
+            {imgError ? (
+              <div className="flex max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/15 bg-zinc-900/90 px-6 py-5 text-center">
+                <p className="text-xs font-semibold text-zinc-200">
+                  Không tải được bản ảnh nét cao cho tệp này.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImgError(false);
+                      setImgLoaded(false);
+                      setImgRetryKey((k) => k + 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-cyan-400"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Thử tải lại
+                  </button>
+                  <a
+                    href={buildOriginalDownloadUrl(item.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Mở ảnh gốc
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <img
+                key={`${item.id}-${imgRetryKey}`}
+                src={buildLightboxImageUrl(item.id, 2000)}
+                alt={item.name}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                onLoad={() => setImgLoaded(true)}
+                onError={() => {
+                  setImgLoaded(true);
+                  setImgError(true);
+                }}
+                onDoubleClick={() => {
+                  if (zoom > 1) resetZoom();
+                  else setZoom(2.2);
+                }}
+                style={{
+                  transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                  cursor: zoom > 1 ? 'grab' : 'zoom-in',
+                }}
+                className={`max-h-[82vh] max-w-[92vw] rounded-lg object-contain transition-opacity duration-200 ${
+                  imgLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            )}
           </div>
         )}
 
