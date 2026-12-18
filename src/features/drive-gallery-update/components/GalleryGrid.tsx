@@ -1,4 +1,4 @@
-import { Heart, ImageOff, Play } from 'lucide-react';
+import { Heart, ImageOff, Play, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildThumbUrl, formatVideoDuration } from '../../drive-gallery/lib/driveUrl';
 import type { GalleryLayoutMode } from '../../drive-gallery/types';
@@ -13,8 +13,10 @@ interface Props {
   favoriteIds: Set<string>;
   compareMode: boolean;
   compareIds: string[];
+  coverFileId?: string;
   onToggleFavorite: (fileId: string) => void;
   onToggleCompare: (fileId: string) => void;
+  onSetCover?: (fileId: string) => void;
   onOpenLightbox: (index: number) => void;
 }
 
@@ -41,20 +43,24 @@ function MediaTile({
   index,
   layoutMode,
   isFavorite,
+  isCover,
   compareMode,
   compareOrder,
   onToggleFavorite,
   onToggleCompare,
+  onSetCover,
   onOpenLightbox,
 }: {
   item: DriveMediaItemUpdate;
   index: number;
   layoutMode: GalleryLayoutMode;
   isFavorite: boolean;
+  isCover: boolean;
   compareMode: boolean;
   compareOrder: number; // 0 = chưa chọn, 1 hoặc 2 = thứ tự so sánh
   onToggleFavorite: (fileId: string) => void;
   onToggleCompare: (fileId: string) => void;
+  onSetCover?: (fileId: string) => void;
   onOpenLightbox: (index: number) => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -143,6 +149,26 @@ function MediaTile({
         </div>
       </button>
 
+      {/* Nút Đặt làm ảnh bìa / Badge Ảnh bìa (ẩn khi đang bật Compare Mode để tránh đè số 1/2) */}
+      {onSetCover && item.kind === 'image' && !compareMode && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSetCover(item.id);
+          }}
+          title={isCover ? 'Đang là ảnh bìa album (bấm để bỏ chọn)' : 'Đặt làm ảnh bìa khi gửi khách'}
+          className={`absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold shadow-md transition ${
+            isCover
+              ? 'border-amber-300/80 bg-amber-400 text-slate-950'
+              : 'border-white/25 bg-black/50 text-white/90 hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100'
+          }`}
+        >
+          <Star className="h-3 w-3 shrink-0" fill={isCover ? 'currentColor' : 'none'} />
+          <span>{isCover ? 'Ảnh bìa' : 'Đặt làm bìa'}</span>
+        </button>
+      )}
+
       {/* Nút Thả tim (chặn nổi bọt) */}
       <button
         type="button"
@@ -171,8 +197,10 @@ export function GalleryGrid({
   favoriteIds,
   compareMode,
   compareIds,
+  coverFileId,
   onToggleFavorite,
   onToggleCompare,
+  onSetCover,
   onOpenLightbox,
 }: Props) {
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH);
@@ -228,10 +256,12 @@ export function GalleryGrid({
               index={idx}
               layoutMode="grid"
               isFavorite={favoriteIds.has(item.id)}
+              isCover={coverFileId === item.id}
               compareMode={compareMode}
               compareOrder={compareIds.indexOf(item.id) + 1}
               onToggleFavorite={onToggleFavorite}
               onToggleCompare={onToggleCompare}
+              onSetCover={onSetCover}
               onOpenLightbox={onOpenLightbox}
             />
           ))}
@@ -247,10 +277,12 @@ export function GalleryGrid({
                   index={index}
                   layoutMode="masonry"
                   isFavorite={favoriteIds.has(item.id)}
+                  isCover={coverFileId === item.id}
                   compareMode={compareMode}
                   compareOrder={compareIds.indexOf(item.id) + 1}
                   onToggleFavorite={onToggleFavorite}
                   onToggleCompare={onToggleCompare}
+                  onSetCover={onSetCover}
                   onOpenLightbox={onOpenLightbox}
                 />
               ))}

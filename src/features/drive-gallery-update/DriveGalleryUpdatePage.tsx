@@ -36,6 +36,7 @@ import type {
   DriveFolderItem,
   GalleryLayoutMode,
 } from '../drive-gallery/types';
+import { AlbumHeroCover } from './components/AlbumHeroCover';
 import { AlbumQrModal } from './components/AlbumQrModal';
 import { CompareModal } from './components/CompareModal';
 import { FolderBreadcrumb } from './components/FolderBreadcrumb';
@@ -51,6 +52,10 @@ import {
   type DriveMediaItemUpdate,
   type SortMode,
 } from './lib/driveApiUpdate';
+import {
+  QR_TITLE_FONTS,
+  type QrTitleFontId,
+} from './lib/qrCardRenderer';
 import {
   loadSavedAlbums,
   removeSavedAlbum,
@@ -85,6 +90,11 @@ export default function DriveGalleryUpdatePage({
   const urlFolderId = searchParams.get('id')?.trim() || '';
   const urlAlbumTitle = searchParams.get('title')?.trim() || '';
   const urlResourceKey = searchParams.get('rk')?.trim() || '';
+  const urlCoverId = searchParams.get('cover')?.trim() || '';
+  const rawUrlFont = searchParams.get('font')?.trim() || '';
+  const urlFontId: QrTitleFontId = QR_TITLE_FONTS.some((f) => f.id === rawUrlFont)
+    ? (rawUrlFont as QrTitleFontId)
+    : 'playfair-display';
 
   const [linkInput, setLinkInput] = useState(urlFolderId);
   const [customTitle, setCustomTitle] = useState(urlAlbumTitle);
@@ -107,8 +117,11 @@ export default function DriveGalleryUpdatePage({
   const [favoriteList, setFavoriteList] = useState<string[]>(() => loadFavorites(urlFolderId));
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxItems, setLightboxItems] = useState<DriveMediaItemUpdate[] | null>(null);
+  const [lightboxAutoPlay, setLightboxAutoPlay] = useState(false);
+  const [selectedCoverId, setSelectedCoverId] = useState<string>(urlCoverId);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const galleryStartRef = useRef<HTMLDivElement | null>(null);
 
   // Chế độ So sánh 2 ảnh song song
   const [compareMode, setCompareMode] = useState(false);
@@ -216,7 +229,8 @@ export default function DriveGalleryUpdatePage({
     setOnlyFavorites(false);
     setCompareIds([]);
     setCompareModalOpen(false);
-  }, [rootFolderId]);
+    setSelectedCoverId(rootFolderId === urlFolderId ? urlCoverId : '');
+  }, [rootFolderId, urlCoverId, urlFolderId]);
 
   const loadFolder = useCallback(
     async (
@@ -470,6 +484,21 @@ export default function DriveGalleryUpdatePage({
     });
   }, []);
 
+  const handleSetCover = useCallback(
+    (fileId: string) => {
+      setSelectedCoverId((prev) => {
+        const next = prev === fileId ? '' : fileId;
+        showToast(
+          next
+            ? 'Đã chọn làm ảnh bìa album khi gửi khách!'
+            : 'Đã bỏ chọn ảnh bìa tùy chỉnh (dùng ảnh mặc định).',
+        );
+        return next;
+      });
+    },
+    [showToast],
+  );
+
   const favoriteIds = useMemo(() => new Set(favoriteList), [favoriteList]);
   const isFiltered = onlyFavorites || Boolean(fileQuery.trim());
 
@@ -502,18 +531,31 @@ export default function DriveGalleryUpdatePage({
       : 'Trình Xem Ảnh Từ Link Google Drive');
 
   const makeShareUrl = useCallback(
-    (clean: boolean) => {
+    (clean: boolean, opts?: { coverId?: string; fontId?: QrTitleFontId }) => {
       if (!rootFolderId || typeof window === 'undefined') return '';
-      const url = buildShareableAlbumUrl(
+      const rawUrl = buildShareableAlbumUrl(
         window.location.origin,
         rootFolderId,
         albumHeading,
         clean,
         rootResourceKey || undefined,
       );
-      return isPreview ? url.replace('/drive-gallery?', '/drive-gallery-update?') : url;
+      const base = isPreview ? rawUrl.replace('/drive-gallery?', '/drive-gallery-update?') : rawUrl;
+      if (!clean) return base;
+
+      try {
+        const parsed = new URL(base);
+        const coverToUse = opts?.coverId ?? selectedCoverId;
+        if (coverToUse) parsed.searchParams.set('cover', coverToUse);
+        if (opts?.fontId && opts.fontId !== 'playfair-display') {
+          parsed.searchParams.set('font', opts.fontId);
+        }
+        return parsed.toString();
+      } catch {
+        return base;
+      }
     },
-    [albumHeading, isPreview, rootFolderId, rootResourceKey],
+    [albumHeading, isPreview, rootFolderId, rootResourceKey, selectedCoverId],
   );
 
   const handleCopyFullLink = () => {
@@ -563,6 +605,36 @@ export default function DriveGalleryUpdatePage({
       : `${totalCount}${plusSuffix} ảnh & video`
     : 'Album ảnh Google Drive';
 
+  // Ảnh bìa mở màn (Hero Cover) cho chế độ gửi khách (?clean=1)
+  const heroCoverItem = useMemo<DriveMediaItemUpdate | null>(() => {
+    if (!standalone || !folderData?.media.length) return null;
+    const images = folderData.media.filter((m) => m.kind === 'image');
+    if (images.length === 0) return null;
+
+    if (urlCoverId) {
+      const matched = images.find((img) => img.id === urlCoverId);
+      if (matched) return matched;
+    }
+
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+    const preferred = isMobileViewport
+      ? images.find((img) => (img.height ?? 0) > (img.width ?? 0))
+      : images.find((img) => (img.width ?? 0) > (img.height ?? 0));
+    return preferred ?? images[0];
+  }, [folderData?.media, standalone, urlCoverId]);
+
+  const handleScrollToGallery = () => {
+    galleryStartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleStartSlideshowFromHero = () => {
+    const items = displayedMedia.length > 0 ? displayedMedia : (folderData?.media ?? []);
+    if (items.length === 0) return;
+    setLightboxItems(items);
+    setLightboxAutoPlay(true);
+    setLightboxIndex(0);
+  };
+
   return (
     <div className={standalone ? 'min-h-screen pb-14' : 'space-y-5 pb-8'}>
       {toast && (
@@ -575,9 +647,24 @@ export default function DriveGalleryUpdatePage({
         </div>
       )}
 
+      {/* Ảnh bìa mở màn toàn màn hình (Hero Cover) cho chế độ gửi khách ?clean=1 */}
+      {heroCoverItem && (
+        <AlbumHeroCover
+          albumTitle={albumHeading}
+          coverItem={heroCoverItem}
+          countLabel={`${totalCount}${plusSuffix} ảnh`}
+          fontId={urlFontId}
+          onScrollToGallery={handleScrollToGallery}
+          onStartSlideshow={handleStartSlideshowFromHero}
+        />
+      )}
+
       {/* Header tối giản riêng khi mở từ Link Chia Sẻ (?clean=1) */}
       {standalone && (
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-night/90">
+        <header
+          ref={galleryStartRef}
+          className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-night/90"
+        >
           <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-white shadow-sm">
@@ -1077,10 +1164,13 @@ export default function DriveGalleryUpdatePage({
             favoriteIds={favoriteIds}
             compareMode={compareMode}
             compareIds={compareIds}
+            coverFileId={!standalone ? selectedCoverId : undefined}
             onToggleFavorite={handleToggleFavorite}
             onToggleCompare={handleToggleCompare}
+            onSetCover={!standalone ? handleSetCover : undefined}
             onOpenLightbox={(idx) => {
               setLightboxItems(displayedMedia);
+              setLightboxAutoPlay(false);
               setLightboxIndex(idx);
             }}
           />
@@ -1135,11 +1225,16 @@ export default function DriveGalleryUpdatePage({
           items={lightboxItems}
           index={lightboxIndex}
           favoriteIds={favoriteIds}
+          enableSlideshow
+          autoStartSlideshow={lightboxAutoPlay}
+          coverFileId={!standalone ? selectedCoverId : undefined}
           onChangeIndex={(next) => setLightboxIndex(next)}
           onToggleFavorite={handleToggleFavorite}
+          onSetCover={!standalone ? handleSetCover : undefined}
           onClose={() => {
             setLightboxIndex(null);
             setLightboxItems(null);
+            setLightboxAutoPlay(false);
           }}
         />
       )}
@@ -1163,6 +1258,8 @@ export default function DriveGalleryUpdatePage({
           albumTitle={albumHeading}
           cleanShareUrl={makeShareUrl(true)}
           fullShareUrl={makeShareUrl(false)}
+          buildCleanShareUrl={(opts) => makeShareUrl(true, opts)}
+          initialCoverId={selectedCoverId || undefined}
           totalPhotos={totalCount}
           coverCandidates={(folderData?.media ?? []).filter((m) => m.kind === 'image')}
           onCopyUrl={(url, label) => void copyText(url, label)}

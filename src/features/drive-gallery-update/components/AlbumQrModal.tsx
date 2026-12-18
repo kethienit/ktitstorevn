@@ -32,6 +32,8 @@ interface Props {
   albumTitle: string;
   cleanShareUrl: string;
   fullShareUrl: string;
+  buildCleanShareUrl?: (opts: { coverId?: string; fontId?: QrTitleFontId }) => string;
+  initialCoverId?: string;
   totalPhotos: number;
   coverCandidates: DriveMediaItemUpdate[];
   onCopyUrl: (url: string, label: string) => void;
@@ -43,6 +45,8 @@ export function AlbumQrModal({
   albumTitle,
   cleanShareUrl,
   fullShareUrl,
+  buildCleanShareUrl,
+  initialCoverId,
   totalPhotos,
   coverCandidates,
   onCopyUrl,
@@ -67,7 +71,7 @@ export function AlbumQrModal({
   const [subtitleCustom, setSubtitleCustom] = useState(false);
 
   const [selectedCoverId, setSelectedCoverId] = useState<string>(
-    () => coverCandidates[0]?.id ?? '',
+    () => initialCoverId || coverCandidates[0]?.id || '',
   );
   const [localCoverUrl, setLocalCoverUrl] = useState<string>('');
   const [coverImg, setCoverImg] = useState<HTMLImageElement | null>(null);
@@ -78,7 +82,15 @@ export function AlbumQrModal({
   const [copied, setCopied] = useState(false);
 
   const activeTemplate = useMemo(() => getTemplateMeta(templateId), [templateId]);
-  const activeUrl = linkMode === 'clean' ? cleanShareUrl : fullShareUrl;
+  const resolvedCleanUrl = useMemo(() => {
+    if (!buildCleanShareUrl) return cleanShareUrl;
+    const coverForUrl = !localCoverUrl ? (selectedCoverId || initialCoverId || undefined) : (initialCoverId || undefined);
+    return buildCleanShareUrl({
+      coverId: coverForUrl,
+      fontId: titleFontId,
+    });
+  }, [buildCleanShareUrl, cleanShareUrl, initialCoverId, localCoverUrl, selectedCoverId, titleFontId]);
+  const activeUrl = linkMode === 'clean' ? resolvedCleanUrl : fullShareUrl;
   const coverStrip = coverCandidates;
   const templateIdRef = useRef<QrTemplateId>(templateId);
   templateIdRef.current = templateId;

@@ -3,7 +3,12 @@ import {
   ChevronRight,
   Download,
   Heart,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
   RotateCcw,
+  Star,
   X,
   ZoomIn,
   ZoomOut,
@@ -16,12 +21,19 @@ import {
 } from '../../drive-gallery/lib/driveUrl';
 import type { DriveMediaItem } from '../../drive-gallery/types';
 
+type SlideshowSpeedSec = 3 | 5 | 8;
+const SLIDESHOW_SPEEDS: SlideshowSpeedSec[] = [3, 5, 8];
+
 interface Props {
   items: DriveMediaItem[];
   index: number;
   favoriteIds: Set<string>;
+  enableSlideshow?: boolean;
+  autoStartSlideshow?: boolean;
+  coverFileId?: string;
   onChangeIndex: (nextIndex: number) => void;
   onToggleFavorite: (fileId: string) => void;
+  onSetCover?: (fileId: string) => void;
   onClose: () => void;
 }
 
@@ -29,8 +41,12 @@ export function Lightbox({
   items,
   index,
   favoriteIds,
+  enableSlideshow = false,
+  autoStartSlideshow = false,
+  coverFileId,
   onChangeIndex,
   onToggleFavorite,
+  onSetCover,
   onClose,
 }: Props) {
   const item = items[index];
@@ -40,12 +56,20 @@ export function Lightbox({
   const [imgError, setImgError] = useState(false);
   const [imgRetryKey, setImgRetryKey] = useState(0);
 
+  // Slideshow & Fullscreen state
+  const [isPlaying, setIsPlaying] = useState(() => Boolean(enableSlideshow && autoStartSlideshow && items.length > 1));
+  const [speedSec, setSpeedSec] = useState<SlideshowSpeedSec>(5);
+  const [progressPct, setProgressPct] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   const draggingRef = useRef(false);
   const dragOriginRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
   const swipeOriginRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const pinchOriginDistRef = useRef<number | null>(null);
   const pinchOriginZoomRef = useRef(1);
   const lastTapRef = useRef(0);
+  const hideControlsTimerRef = useRef<number | null>(null);
 
   const canPrev = index > 0;
   const canNext = index < items.length - 1;
@@ -55,8 +79,23 @@ export function Lightbox({
     setPan({ x: 0, y: 0 });
   }, []);
 
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideControlsTimerRef.current !== null) {
+      window.clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+    }
+    if (isPlaying) {
+      hideControlsTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+        hideControlsTimerRef.current = null;
+      }, 3000);
+    }
+  }, [isPlaying]);
+
   const goPrev = useCallback(() => {
     if (canPrev) {
+      setIsPlaying(false);
       resetZoom();
       onChangeIndex(index - 1);
     }
@@ -64,12 +103,99 @@ export function Lightbox({
 
   const goNext = useCallback(() => {
     if (canNext) {
+      setIsPlaying(false);
       resetZoom();
       onChangeIndex(index + 1);
     }
   }, [canNext, index, onChangeIndex, resetZoom]);
 
-  // Khóa cuộn nền & hỗ trợ phím mũi tên / Esc
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Bỏ qua trên các trình duyệt không hỗ trợ Fullscreen API (VD: iOS Safari)
+    }
+  }, []);
+
+  // Theo dõi trạng thái Fullscreen & tự thoát Fullscreen khi đóng Lightbox
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
+  // Tự động ẩn nút điều khiển sau 3 giây không di chuột khi đang phát Slideshow
+  useEffect(() => {
+    if (!isPlaying) {
+      setControlsVisible(true);
+      if (hideControlsTimerRef.current !== null) {
+        window.clearTimeout(hideControlsTimerRef.current);
+        hideControlsTimerRef.current = null;
+      }
+      return;
+    }
+    revealControls();
+    return () => {
+      if (hideControlsTimerRef.current !== null) {
+        window.clearTimeout(hideControlsTimerRef.current);
+        hideControlsTimerRef.current = null;
+      }
+    };
+  }, [isPlaying, revealControls]);
+
+  // Tự động tạm dừng Slideshow khi người dùng chuyển sang tab trình duyệt khác
+  useEffect(() => {
+    if (!isPlaying) return;
+    const onVisibility = () => {
+      if (document.hidden) setIsPlaying(false);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isPlaying]);
+
+  // Bộ đếm tiến trình & tự chuyển slide mượt mà bằng requestAnimationFrame
+  useEffect(() => {
+    if (!enableSlideshow || !isPlaying || items.length <= 1) {
+      setProgressPct(0);
+      return;
+    }
+
+    const durationMs = speedSec * 1000;
+    const startTs = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTs;
+      const pct = Math.min(100, (elapsed / durationMs) * 100);
+      setProgressPct(pct);
+      if (elapsed >= durationMs) {
+        const nextIdx = (index + 1) % items.length;
+        onChangeIndex(nextIdx);
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [enableSlideshow, isPlaying, speedSec, index, items.length, onChangeIndex]);
+
+  // Khóa cuộn nền & hỗ trợ phím mũi tên / Esc / Space
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -77,6 +203,7 @@ export function Lightbox({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        setIsPlaying(false);
         onClose();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -84,6 +211,11 @@ export function Lightbox({
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
+      } else if (enableSlideshow && (e.code === 'Space' || e.key === ' ')) {
+        e.preventDefault();
+        if (items.length > 1) {
+          setIsPlaying((p) => !p);
+        }
       }
     };
 
@@ -92,18 +224,22 @@ export function Lightbox({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [goNext, goPrev, onClose]);
+  }, [enableSlideshow, goNext, goPrev, items.length, onClose]);
 
-  // Reset zoom & tải trước ảnh kế bên khi chuyển mục
+  // Reset zoom & tải trước 2 ảnh kế tiếp + ảnh trước đó khi chuyển mục (chống nháy đen khi phát Slideshow)
   useEffect(() => {
     resetZoom();
     setImgLoaded(false);
     setImgError(false);
     setImgRetryKey(0);
 
-    const neighbors = [items[index - 1], items[index + 1]];
+    const neighbors = [
+      items[index - 1],
+      items[(index + 1) % items.length],
+      items[(index + 2) % items.length],
+    ];
     for (const nb of neighbors) {
-      if (nb && nb.kind === 'image') {
+      if (nb && nb.id !== items[index]?.id && nb.kind === 'image') {
         const pre = new Image();
         pre.referrerPolicy = 'no-referrer';
         pre.src = buildLightboxImageUrl(nb.id, 2000);
@@ -114,6 +250,7 @@ export function Lightbox({
   if (!item) return null;
 
   const isFav = favoriteIds.has(item.id);
+  const isCover = coverFileId === item.id;
   const clampZoom = (z: number) => Math.min(4, Math.max(1, Number(z.toFixed(2))));
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -121,6 +258,7 @@ export function Lightbox({
     const delta = e.deltaY < 0 ? 0.25 : -0.25;
     setZoom((cur) => {
       const next = clampZoom(cur + delta);
+      if (next > 1) setIsPlaying(false);
       if (next === 1) setPan({ x: 0, y: 0 });
       return next;
     });
@@ -169,6 +307,7 @@ export function Lightbox({
       const dist = Math.hypot(dx, dy);
       const next = clampZoom(pinchOriginZoomRef.current * (dist / pinchOriginDistRef.current));
       setZoom(next);
+      if (next > 1) setIsPlaying(false);
       if (next === 1) setPan({ x: 0, y: 0 });
     }
   };
@@ -189,7 +328,10 @@ export function Lightbox({
       const now = Date.now();
       if (now - lastTapRef.current < 300) {
         if (zoom > 1) resetZoom();
-        else setZoom(2.2);
+        else {
+          setIsPlaying(false);
+          setZoom(2.2);
+        }
         lastTapRef.current = 0;
         return;
       }
@@ -210,9 +352,25 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
+      onMouseMove={revealControls}
+      onTouchStart={revealControls}
     >
-      {/* Thanh trên cùng */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/50 px-3 py-2.5 sm:px-5">
+      {/* Thanh tiến trình mảnh sát mép trên khi đang phát Slideshow */}
+      {enableSlideshow && isPlaying && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-30 h-1 bg-white/10">
+          <div
+            className="h-full bg-gradient-to-r from-cyan-400 to-sky-400 transition-[width] duration-75 ease-linear"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      )}
+
+      {/* Thanh trên cùng (tự ẩn mượt sau 3s khi đang phát Slideshow) */}
+      <div
+        className={`flex items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2.5 backdrop-blur-md transition-opacity duration-300 sm:px-5 ${
+          controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="num shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-zinc-200">
             {index + 1} / {items.length}
@@ -223,8 +381,65 @@ export function Lightbox({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {/* Điều khiển Slideshow (Play/Pause + tốc độ 3s/5s/8s + Fullscreen) */}
+          {enableSlideshow && (
+            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5">
+              <button
+                type="button"
+                disabled={items.length <= 1}
+                onClick={() => setIsPlaying((p) => !p)}
+                title={isPlaying ? 'Tạm dừng Slideshow (Space)' : 'Phát Slideshow (Space)'}
+                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition disabled:opacity-40 ${
+                  isPlaying
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'text-zinc-100 hover:bg-white/10'
+                }`}
+              >
+                {isPlaying ? (
+                  <Pause className="h-3.5 w-3.5" fill="currentColor" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" fill="currentColor" />
+                )}
+                <span className="hidden md:inline">{isPlaying ? 'Tạm dừng' : 'Slideshow'}</span>
+              </button>
+
+              {(isPlaying || items.length > 1) && (
+                <div className="hidden items-center gap-0.5 border-l border-white/10 pl-1 sm:flex">
+                  {SLIDESHOW_SPEEDS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setSpeedSec(sec)}
+                      title={`Chuyển ảnh mỗi ${sec} giây`}
+                      className={`num rounded-md px-1.5 py-1 text-[11px] font-bold transition ${
+                        speedSec === sec
+                          ? 'bg-white/20 text-cyan-300'
+                          : 'text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                title={isFullscreen ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'}
+                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 transition hover:bg-white/10"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          )}
+
           {item.kind === 'image' && (
-            <div className="hidden items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:flex">
+            <div className="hidden items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5 lg:flex">
               <button
                 type="button"
                 onClick={() => {
@@ -242,7 +457,10 @@ export function Lightbox({
               </span>
               <button
                 type="button"
-                onClick={() => setZoom((z) => clampZoom(z + 0.5))}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setZoom((z) => clampZoom(z + 0.5));
+                }}
                 title="Phóng to"
                 className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 hover:bg-white/10"
               >
@@ -259,6 +477,22 @@ export function Lightbox({
                 </button>
               )}
             </div>
+          )}
+
+          {onSetCover && item.kind === 'image' && (
+            <button
+              type="button"
+              onClick={() => onSetCover(item.id)}
+              title={isCover ? 'Đang là ảnh bìa album (bấm để bỏ chọn)' : 'Đặt làm ảnh bìa album'}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                isCover
+                  ? 'border-amber-300 bg-amber-400 text-slate-950'
+                  : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
+              }`}
+            >
+              <Star className="h-4 w-4" fill={isCover ? 'currentColor' : 'none'} />
+              <span className="hidden sm:inline">{isCover ? 'Ảnh bìa' : 'Đặt làm bìa'}</span>
+            </button>
           )}
 
           <button
@@ -316,7 +550,9 @@ export function Lightbox({
             type="button"
             onClick={goPrev}
             aria-label="Mục trước"
-            className="absolute left-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition hover:bg-black/80 sm:left-4"
+            className={`absolute left-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition-opacity duration-300 hover:bg-black/80 sm:left-4 ${
+              controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -388,13 +624,16 @@ export function Lightbox({
                 }}
                 onDoubleClick={() => {
                   if (zoom > 1) resetZoom();
-                  else setZoom(2.2);
+                  else {
+                    setIsPlaying(false);
+                    setZoom(2.2);
+                  }
                 }}
                 style={{
                   transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
                   cursor: zoom > 1 ? 'grab' : 'zoom-in',
                 }}
-                className={`max-h-[82vh] max-w-[92vw] rounded-lg object-contain transition-opacity duration-200 ${
+                className={`max-h-[82vh] max-w-[92vw] rounded-lg object-contain transition-opacity duration-300 ${
                   imgLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -407,7 +646,9 @@ export function Lightbox({
             type="button"
             onClick={goNext}
             aria-label="Mục tiếp theo"
-            className="absolute right-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition hover:bg-black/80 sm:right-4"
+            className={`absolute right-2 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/55 text-white transition-opacity duration-300 hover:bg-black/80 sm:right-4 ${
+              controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
           >
             <ChevronRight className="h-6 w-6" />
           </button>
