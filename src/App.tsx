@@ -18,6 +18,9 @@ const DriveGalleryPage = lazy(() => import('./features/drive-gallery/DriveGaller
 const DriveGalleryUpdatePage = lazy(
   () => import('./features/drive-gallery-update/DriveGalleryUpdatePage'),
 );
+const ShortAlbumPage = lazy(
+  () => import('./features/drive-gallery-update/ShortAlbumPage'),
+);
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 
 function AppRoutes() {
@@ -41,12 +44,21 @@ function AppRoutes() {
     normalizedPath === '/drive-gallery-update' &&
     Boolean(params.get('id')) &&
     params.get('clean') === '1';
+  const isShortAlbumRoute = /^\/album\/[^/]+$/i.test(normalizedPath);
 
   const isAdminRoute =
     normalizedPath === siteConfig.adminPath.replace(/\/+$/, '').toLowerCase();
 
   useEffect(() => {
-    if (isStandaloneQr || isStandaloneGallery || isStandaloneGalleryUpdate || isAdminRoute) return;
+    if (
+      isStandaloneQr ||
+      isStandaloneGallery ||
+      isStandaloneGalleryUpdate ||
+      isShortAlbumRoute ||
+      isAdminRoute
+    ) {
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -55,12 +67,32 @@ function AppRoutes() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isStandaloneQr, isStandaloneGallery, isStandaloneGalleryUpdate, isAdminRoute]);
+  }, [
+    isStandaloneQr,
+    isStandaloneGallery,
+    isStandaloneGalleryUpdate,
+    isShortAlbumRoute,
+    isAdminRoute,
+  ]);
 
   if (isStandaloneQr) {
     return (
       <Suspense fallback={null}>
         <StandaloneQrPage />
+      </Suspense>
+    );
+  }
+
+  if (isShortAlbumRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center text-sm font-medium text-slate-400">
+            Đang mở album ảnh...
+          </div>
+        }
+      >
+        <ShortAlbumPage />
       </Suspense>
     );
   }

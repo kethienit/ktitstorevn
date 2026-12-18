@@ -9,10 +9,12 @@ import type { DriveFolderItem, DriveMediaItem } from '../../drive-gallery/types'
 export { DriveApiError, isRootFolderAllowed };
 
 export type SortMode = 'az' | 'za' | 'newest';
+export type OrientationFilter = 'all' | 'landscape' | 'portrait';
 
 export interface DriveMediaItemUpdate extends DriveMediaItem {
   modifiedTime?: string;
   createdTime?: string;
+  rotation?: number;
 }
 
 export interface DriveFolderContentsUpdate {
@@ -25,7 +27,7 @@ export interface DriveFolderContentsUpdate {
 }
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const CACHE_PREFIX = 'ktit_drive_update_cache_v2_';
+const CACHE_PREFIX = 'ktit_drive_update_cache_v3_';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const MAX_PAGES = 10;
 
@@ -38,6 +40,7 @@ interface DriveApiFileRaw {
   imageMediaMetadata?: {
     width?: number;
     height?: number;
+    rotation?: number;
   };
   videoMediaMetadata?: {
     width?: number;
@@ -53,6 +56,46 @@ interface DriveFilesListResponse {
     code?: number;
     message?: string;
   };
+}
+
+export function isQuarterTurnRotation(rotation?: number): boolean {
+  if (typeof rotation !== 'number' || !Number.isFinite(rotation)) return false;
+  const abs = Math.abs(rotation);
+  return abs === 1 || abs === 3 || abs === 90 || abs === 270;
+}
+
+export function getEffectiveMediaDimensions(
+  item: DriveMediaItemUpdate,
+  fallbackNatural?: { width: number; height: number },
+): { width: number; height: number } | null {
+  if (
+    typeof item.width === 'number' &&
+    item.width > 0 &&
+    typeof item.height === 'number' &&
+    item.height > 0
+  ) {
+    return { width: item.width, height: item.height };
+  }
+  if (
+    fallbackNatural &&
+    fallbackNatural.width > 0 &&
+    fallbackNatural.height > 0
+  ) {
+    return fallbackNatural;
+  }
+  return null;
+}
+
+export function matchesOrientationFilter(
+  item: DriveMediaItemUpdate,
+  filter: OrientationFilter,
+  fallbackNatural?: { width: number; height: number },
+): boolean {
+  if (filter === 'all') return true;
+  const dims = getEffectiveMediaDimensions(item, fallbackNatural);
+  if (!dims) return false;
+  if (filter === 'landscape') return dims.width > dims.height;
+  return dims.height > dims.width;
 }
 
 export function sortMediaItems(
@@ -174,7 +217,7 @@ export async function fetchDriveFolderContentsUpdate({
     const listParams = new URLSearchParams({
       q: `'${cleanFolderId}' in parents and trashed = false`,
       fields:
-        'nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis))',
+        'nextPageToken,files(id,name,mimeType,modifiedTime,createdTime,imageMediaMetadata(width,height,rotation),videoMediaMetadata(width,height,durationMillis))',
       pageSize: '1000',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
@@ -218,13 +261,21 @@ export async function fetchDriveFolderContentsUpdate({
     if (f.mimeType === FOLDER_MIME) {
       folders.push({ id: f.id, name: f.name || 'Thư mục' });
     } else if (f.mimeType.startsWith('image/')) {
+      const rawW = f.imageMediaMetadata?.width;
+      const rawH = f.imageMediaMetadata?.height;
+      const rot = f.imageMediaMetadata?.rotation;
+      const swap = isQuarterTurnRotation(rot);
+      const effectiveW = swap && rawW && rawH ? rawH : rawW;
+      const effectiveH = swap && rawW && rawH ? rawW : rawH;
+
       media.push({
         id: f.id,
         name: f.name || f.id,
         mimeType: f.mimeType,
         kind: 'image',
-        width: f.imageMediaMetadata?.width,
-        height: f.imageMediaMetadata?.height,
+        width: effectiveW,
+        height: effectiveH,
+        rotation: rot,
         modifiedTime: f.modifiedTime,
         createdTime: f.createdTime,
       });

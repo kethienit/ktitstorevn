@@ -107,6 +107,14 @@ function doPost(e) {
       return jsonOut(handleLogDriveHistory(body));
     }
 
+    // Action lưu & tra cứu link rút gọn album gửi khách (/album/:slug) trên tab Album_Links
+    if (action === 'saveAlbumLink') {
+      return jsonOut(handleSaveAlbumLink(body));
+    }
+    if (action === 'getAlbumLink') {
+      return jsonOut(handleGetAlbumLink(body));
+    }
+
     // Mọi action khác đều bắt buộc xác thực token HMAC
     var auth = verifyToken(body.token);
     if (!auth.ok) {
@@ -1022,4 +1030,208 @@ function handleLogDriveHistory(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ============================================================================
+// QUẢN LÝ LINK RÚT GỌN ALBUM GỬI KHÁCH (/album/:slug -> Tab `Album_Links`)
+// ============================================================================
+// Cấu trúc 7 cột trên tab `Album_Links` của file Sheet Quản lý (KTIT Store App):
+// A: slug        (VD: ky-yeu-kt)
+// B: folderId    (ID thư mục Google Drive gốc)
+// C: title       (Tên hiển thị của album trên Hero Cover & tiêu đề tab)
+// D: coverId     (ID ảnh bìa mở màn đã chọn; để trống = tự động chọn thông minh)
+// E: fontId      (Mã Google Font tiêu đề, VD: playfair-display, dancing-script...)
+// F: resourceKey (Resource Key của Google Drive nếu link cũ có yêu cầu)
+// G: updatedAt   (Thời điểm tạo / cập nhật gần nhất)
+
+var ALBUM_LINKS_TAB_NAME = 'Album_Links';
+
+/**
+ * Chuẩn hóa chuỗi tiếng Việt / ký tự bất kỳ thành slug URL sạch (chỉ gồm a-z, 0-9 và dấu gạch ngang).
+ */
+function sanitizeAlbumSlug_(raw, fallbackFolderId) {
+  var str = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[àáạảãâầấậẩẫăằắặẳẵ]/g, 'a')
+    .replace(/[èéẹẻẽêềếệểễ]/g, 'e')
+    .replace(/[ìíịỉĩ]/g, 'i')
+    .replace(/[òóọỏõôồốộổỗơờớợởỡ]/g, 'o')
+    .replace(/[ùúụủũưừứựửữ]/g, 'u')
+    .replace(/[ỳýỵỷỹ]/g, 'y')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+
+  if (str.length >= 2) return str;
+  var suffix = String(fallbackFolderId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toLowerCase();
+  return 'album-' + (suffix || 'ktit');
+}
+
+/**
+ * Lấy hoặc tự động khởi tạo tab `Album_Links` với đầy đủ dòng tiêu đề.
+ */
+function ensureAlbumLinksSheet_(ss) {
+  var sheet = ss.getSheetByName(ALBUM_LINKS_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(ALBUM_LINKS_TAB_NAME);
+    sheet.appendRow([
+      'slug',
+      'folderId',
+      'title',
+      'coverId',
+      'fontId',
+      'resourceKey',
+      'updatedAt',
+    ]);
+    sheet.getRange(1, 1, 1, 7).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/**
+ * Tạo mới hoặc cập nhật link rút gọn cho album:
+ * - Nếu `slug` đã tồn tại và trỏ tới CÙNG `folderId` -> cập nhật lại title / coverId / fontId ngay trên dòng đó.
+ * - Nếu `slug` đã bị dùng bởi một `folderId` KHÁC -> tự động gắn hậu tố `-2`, `-3`... để không bao giờ ghi đè nhầm link của khách cũ.
+ */
+function handleSaveAlbumLink(body) {
+  var rawFolderId = String(body.folderId || '').trim();
+  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(rawFolderId)) {
+    return { ok: false, error: 'Folder ID Google Drive không hợp lệ.' };
+  }
+
+  var title = String(body.title || '').trim().slice(0, 180) || 'Album Ảnh';
+  var baseSlug = sanitizeAlbumSlug_(body.slug || title, rawFolderId);
+  var rawCoverId = String(body.coverId || '').trim();
+  var coverId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawCoverId) ? rawCoverId : '';
+  var rawFontId = String(body.fontId || '').trim().slice(0, 40);
+  var fontId = /^[a-z0-9-]{2,40}$/.test(rawFontId) ? rawFontId : 'playfair-display';
+  var resourceKey = String(body.resourceKey || '').trim().slice(0, 120);
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    return { ok: false, error: 'Hệ thống đang bận, vui lòng thử lại sau giây lát.' };
+  }
+
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
+    var ss = SpreadsheetApp.openById(sheetId);
+    var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+    var sheet = ensureAlbumLinksSheet_(ss);
+
+    var lastRow = sheet.getLastRow();
+    var existingSlugs = {};
+    var matchedRowIndex = -1;
+
+    if (lastRow >= 2) {
+      var values = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+      for (var i = 0; i < values.length; i++) {
+        var rowSlug = String(values[i][0] || '').trim().toLowerCase();
+        var rowFolder = String(values[i][1] || '').trim();
+        if (!rowSlug) continue;
+        existingSlugs[rowSlug] = rowFolder;
+        if (rowSlug === baseSlug && rowFolder === rawFolderId) {
+          matchedRowIndex = i + 2; // 1-based row trên Sheet
+        }
+      }
+    }
+
+    var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+    var finalSlug = baseSlug;
+
+    if (matchedRowIndex !== -1) {
+      // Cập nhật ngay trên dòng cũ của chính album này
+      sheet
+        .getRange(matchedRowIndex, 1, 1, 7)
+        .setValues([[finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]]);
+    } else {
+      // Nếu slug đã thuộc về một folderId khác thì tự tăng hậu tố -2, -3...
+      var suffixNum = 2;
+      while (existingSlugs[finalSlug] && existingSlugs[finalSlug] !== rawFolderId) {
+        finalSlug = baseSlug + '-' + suffixNum;
+        suffixNum++;
+      }
+
+      // Kiểm tra lại xem finalSlug mới có trùng sẵn dòng nào của cùng folderId không
+      var reusedRow = -1;
+      if (lastRow >= 2 && existingSlugs[finalSlug] === rawFolderId) {
+        var checkVals = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+        for (var j = 0; j < checkVals.length; j++) {
+          if (
+            String(checkVals[j][0] || '').trim().toLowerCase() === finalSlug &&
+            String(checkVals[j][1] || '').trim() === rawFolderId
+          ) {
+            reusedRow = j + 2;
+            break;
+          }
+        }
+      }
+
+      if (reusedRow !== -1) {
+        sheet
+          .getRange(reusedRow, 1, 1, 7)
+          .setValues([[finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]]);
+      } else {
+        sheet.appendRow([finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]);
+      }
+    }
+
+    return {
+      ok: true,
+      slug: finalSlug,
+      record: {
+        slug: finalSlug,
+        folderId: rawFolderId,
+        title: title,
+        coverId: coverId,
+        fontId: fontId,
+        resourceKey: resourceKey,
+        updatedAt: timestamp,
+      },
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Tra cứu thông tin album từ `slug` trên tab `Album_Links` (dùng làm fallback tức thì khi gviz CDN chưa kịp làm mới).
+ */
+function handleGetAlbumLink(body) {
+  var slug = String(body.slug || '').trim().toLowerCase();
+  if (!slug) {
+    return { ok: false, code: 'NOT_FOUND', error: 'Thiếu slug album.' };
+  }
+
+  var props = PropertiesService.getScriptProperties();
+  var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
+  var ss = SpreadsheetApp.openById(sheetId);
+  var sheet = ss.getSheetByName(ALBUM_LINKS_TAB_NAME);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { ok: false, code: 'NOT_FOUND', error: 'Chưa có dữ liệu link rút gọn.' };
+  }
+
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    var rowSlug = String(rows[i][0] || '').trim().toLowerCase();
+    if (rowSlug === slug) {
+      return {
+        ok: true,
+        record: {
+          slug: rowSlug,
+          folderId: String(rows[i][1] || '').trim(),
+          title: String(rows[i][2] || '').trim(),
+          coverId: String(rows[i][3] || '').trim(),
+          fontId: String(rows[i][4] || '').trim() || 'playfair-display',
+          resourceKey: String(rows[i][5] || '').trim(),
+          updatedAt: String(rows[i][6] || '').trim(),
+        },
+      };
+    }
+  }
+
+  return { ok: false, code: 'NOT_FOUND', error: 'Không tìm thấy link album này.' };
 }

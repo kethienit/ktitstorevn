@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { buildLightboxImageUrl, buildThumbUrl } from '../../drive-gallery/lib/driveUrl';
+import {
+  buildShortAlbumUrl,
+  slugifyAlbumTitle,
+} from '../lib/albumShortLinks';
 import type { DriveMediaItemUpdate } from '../lib/driveApiUpdate';
 import {
   buildQrExportFilename,
@@ -30,9 +34,17 @@ import {
 
 interface Props {
   albumTitle: string;
+  folderId?: string;
+  initialSlug?: string;
   cleanShareUrl: string;
   fullShareUrl: string;
   buildCleanShareUrl?: (opts: { coverId?: string; fontId?: QrTitleFontId }) => string;
+  onSaveShortLink?: (opts: {
+    slug: string;
+    title: string;
+    coverId?: string;
+    fontId: QrTitleFontId;
+  }) => Promise<string | null>;
   initialCoverId?: string;
   totalPhotos: number;
   coverCandidates: DriveMediaItemUpdate[];
@@ -43,9 +55,12 @@ interface Props {
 
 export function AlbumQrModal({
   albumTitle,
+  folderId,
+  initialSlug,
   cleanShareUrl,
   fullShareUrl,
   buildCleanShareUrl,
+  onSaveShortLink,
   initialCoverId,
   totalPhotos,
   coverCandidates,
@@ -65,6 +80,11 @@ export function AlbumQrModal({
   );
   const [linkMode, setLinkMode] = useState<'clean' | 'full'>('clean');
   const [titleDraft, setTitleDraft] = useState(albumTitle);
+  const [slugDraft, setSlugDraft] = useState(() =>
+    initialSlug || slugifyAlbumTitle(albumTitle, folderId),
+  );
+  const [slugCustom, setSlugCustom] = useState(() => Boolean(initialSlug));
+  const [savingShortLink, setSavingShortLink] = useState(false);
   const [subtitleDraft, setSubtitleDraft] = useState(
     () => getTemplateMeta('polaroid').defaultSubtitle,
   );
@@ -82,15 +102,26 @@ export function AlbumQrModal({
   const [copied, setCopied] = useState(false);
 
   const activeTemplate = useMemo(() => getTemplateMeta(templateId), [templateId]);
+  const coverForUrl = !localCoverUrl
+    ? selectedCoverId || initialCoverId || undefined
+    : initialCoverId || undefined;
   const resolvedCleanUrl = useMemo(() => {
     if (!buildCleanShareUrl) return cleanShareUrl;
-    const coverForUrl = !localCoverUrl ? (selectedCoverId || initialCoverId || undefined) : (initialCoverId || undefined);
     return buildCleanShareUrl({
       coverId: coverForUrl,
       fontId: titleFontId,
     });
-  }, [buildCleanShareUrl, cleanShareUrl, initialCoverId, localCoverUrl, selectedCoverId, titleFontId]);
-  const activeUrl = linkMode === 'clean' ? resolvedCleanUrl : fullShareUrl;
+  }, [buildCleanShareUrl, cleanShareUrl, coverForUrl, titleFontId]);
+
+  const previewShortUrl = useMemo(() => {
+    if (!onSaveShortLink || typeof window === 'undefined') return '';
+    const effectiveSlug =
+      slugDraft.trim() || slugifyAlbumTitle(titleDraft.trim() || albumTitle, folderId);
+    return buildShortAlbumUrl(window.location.origin, effectiveSlug);
+  }, [albumTitle, folderId, onSaveShortLink, slugDraft, titleDraft]);
+
+  const activeUrl =
+    linkMode === 'clean' ? previewShortUrl || resolvedCleanUrl : fullShareUrl;
   const coverStrip = coverCandidates;
   const templateIdRef = useRef<QrTemplateId>(templateId);
   templateIdRef.current = templateId;
@@ -289,12 +320,47 @@ export function AlbumQrModal({
     e.target.value = '';
   };
 
-  const handleCopyActiveLink = () => {
-    const label =
+  const persistCleanUrlIfNeeded = async (effectiveTitle: string): Promise<string> => {
+    if (linkMode !== 'clean' || !onSaveShortLink) return activeUrl;
+    const desiredSlug = slugifyAlbumTitle(
+      slugDraft.trim() || effectiveTitle,
+      folderId,
+    );
+    const savedUrl = await onSaveShortLink({
+      slug: desiredSlug,
+      title: effectiveTitle,
+      coverId: coverForUrl,
+      fontId: titleFontId,
+    });
+    if (savedUrl) {
+      const finalSlug = savedUrl.split('/album/')[1];
+      if (finalSlug) setSlugDraft(decodeURIComponent(finalSlug));
+      return savedUrl;
+    }
+    return resolvedCleanUrl;
+  };
+
+  const handleCopyActiveLink = async () => {
+    const effectiveTitle = titleDraft.trim() || albumTitle || 'Album Ảnh Google Drive';
+    let urlToCopy = activeUrl;
+    let label =
       linkMode === 'clean'
         ? 'Đã sao chép link album gửi khách!'
         : 'Đã sao chép link đầy đủ công cụ!';
-    onCopyUrl(activeUrl, label);
+
+    if (linkMode === 'clean' && onSaveShortLink) {
+      setSavingShortLink(true);
+      try {
+        urlToCopy = await persistCleanUrlIfNeeded(effectiveTitle);
+        label = urlToCopy.includes('/album/')
+          ? 'Đã lưu & sao chép link rút gọn (/album/...)!'
+          : 'Đã sao chép link gửi khách (hãy cập nhật Code.gs để bật link rút gọn)!';
+      } finally {
+        setSavingShortLink(false);
+      }
+    }
+
+    onCopyUrl(urlToCopy, label);
     setCopied(true);
     if (copiedTimerRef.current !== null) {
       window.clearTimeout(copiedTimerRef.current);
@@ -309,9 +375,10 @@ export function AlbumQrModal({
     setExporting(true);
     try {
       const effectiveTitle = titleDraft.trim() || albumTitle || 'Album Ảnh Google Drive';
+      const finalQrUrl = await persistCleanUrlIfNeeded(effectiveTitle);
       const { blob, usedFallbackCover } = await exportQrCardPngResult({
         templateId,
-        url: activeUrl,
+        url: finalQrUrl,
         albumTitle: effectiveTitle,
         subtitle: subtitleDraft.trim() || activeTemplate.defaultSubtitle,
         totalPhotos,
@@ -456,6 +523,33 @@ export function AlbumQrModal({
                     ? 'Ẩn thanh menu & ô dán link, mở ra là xem thẳng bộ ảnh.'
                     : 'Giữ nguyên menu web và ô nhập link Drive khác.'}
                 </p>
+
+                {linkMode === 'clean' && onSaveShortLink && (
+                  <div className="mt-2 flex items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 focus-within:border-sky-500 dark:border-white/10 dark:bg-white/[0.05] dark:focus-within:border-cyan-400">
+                    <span className="select-none border-r border-slate-200 bg-slate-100 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-400">
+                      /album/
+                    </span>
+                    <input
+                      type="text"
+                      value={slugDraft}
+                      onChange={(e) => {
+                        setSlugDraft(e.target.value);
+                        setSlugCustom(true);
+                      }}
+                      onBlur={() => {
+                        setSlugDraft((cur) =>
+                          slugifyAlbumTitle(
+                            cur.trim() || titleDraft.trim() || albumTitle,
+                            folderId,
+                          ),
+                        );
+                      }}
+                      placeholder="ten-album-ngan-gon"
+                      aria-label="Đường dẫn rút gọn của album"
+                      className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 font-mono text-xs font-bold text-sky-700 outline-none dark:text-cyan-300"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Sửa nhanh Tiêu đề & Dòng chú thích dưới */}
@@ -467,7 +561,13 @@ export function AlbumQrModal({
                   <input
                     type="text"
                     value={titleDraft}
-                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onChange={(e) => {
+                      const nextVal = e.target.value;
+                      setTitleDraft(nextVal);
+                      if (!slugCustom) {
+                        setSlugDraft(slugifyAlbumTitle(nextVal || albumTitle, folderId));
+                      }
+                    }}
                     placeholder="Tên album..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white dark:focus:border-cyan-400"
                   />
@@ -671,8 +771,9 @@ export function AlbumQrModal({
             <div className="grid grid-cols-2 gap-2.5 border-t border-slate-200/80 pt-3 dark:border-white/10">
               <button
                 type="button"
-                onClick={handleCopyActiveLink}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200"
+                disabled={savingShortLink || exporting}
+                onClick={() => void handleCopyActiveLink()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-400 disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200"
               >
                 {copied ? (
                   <Check className="h-3.5 w-3.5 text-emerald-500" />
@@ -680,11 +781,13 @@ export function AlbumQrModal({
                   <Copy className="h-3.5 w-3.5" />
                 )}
                 <span>
-                  {copied
-                    ? 'Đã copy'
-                    : linkMode === 'clean'
-                      ? 'Copy link album'
-                      : 'Copy link đầy đủ'}
+                  {savingShortLink
+                    ? 'Đang tạo link...'
+                    : copied
+                      ? 'Đã copy'
+                      : linkMode === 'clean'
+                        ? 'Copy link album'
+                        : 'Copy link đầy đủ'}
                 </span>
               </button>
 

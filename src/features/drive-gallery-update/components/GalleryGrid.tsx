@@ -17,6 +17,7 @@ interface Props {
   onToggleFavorite: (fileId: string) => void;
   onToggleCompare: (fileId: string) => void;
   onSetCover?: (fileId: string) => void;
+  onImageDimensionsLoaded?: (fileId: string, naturalWidth: number, naturalHeight: number) => void;
   onOpenLightbox: (index: number) => void;
 }
 
@@ -49,6 +50,7 @@ function MediaTile({
   onToggleFavorite,
   onToggleCompare,
   onSetCover,
+  onImageDimensionsLoaded,
   onOpenLightbox,
 }: {
   item: DriveMediaItemUpdate;
@@ -61,6 +63,7 @@ function MediaTile({
   onToggleFavorite: (fileId: string) => void;
   onToggleCompare: (fileId: string) => void;
   onSetCover?: (fileId: string) => void;
+  onImageDimensionsLoaded?: (fileId: string, naturalWidth: number, naturalHeight: number) => void;
   onOpenLightbox: (index: number) => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -102,6 +105,14 @@ function MediaTile({
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
+            onLoad={(e) => {
+              if ((!item.width || !item.height) && onImageDimensionsLoaded) {
+                const el = e.currentTarget;
+                if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+                  onImageDimensionsLoaded(item.id, el.naturalWidth, el.naturalHeight);
+                }
+              }
+            }}
             onError={() => setFailed(true)}
             className={`block w-full transition-transform duration-300 group-hover:scale-[1.03] ${
               layoutMode === 'grid' ? 'h-full object-cover' : 'h-auto'
@@ -201,6 +212,7 @@ export function GalleryGrid({
   onToggleFavorite,
   onToggleCompare,
   onSetCover,
+  onImageDimensionsLoaded,
   onOpenLightbox,
 }: Props) {
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH);
@@ -262,6 +274,7 @@ export function GalleryGrid({
               onToggleFavorite={onToggleFavorite}
               onToggleCompare={onToggleCompare}
               onSetCover={onSetCover}
+              onImageDimensionsLoaded={onImageDimensionsLoaded}
               onOpenLightbox={onOpenLightbox}
             />
           ))}
@@ -283,6 +296,7 @@ export function GalleryGrid({
                   onToggleFavorite={onToggleFavorite}
                   onToggleCompare={onToggleCompare}
                   onSetCover={onSetCover}
+                  onImageDimensionsLoaded={onImageDimensionsLoaded}
                   onOpenLightbox={onOpenLightbox}
                 />
               ))}

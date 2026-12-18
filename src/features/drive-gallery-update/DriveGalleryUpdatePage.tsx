@@ -44,12 +44,21 @@ import { GalleryGrid, type GalleryColumnCount } from './components/GalleryGrid';
 import { Lightbox } from './components/Lightbox';
 import { SavedAlbumTabs } from './components/SavedAlbumTabs';
 import {
+  buildShortAlbumUrl,
+  getRememberedSlugForFolder,
+  saveShortAlbumLink,
+  slugifyAlbumTitle,
+  type AlbumShortLinkRecord,
+} from './lib/albumShortLinks';
+import {
   DriveApiError,
   fetchDriveFolderContentsUpdate,
   isRootFolderAllowed,
+  matchesOrientationFilter,
   sortMediaItems,
   type DriveFolderContentsUpdate,
   type DriveMediaItemUpdate,
+  type OrientationFilter,
   type SortMode,
 } from './lib/driveApiUpdate';
 import {
@@ -68,6 +77,7 @@ import {
 interface Props {
   standalone?: boolean;
   isPreview?: boolean;
+  initialAlbumOverride?: AlbumShortLinkRecord;
 }
 
 const COLUMN_OPTIONS: GalleryColumnCount[] = [2, 3, 4, 5];
@@ -81,17 +91,18 @@ const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
 export default function DriveGalleryUpdatePage({
   standalone = false,
   isPreview = true,
+  initialAlbumOverride,
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { siteConfig } = useRemoteConfig();
   const { theme, setTheme } = useTheme();
   const isCyber = theme === 'cyber';
 
-  const urlFolderId = searchParams.get('id')?.trim() || '';
-  const urlAlbumTitle = searchParams.get('title')?.trim() || '';
-  const urlResourceKey = searchParams.get('rk')?.trim() || '';
-  const urlCoverId = searchParams.get('cover')?.trim() || '';
-  const rawUrlFont = searchParams.get('font')?.trim() || '';
+  const urlFolderId = initialAlbumOverride?.folderId || searchParams.get('id')?.trim() || '';
+  const urlAlbumTitle = initialAlbumOverride?.title || searchParams.get('title')?.trim() || '';
+  const urlResourceKey = initialAlbumOverride?.resourceKey || searchParams.get('rk')?.trim() || '';
+  const urlCoverId = initialAlbumOverride?.coverId || searchParams.get('cover')?.trim() || '';
+  const rawUrlFont = initialAlbumOverride?.fontId || searchParams.get('font')?.trim() || '';
   const urlFontId: QrTitleFontId = QR_TITLE_FONTS.some((f) => f.id === rawUrlFont)
     ? (rawUrlFont as QrTitleFontId)
     : 'playfair-display';
@@ -114,11 +125,19 @@ export default function DriveGalleryUpdatePage({
   const [includeExtOnCopy, setIncludeExtOnCopy] = useState(true);
   const [fileQuery, setFileQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('az');
+  const [orientationFilter, setOrientationFilter] = useState<OrientationFilter>('all');
+  const [naturalDimsMap, setNaturalDimsMap] = useState<
+    Record<string, { width: number; height: number }>
+  >({});
   const [favoriteList, setFavoriteList] = useState<string[]>(() => loadFavorites(urlFolderId));
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxItems, setLightboxItems] = useState<DriveMediaItemUpdate[] | null>(null);
   const [lightboxAutoPlay, setLightboxAutoPlay] = useState(false);
   const [selectedCoverId, setSelectedCoverId] = useState<string>(urlCoverId);
+  const [savedShortSlug, setSavedShortSlug] = useState<string>(
+    () => initialAlbumOverride?.slug || getRememberedSlugForFolder(urlFolderId),
+  );
+  const [savingCleanLink, setSavingCleanLink] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const galleryStartRef = useRef<HTMLDivElement | null>(null);
@@ -227,10 +246,22 @@ export default function DriveGalleryUpdatePage({
   useEffect(() => {
     setFavoriteList(loadFavorites(rootFolderId));
     setOnlyFavorites(false);
+    setOrientationFilter('all');
+    setNaturalDimsMap({});
     setCompareIds([]);
     setCompareModalOpen(false);
     setSelectedCoverId(rootFolderId === urlFolderId ? urlCoverId : '');
-  }, [rootFolderId, urlCoverId, urlFolderId]);
+    setSavedShortSlug(
+      (rootFolderId === initialAlbumOverride?.folderId && initialAlbumOverride?.slug) ||
+        getRememberedSlugForFolder(rootFolderId),
+    );
+  }, [
+    initialAlbumOverride?.folderId,
+    initialAlbumOverride?.slug,
+    rootFolderId,
+    urlCoverId,
+    urlFolderId,
+  ]);
 
   const loadFolder = useCallback(
     async (
@@ -400,6 +431,7 @@ export default function DriveGalleryUpdatePage({
     setCustomTitle(album.title);
     setFileQuery('');
     setOnlyFavorites(false);
+    setOrientationFilter('all');
 
     const nextParams = new URLSearchParams();
     nextParams.set('id', album.id);
@@ -435,6 +467,7 @@ export default function DriveGalleryUpdatePage({
   const handleOpenSubfolder = (folder: DriveFolderItem) => {
     setFileQuery('');
     setOnlyFavorites(false);
+    setOrientationFilter('all');
     void loadFolder(folder.id, {
       isRoot: false,
       resourceKey: rootResourceKey || undefined,
@@ -448,6 +481,7 @@ export default function DriveGalleryUpdatePage({
     if (!target) return;
     setFileQuery('');
     setOnlyFavorites(false);
+    setOrientationFilter('all');
     setBreadcrumbs((prev) => prev.slice(0, idx + 1));
     void loadFolder(target.id, {
       isRoot: false,
@@ -499,10 +533,22 @@ export default function DriveGalleryUpdatePage({
     [showToast],
   );
 
-  const favoriteIds = useMemo(() => new Set(favoriteList), [favoriteList]);
-  const isFiltered = onlyFavorites || Boolean(fileQuery.trim());
+  const handleImageDimensionsLoaded = useCallback(
+    (fileId: string, naturalWidth: number, naturalHeight: number) => {
+      setNaturalDimsMap((prev) => {
+        if (prev[fileId]) return prev;
+        return { ...prev, [fileId]: { width: naturalWidth, height: naturalHeight } };
+      });
+    },
+    [],
+  );
 
-  const displayedMedia = useMemo(() => {
+  const favoriteIds = useMemo(() => new Set(favoriteList), [favoriteList]);
+  const activeOrientation: OrientationFilter = orientationFilter;
+  const isFiltered =
+    onlyFavorites || Boolean(fileQuery.trim()) || activeOrientation !== 'all';
+
+  const baseFilteredMedia = useMemo(() => {
     let media = folderData?.media ?? [];
     if (onlyFavorites) {
       media = media.filter((m) => favoriteIds.has(m.id));
@@ -511,8 +557,31 @@ export default function DriveGalleryUpdatePage({
     if (q) {
       media = media.filter((m) => m.name.toLowerCase().includes(q));
     }
-    return sortMediaItems(media, sortMode);
-  }, [folderData?.media, onlyFavorites, favoriteIds, fileQuery, sortMode]);
+    return media;
+  }, [folderData?.media, onlyFavorites, favoriteIds, fileQuery]);
+
+  const orientationCounts = useMemo(() => {
+    let landscape = 0;
+    let portrait = 0;
+    for (const item of baseFilteredMedia) {
+      if (matchesOrientationFilter(item, 'landscape', naturalDimsMap[item.id])) {
+        landscape += 1;
+      } else if (matchesOrientationFilter(item, 'portrait', naturalDimsMap[item.id])) {
+        portrait += 1;
+      }
+    }
+    return { landscape, portrait };
+  }, [baseFilteredMedia, naturalDimsMap]);
+
+  const displayedMedia = useMemo(() => {
+    const filtered =
+      activeOrientation === 'all'
+        ? baseFilteredMedia
+        : baseFilteredMedia.filter((m) =>
+            matchesOrientationFilter(m, activeOrientation, naturalDimsMap[m.id]),
+          );
+    return sortMediaItems(filtered, sortMode);
+  }, [activeOrientation, baseFilteredMedia, naturalDimsMap, sortMode]);
 
   const comparePair = useMemo<[DriveMediaItemUpdate, DriveMediaItemUpdate] | null>(() => {
     if (compareIds.length !== 2 || !folderData?.media) return null;
@@ -558,6 +627,46 @@ export default function DriveGalleryUpdatePage({
     [albumHeading, isPreview, rootFolderId, rootResourceKey, selectedCoverId],
   );
 
+  const ensureShortAlbumUrl = useCallback(
+    async (opts?: {
+      slug?: string;
+      title?: string;
+      coverId?: string;
+      fontId?: QrTitleFontId;
+    }): Promise<string | null> => {
+      if (!rootFolderId || typeof window === 'undefined' || !siteConfig.adminApiUrl.trim()) {
+        return null;
+      }
+      try {
+        const effectiveTitle = opts?.title?.trim() || albumHeading;
+        const rec = await saveShortAlbumLink({
+          apiUrl: siteConfig.adminApiUrl,
+          slug:
+            opts?.slug?.trim() ||
+            savedShortSlug ||
+            slugifyAlbumTitle(effectiveTitle, rootFolderId),
+          folderId: rootFolderId,
+          title: effectiveTitle,
+          coverId: opts?.coverId ?? (selectedCoverId || undefined),
+          fontId: opts?.fontId || 'playfair-display',
+          resourceKey: rootResourceKey || undefined,
+        });
+        setSavedShortSlug(rec.slug);
+        return buildShortAlbumUrl(window.location.origin, rec.slug);
+      } catch {
+        return null;
+      }
+    },
+    [
+      albumHeading,
+      rootFolderId,
+      rootResourceKey,
+      savedShortSlug,
+      selectedCoverId,
+      siteConfig.adminApiUrl,
+    ],
+  );
+
   const handleCopyFullLink = () => {
     const url = makeShareUrl(false);
     if (!url) return;
@@ -565,11 +674,35 @@ export default function DriveGalleryUpdatePage({
     void copyText(url, 'Đã sao chép link đầy đủ!');
   };
 
-  const handleCopyCleanLink = () => {
-    const url = makeShareUrl(true);
-    if (!url) return;
+  const handleCopyCleanLink = async () => {
+    if (!rootFolderId || typeof window === 'undefined') return;
     setShareMenuOpen(false);
-    void copyText(url, 'Đã sao chép link gửi khách!');
+
+    if (initialAlbumOverride?.slug) {
+      const existingShort = buildShortAlbumUrl(window.location.origin, initialAlbumOverride.slug);
+      void copyText(existingShort, `Đã sao chép link rút gọn (/album/${initialAlbumOverride.slug})!`);
+      return;
+    }
+
+    setSavingCleanLink(true);
+    try {
+      const shortUrl = await ensureShortAlbumUrl();
+      if (shortUrl) {
+        const shortPath = shortUrl.replace(window.location.origin, '');
+        void copyText(shortUrl, `Đã tạo & sao chép link rút gọn (${shortPath})!`);
+        return;
+      }
+    } finally {
+      setSavingCleanLink(false);
+    }
+
+    const fallbackUrl = makeShareUrl(true);
+    if (fallbackUrl) {
+      void copyText(
+        fallbackUrl,
+        'Đã sao chép link gửi khách (cập nhật Code.gs để bật link rút gọn /album/...)',
+      );
+    }
   };
 
   const handleCopyFavoriteNames = () => {
@@ -832,7 +965,7 @@ export default function DriveGalleryUpdatePage({
         {/* Thanh công cụ Sticky trên tablet/desktop (trên mobile cuộn tự nhiên cho thoáng màn hình) */}
         {folderData && (
           <div
-            className={`sm:sticky z-20 space-y-2 rounded-2xl border px-3.5 py-2.5 shadow-sm backdrop-blur-md transition-colors ${
+            className={`relative sm:sticky z-20 space-y-2 rounded-2xl border px-3.5 py-2.5 shadow-sm backdrop-blur-md transition-colors ${
               standalone ? 'sm:top-[61px]' : 'sm:top-[65px]'
             } ${
               isCyber
@@ -901,7 +1034,16 @@ export default function DriveGalleryUpdatePage({
                     className="h-3.5 w-3.5 text-rose-500"
                     fill={onlyFavorites || favoriteList.length > 0 ? 'currentColor' : 'none'}
                   />
-                  <span>Đã chọn ({favoriteList.length})</span>
+                  <span>Đã chọn</span>
+                  <span
+                    className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      onlyFavorites
+                        ? 'bg-rose-200/80 text-rose-800 dark:bg-rose-500/35 dark:text-rose-100'
+                        : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                    }`}
+                  >
+                    {favoriteList.length}
+                  </span>
                 </button>
               </div>
 
@@ -977,6 +1119,99 @@ export default function DriveGalleryUpdatePage({
                     </div>
                   )}
                 </div>
+
+                {/* Bộ lọc hướng ảnh Ngang / Dọc (đồng bộ kiểu pill với Masonry | Lưới đều) */}
+                <div
+                  role="group"
+                  aria-label="Lọc hướng ảnh"
+                  className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('all')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      orientationFilter === 'all'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0"
+                    >
+                      <path d="M4 16H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1" />
+                      <rect x="6" y="7" width="16" height="13" rx="2.5" />
+                      <circle cx="11" cy="12" r="1.35" fill="currentColor" stroke="none" />
+                      <path d="m10 20 5.5-5.5a1.5 1.5 0 0 1 2.1 0L22 18.8" />
+                    </svg>
+                    <span>Tất cả</span>
+                    <span
+                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        orientationFilter === 'all'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {baseFilteredMedia.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('portrait')}
+                    title={`Lọc ảnh dọc (${orientationCounts.portrait})`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      orientationFilter === 'portrait'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-3.5 w-2.5 shrink-0 rounded-[2px] border-[1.5px] border-current"
+                    />
+                    <span>Dọc</span>
+                    <span
+                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        orientationFilter === 'portrait'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {orientationCounts.portrait}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('landscape')}
+                    title={`Lọc ảnh ngang (${orientationCounts.landscape})`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                      orientationFilter === 'landscape'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-2.5 w-3.5 shrink-0 rounded-[2px] border-[1.5px] border-current"
+                    />
+                    <span>Ngang</span>
+                    <span
+                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        orientationFilter === 'landscape'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {orientationCounts.landscape}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* Nhóm phải: So sánh + Dropdown Copy link chia sẻ + Làm mới */}
@@ -1024,19 +1259,22 @@ export default function DriveGalleryUpdatePage({
                       <div className="absolute left-0 z-30 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/15 dark:bg-zinc-900 sm:left-auto sm:right-0">
                         <button
                           type="button"
-                          onClick={handleCopyCleanLink}
-                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100 dark:hover:bg-white/10"
+                          disabled={savingCleanLink}
+                          onClick={() => void handleCopyCleanLink()}
+                          className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100 disabled:opacity-60 dark:hover:bg-white/10"
                         >
                           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-500" />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
-                              <span>Copy link gửi khách</span>
+                              <span>
+                                {savingCleanLink ? 'Đang tạo link ngắn...' : 'Copy link gửi khách'}
+                              </span>
                               <span className="rounded-full bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
                                 Khuyên dùng
                               </span>
                             </span>
                             <span className="mt-0.5 block text-[11px] font-normal text-slate-500 dark:text-zinc-400">
-                              Chỉ hiển thị album ảnh, ẩn ô nhập link
+                              Tạo link rút gọn /album/... chuyên nghiệp, ẩn ô nhập link
                             </span>
                           </span>
                         </button>
@@ -1145,14 +1383,47 @@ export default function DriveGalleryUpdatePage({
         )}
 
         {folderData && !loading && displayedMedia.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/80 py-14 text-center text-sm font-medium text-slate-500 dark:border-white/15 dark:bg-white/[0.02] dark:text-zinc-400">
-            {fileQuery.trim()
-              ? `Không tìm thấy ảnh/video nào có tên khớp "${fileQuery.trim()}".`
-              : onlyFavorites
-                ? 'Chưa có ảnh hoặc video nào được thả tim trong thư mục này.'
-                : folderData.folders.length > 0
-                  ? 'Thư mục này chỉ chứa các thư mục con ở trên — hãy bấm vào một thư mục con để xem ảnh.'
-                  : 'Thư mục này hiện chưa có ảnh hoặc video nào.'}
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-white/80 px-4 py-14 text-center text-sm font-medium text-slate-500 dark:border-white/15 dark:bg-white/[0.02] dark:text-zinc-400">
+            <p>
+              {activeOrientation !== 'all'
+                ? `Không có ảnh ${activeOrientation === 'landscape' ? 'ngang' : 'dọc'} nào khớp với bộ lọc hiện tại.`
+                : fileQuery.trim()
+                  ? `Không tìm thấy ảnh/video nào có tên khớp "${fileQuery.trim()}".`
+                  : onlyFavorites
+                    ? 'Chưa có ảnh hoặc video nào được thả tim trong thư mục này.'
+                    : folderData.folders.length > 0
+                      ? 'Thư mục này chỉ chứa các thư mục con ở trên — hãy bấm vào một thư mục con để xem ảnh.'
+                      : 'Thư mục này hiện chưa có ảnh hoặc video nào.'}
+            </p>
+            {isFiltered && folderData.hasMoreRemote && (
+              <p className="text-xs text-slate-400 dark:text-zinc-500">
+                Thư mục vẫn còn ảnh ở các trang tiếp theo chưa tải hết — bạn có thể bấm tải thêm hoặc bỏ lọc để xem tiếp.
+              </p>
+            )}
+            {isFiltered && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrientationFilter('all');
+                    setFileQuery('');
+                    setOnlyFavorites(false);
+                  }}
+                  className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-sky-400 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
+                >
+                  Xem tất cả ảnh
+                </button>
+                {folderData.hasMoreRemote && (
+                  <button
+                    type="button"
+                    onClick={handleRefreshFolder}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200"
+                  >
+                    Tải thêm ảnh
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -1168,6 +1439,7 @@ export default function DriveGalleryUpdatePage({
             onToggleFavorite={handleToggleFavorite}
             onToggleCompare={handleToggleCompare}
             onSetCover={!standalone ? handleSetCover : undefined}
+            onImageDimensionsLoaded={handleImageDimensionsLoaded}
             onOpenLightbox={(idx) => {
               setLightboxItems(displayedMedia);
               setLightboxAutoPlay(false);
@@ -1256,9 +1528,16 @@ export default function DriveGalleryUpdatePage({
       {qrModalOpen && rootFolderId && (
         <AlbumQrModal
           albumTitle={albumHeading}
+          folderId={rootFolderId}
+          initialSlug={savedShortSlug || undefined}
           cleanShareUrl={makeShareUrl(true)}
           fullShareUrl={makeShareUrl(false)}
           buildCleanShareUrl={(opts) => makeShareUrl(true, opts)}
+          onSaveShortLink={
+            siteConfig.adminApiUrl.trim()
+              ? (opts) => ensureShortAlbumUrl(opts)
+              : undefined
+          }
           initialCoverId={selectedCoverId || undefined}
           totalPhotos={totalCount}
           coverCandidates={(folderData?.media ?? []).filter((m) => m.kind === 'image')}
