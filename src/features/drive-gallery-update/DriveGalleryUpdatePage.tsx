@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -82,6 +83,15 @@ interface Props {
 
 const COLUMN_OPTIONS: GalleryColumnCount[] = [2, 3, 4, 5];
 
+function getResponsiveColumnConfig(width: number): {
+  defaultCols: GalleryColumnCount;
+  maxCols: GalleryColumnCount;
+} {
+  if (width < 480) return { defaultCols: 2, maxCols: 3 };
+  if (width < 768) return { defaultCols: 3, maxCols: 4 };
+  return { defaultCols: 4, maxCols: 5 };
+}
+
 const SORT_OPTIONS: Array<{ value: SortMode; label: string }> = [
   { value: 'az', label: 'A → Z' },
   { value: 'za', label: 'Z → A' },
@@ -119,8 +129,47 @@ export default function DriveGalleryUpdatePage({
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [viewportCols, setViewportCols] = useState<{
+    defaultCols: GalleryColumnCount;
+    maxCols: GalleryColumnCount;
+  }>(() => {
+    if (typeof window === 'undefined') {
+      return { defaultCols: 4, maxCols: 5 };
+    }
+    return getResponsiveColumnConfig(window.innerWidth);
+  });
   const [layoutMode, setLayoutMode] = useState<GalleryLayoutMode>('masonry');
-  const [columns, setColumns] = useState<GalleryColumnCount>(4);
+  const [columns, setColumns] = useState<GalleryColumnCount>(() => viewportCols.defaultCols);
+  const userPickedColumnsRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      const next = getResponsiveColumnConfig(window.innerWidth);
+      setViewportCols((prev) =>
+        prev.defaultCols === next.defaultCols && prev.maxCols === next.maxCols ? prev : next,
+      );
+      setColumns((cur) => {
+        if (!userPickedColumnsRef.current) return next.defaultCols;
+        return cur > next.maxCols ? next.maxCols : cur;
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const availableColumnOptions = useMemo(
+    () => COLUMN_OPTIONS.filter((col) => col <= viewportCols.maxCols),
+    [viewportCols.maxCols],
+  );
+
+  const effectiveColumns: GalleryColumnCount =
+    columns > viewportCols.maxCols ? viewportCols.maxCols : columns;
+
+  const handleSelectColumns = (col: GalleryColumnCount) => {
+    userPickedColumnsRef.current = true;
+    setColumns(col);
+  };
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [includeExtOnCopy, setIncludeExtOnCopy] = useState(true);
   const [fileQuery, setFileQuery] = useState('');
@@ -153,9 +202,10 @@ export default function DriveGalleryUpdatePage({
     !standalone ? loadSavedAlbums() : [],
   );
 
-  // Menu dropdown Sắp xếp, Copy link chia sẻ & Modal QR Album
+  // Menu dropdown Sắp xếp, Copy link chia sẻ, Tùy chỉnh Mobile & Modal QR Album
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const sortMenuRef = useRef<HTMLDivElement | null>(null);
   const shareMenuRef = useRef<HTMLDivElement | null>(null);
@@ -524,8 +574,8 @@ export default function DriveGalleryUpdatePage({
         const next = prev === fileId ? '' : fileId;
         showToast(
           next
-            ? 'Đã chọn làm ảnh bìa album khi gửi khách!'
-            : 'Đã bỏ chọn ảnh bìa tùy chỉnh (dùng ảnh mặc định).',
+            ? 'Đã đặt làm ảnh bìa mở màn & thẻ QR cho album!'
+            : 'Đã gỡ ảnh bìa tùy chỉnh — album sẽ tự chọn ảnh mặc định.',
         );
         return next;
       });
@@ -773,7 +823,7 @@ export default function DriveGalleryUpdatePage({
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-cyan-500 dark:text-slate-950"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-50 flex max-w-[calc(100vw-2.5rem)] items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl dark:bg-cyan-500 dark:text-slate-950"
         >
           <Check className="h-4 w-4 shrink-0" />
           <span>{toast}</span>
@@ -962,10 +1012,10 @@ export default function DriveGalleryUpdatePage({
           />
         )}
 
-        {/* Thanh công cụ Sticky trên tablet/desktop (trên mobile cuộn tự nhiên cho thoáng màn hình) */}
+        {/* Thanh công cụ Sticky trên tablet/desktop (trên mobile thu gọn còn 2 hàng + ngăn Tùy chỉnh) */}
         {folderData && (
           <div
-            className={`relative sm:sticky z-20 space-y-2 rounded-2xl border px-3.5 py-2.5 shadow-sm backdrop-blur-md transition-colors ${
+            className={`relative sm:sticky z-20 space-y-2 rounded-2xl border px-3 py-2.5 shadow-sm backdrop-blur-md transition-colors sm:px-3.5 ${
               standalone ? 'sm:top-[61px]' : 'sm:top-[65px]'
             } ${
               isCyber
@@ -973,7 +1023,342 @@ export default function DriveGalleryUpdatePage({
                 : 'border-slate-200/85 bg-white/90 dark:border-white/10 dark:bg-zinc-900/90'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* GIAO DIỆN MOBILE (< 640px): 2 hàng gọn + ngăn Tùy chỉnh xổ xuống */}
+            <div className="space-y-2 sm:hidden">
+              {/* Hàng 1: Lọc Tất cả | Dọc | Ngang + Đã chọn */}
+              <div className="flex items-center justify-between gap-1.5">
+                <div
+                  role="group"
+                  aria-label="Lọc hướng ảnh"
+                  className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('all')}
+                    aria-label={`Tất cả (${baseFilteredMedia.length})`}
+                    title={`Tất cả (${baseFilteredMedia.length})`}
+                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                      orientationFilter === 'all'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0"
+                    >
+                      <path d="M4 16H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1" />
+                      <rect x="6" y="7" width="16" height="13" rx="2.5" />
+                      <circle cx="11" cy="12" r="1.35" fill="currentColor" stroke="none" />
+                      <path d="m10 20 5.5-5.5a1.5 1.5 0 0 1 2.1 0L22 18.8" />
+                    </svg>
+                    <span className="hidden min-[420px]:inline">Tất cả</span>
+                    <span
+                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
+                        orientationFilter === 'all'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {baseFilteredMedia.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('portrait')}
+                    aria-label={`Ảnh dọc (${orientationCounts.portrait})`}
+                    title={`Ảnh dọc (${orientationCounts.portrait})`}
+                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                      orientationFilter === 'portrait'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-3 w-2 shrink-0 rounded-[2px] border-[1.5px] border-current"
+                    />
+                    <span className="hidden min-[420px]:inline">Dọc</span>
+                    <span
+                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
+                        orientationFilter === 'portrait'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {orientationCounts.portrait}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrientationFilter('landscape')}
+                    aria-label={`Ảnh ngang (${orientationCounts.landscape})`}
+                    title={`Ảnh ngang (${orientationCounts.landscape})`}
+                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                      orientationFilter === 'landscape'
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-2 w-3 shrink-0 rounded-[2px] border-[1.5px] border-current"
+                    />
+                    <span className="hidden min-[420px]:inline">Ngang</span>
+                    <span
+                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
+                        orientationFilter === 'landscape'
+                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                      }`}
+                    >
+                      {orientationCounts.landscape}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOnlyFavorites((v) => !v)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                    onlyFavorites
+                      ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
+                  }`}
+                >
+                  <Heart
+                    className="h-3.5 w-3.5 text-rose-500"
+                    fill={onlyFavorites || favoriteList.length > 0 ? 'currentColor' : 'none'}
+                  />
+                  <span
+                    className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                      onlyFavorites
+                        ? 'bg-rose-200/80 text-rose-800 dark:bg-rose-500/35 dark:text-rose-100'
+                        : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
+                    }`}
+                  >
+                    {favoriteList.length}
+                  </span>
+                </button>
+              </div>
+
+              {/* Hàng 2: Ô tìm tên file + Nút Tùy chỉnh */}
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={fileQuery}
+                    onChange={(e) => setFileQuery(e.target.value)}
+                    placeholder="Tìm tên file (0421)..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-7 text-xs font-medium text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-cyan-400"
+                  />
+                  {fileQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setFileQuery('')}
+                      aria-label="Xóa tìm kiếm"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileToolsOpen((o) => !o)}
+                  aria-expanded={mobileToolsOpen}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    mobileToolsOpen || compareMode
+                      ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-cyan-400/60 dark:bg-cyan-500/20 dark:text-cyan-200'
+                      : 'border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span>Tùy chỉnh</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      mobileToolsOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Ngăn Tùy chỉnh xổ xuống gọn gàng trên Mobile */}
+              {mobileToolsOpen && (
+                <div className="space-y-3 border-t border-slate-200/80 pt-3 dark:border-white/10">
+                  {/* Bố cục + Số cột */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                      <button
+                        type="button"
+                        onClick={() => setLayoutMode('masonry')}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                          layoutMode === 'masonry'
+                            ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                            : 'text-slate-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        <Columns className="h-3.5 w-3.5" />
+                        Masonry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLayoutMode('grid')}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                          layoutMode === 'grid'
+                            ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                            : 'text-slate-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        Lưới đều
+                      </button>
+                    </div>
+
+                    <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                      {availableColumnOptions.map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          onClick={() => handleSelectColumns(col)}
+                          className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
+                            effectiveColumns === col
+                              ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
+                              : 'text-slate-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {col} cột
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Sắp xếp */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                      Sắp xếp
+                    </span>
+                    <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                      {SORT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setSortMode(opt.value)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                            sortMode === opt.value
+                              ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
+                              : 'text-slate-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* So sánh + Làm mới */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompareMode((cur) => {
+                          const next = !cur;
+                          if (!next) {
+                            setCompareIds([]);
+                            setCompareModalOpen(false);
+                          }
+                          return next;
+                        });
+                        setMobileToolsOpen(false);
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        compareMode
+                          ? 'border-cyan-400 bg-cyan-50 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-200'
+                          : 'border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200'
+                      }`}
+                    >
+                      <GitCompare className="h-3.5 w-3.5" />
+                      <span>So sánh{compareMode ? ` (${compareIds.length}/2)` : ''}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleRefreshFolder();
+                        setMobileToolsOpen(false);
+                      }}
+                      disabled={loading}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                      <span>Làm mới</span>
+                    </button>
+                  </div>
+
+                  {/* Chia sẻ album & Tạo mã QR */}
+                  {rootFolderId && (
+                    <div className="space-y-1.5 border-t border-slate-200/70 pt-2.5 dark:border-white/10">
+                      <button
+                        type="button"
+                        disabled={savingCleanLink}
+                        onClick={() => {
+                          setMobileToolsOpen(false);
+                          void handleCopyCleanLink();
+                        }}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2.5 text-left text-xs font-bold text-white shadow-sm disabled:opacity-60"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {savingCleanLink ? 'Đang tạo link ngắn...' : 'Copy link gửi khách'}
+                          </span>
+                        </span>
+                        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold">
+                          Khuyên dùng
+                        </span>
+                      </button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileToolsOpen(false);
+                            handleCopyFullLink();
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+                        >
+                          <LinkIcon className="h-3.5 w-3.5 text-sky-500" />
+                          <span>Link đầy đủ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileToolsOpen(false);
+                            setQrModalOpen(true);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+                        >
+                          <QrCode className="h-3.5 w-3.5 text-emerald-500" />
+                          <span>Tạo mã QR</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* GIAO DIỆN TABLET / DESKTOP (>= 640px): Giữ nguyên đầy đủ */}
+            <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
               {/* Nhóm trái: Bố cục + Số cột + Yêu thích */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
@@ -1004,14 +1389,14 @@ export default function DriveGalleryUpdatePage({
                 </div>
 
                 <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
-                  {COLUMN_OPTIONS.map((col) => (
+                  {availableColumnOptions.map((col) => (
                     <button
                       key={col}
                       type="button"
-                      onClick={() => setColumns(col)}
+                      onClick={() => handleSelectColumns(col)}
                       title={`Hiển thị ${col} cột`}
                       className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
-                        columns === col
+                        effectiveColumns === col
                           ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
                           : 'text-slate-500 dark:text-zinc-400'
                       }`}
@@ -1431,7 +1816,7 @@ export default function DriveGalleryUpdatePage({
           <GalleryGrid
             items={displayedMedia}
             layoutMode={layoutMode}
-            columns={columns}
+            columns={effectiveColumns}
             favoriteIds={favoriteIds}
             compareMode={compareMode}
             compareIds={compareIds}
@@ -1451,7 +1836,7 @@ export default function DriveGalleryUpdatePage({
 
       {/* Thanh trạng thái nổi nhỏ khi đang bật Chế độ So sánh */}
       {compareMode && !compareModalOpen && (
-        <div className="fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-cyan-400/40 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border border-cyan-400/40 bg-slate-900/95 px-3.5 py-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md">
           <GitCompare className="h-4 w-4 shrink-0 text-cyan-400" />
           <span className="whitespace-nowrap">
             {compareIds.length === 0

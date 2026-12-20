@@ -367,7 +367,7 @@ export function Lightbox({
 
       {/* Thanh trên cùng (tự ẩn mượt sau 3s khi đang phát Slideshow) */}
       <div
-        className={`flex items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2.5 backdrop-blur-md transition-opacity duration-300 sm:px-5 ${
+        className={`flex items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md transition-opacity duration-300 sm:px-5 ${
           controlsVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
@@ -375,7 +375,7 @@ export function Lightbox({
           <span className="num shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-zinc-200">
             {index + 1} / {items.length}
           </span>
-          <span className="truncate text-xs font-semibold text-zinc-100 sm:text-sm">
+          <span className="hidden truncate text-xs font-semibold text-zinc-100 sm:inline sm:text-sm">
             {item.name}
           </span>
         </div>
@@ -383,22 +383,22 @@ export function Lightbox({
         <div className="flex shrink-0 items-center gap-1.5">
           {/* Điều khiển Slideshow (Play/Pause + tốc độ 3s/5s/8s + Fullscreen) */}
           {enableSlideshow && (
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 p-0.5">
+            <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:gap-1">
               <button
                 type="button"
                 disabled={items.length <= 1}
                 onClick={() => setIsPlaying((p) => !p)}
                 title={isPlaying ? 'Tạm dừng Slideshow (Space)' : 'Phát Slideshow (Space)'}
-                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-bold transition disabled:opacity-40 ${
+                className={`inline-flex h-10 w-10 items-center justify-center gap-1 rounded-lg text-xs font-bold transition disabled:opacity-40 sm:h-8 sm:w-auto sm:px-2.5 ${
                   isPlaying
                     ? 'bg-cyan-500 text-slate-950'
                     : 'text-zinc-100 hover:bg-white/10'
                 }`}
               >
                 {isPlaying ? (
-                  <Pause className="h-3.5 w-3.5" fill="currentColor" />
+                  <Pause className="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="currentColor" />
                 ) : (
-                  <Play className="h-3.5 w-3.5" fill="currentColor" />
+                  <Play className="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="currentColor" />
                 )}
                 <span className="hidden md:inline">{isPlaying ? 'Tạm dừng' : 'Slideshow'}</span>
               </button>
@@ -427,12 +427,12 @@ export function Lightbox({
                 type="button"
                 onClick={() => void toggleFullscreen()}
                 title={isFullscreen ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'}
-                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-200 transition hover:bg-white/10"
+                className="grid h-10 w-10 place-items-center rounded-lg text-zinc-200 transition hover:bg-white/10 sm:h-8 sm:w-8"
               >
                 {isFullscreen ? (
-                  <Minimize2 className="h-3.5 w-3.5" />
+                  <Minimize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 ) : (
-                  <Maximize2 className="h-3.5 w-3.5" />
+                  <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 )}
               </button>
             </div>
@@ -484,7 +484,7 @@ export function Lightbox({
               type="button"
               onClick={() => onSetCover(item.id)}
               title={isCover ? 'Đang là ảnh bìa album (bấm để bỏ chọn)' : 'Đặt làm ảnh bìa album'}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+              className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition sm:h-9 sm:w-auto sm:px-3 ${
                 isCover
                   ? 'border-amber-300 bg-amber-400 text-slate-950'
                   : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
@@ -499,7 +499,7 @@ export function Lightbox({
             type="button"
             onClick={() => onToggleFavorite(item.id)}
             title={isFav ? 'Bỏ yêu thích' : 'Chọn ảnh yêu thích'}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+            className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition sm:h-9 sm:w-auto sm:px-3 ${
               isFav
                 ? 'border-rose-400 bg-rose-500 text-white'
                 : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
@@ -514,7 +514,7 @@ export function Lightbox({
             target="_blank"
             rel="noreferrer"
             title={item.kind === 'video' ? 'Tải video gốc' : 'Tải ảnh gốc'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-bold text-zinc-100 transition hover:bg-white/15"
+            className="inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 text-xs font-bold text-zinc-100 transition hover:bg-white/15 sm:h-9 sm:w-auto sm:px-3"
           >
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">
@@ -526,7 +526,7 @@ export function Lightbox({
             type="button"
             onClick={onClose}
             aria-label="Đóng trình xem"
-            className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/5 text-zinc-100 transition hover:bg-rose-500/80"
+            className="grid h-10 w-10 place-items-center rounded-xl border border-white/15 bg-white/5 text-zinc-100 transition hover:bg-rose-500/80 sm:h-9 sm:w-9"
           >
             <X className="h-4 w-4" />
           </button>
@@ -535,7 +535,7 @@ export function Lightbox({
 
       {/* Vùng hiển thị Ảnh hoặc Video */}
       <div
-        className="relative flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-6"
+        className="relative flex flex-1 items-center justify-center overflow-hidden p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6"
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

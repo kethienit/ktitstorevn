@@ -41,13 +41,13 @@ export function CompareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
+      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-black/95 text-white"
       role="dialog"
       aria-modal="true"
       aria-label="So sánh 2 ảnh song song"
     >
       {/* Thanh tiêu đề */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-black/60 px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/60 px-3.5 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:py-3">
         <div className="min-w-0">
           <h2 className="text-sm font-extrabold text-white sm:text-base">
             So sánh 2 ảnh song song
@@ -61,7 +61,7 @@ export function CompareModal({
           <button
             type="button"
             onClick={onChangeSelection}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 sm:h-9"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Đổi ảnh
@@ -70,7 +70,7 @@ export function CompareModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng so sánh"
-            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-500/80"
+            className="inline-flex h-10 w-10 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/10 text-xs font-bold text-white transition hover:bg-rose-500/80 sm:h-9 sm:w-auto sm:px-3"
           >
             <X className="h-4 w-4" />
             <span className="hidden sm:inline">Đóng</span>
@@ -78,17 +78,17 @@ export function CompareModal({
         </div>
       </div>
 
-      {/* Khu vực chia đôi 2 ảnh */}
-      <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 md:grid-cols-2 md:overflow-hidden md:p-4">
+      {/* Khu vực chia đôi 2 ảnh (Mobile: chia đều 50/50 trên–dưới không phải cuộn; Desktop: trái–phải) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-2 overflow-hidden p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:grid-cols-2 md:grid-rows-1 md:gap-3 md:p-4">
         {items.map((item, idx) => {
           const isFav = favoriteIds.has(item.id);
           return (
             <div
               key={item.id}
-              className="flex min-h-[38vh] flex-col overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/90 md:min-h-0"
+              className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/90"
             >
               {/* Header từng ảnh */}
-              <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] px-3 py-1.5 sm:px-3.5 sm:py-2.5">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-cyan-500 text-xs font-extrabold text-slate-950">
                     {idx + 1}
@@ -102,7 +102,7 @@ export function CompareModal({
                   <button
                     type="button"
                     onClick={() => onToggleFavorite(item.id)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex h-10 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition sm:h-9 ${
                       isFav
                         ? 'border-rose-400 bg-rose-500 text-white'
                         : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
@@ -116,17 +116,18 @@ export function CompareModal({
                     target="_blank"
                     rel="noreferrer"
                     title="Tải ảnh gốc"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15"
+                    aria-label={`Tải ${item.name}`}
+                    className="grid h-10 w-10 place-items-center rounded-lg border border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15 sm:h-9 sm:w-9"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-4 w-4" />
                   </a>
                 </div>
               </div>
 
               {/* Khung ảnh nét =w2000 hoặc video preview */}
-              <div className="flex flex-1 items-center justify-center overflow-hidden p-2 sm:p-3">
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-1.5 sm:p-3">
                 {item.kind === 'video' ? (
-                  <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
+                  <div className="aspect-video max-h-full w-full overflow-hidden rounded-xl bg-black">
                     <iframe
                       src={buildVideoPreviewUrl(item.id)}
                       title={item.name}
@@ -140,7 +141,7 @@ export function CompareModal({
                     src={buildLightboxImageUrl(item.id, 2000)}
                     alt={item.name}
                     referrerPolicy="no-referrer"
-                    className="max-h-[42vh] max-w-full rounded-lg object-contain md:max-h-[76vh]"
+                    className="max-h-full max-w-full rounded-lg object-contain"
                   />
                 )}
               </div>

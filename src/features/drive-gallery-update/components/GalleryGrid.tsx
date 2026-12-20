@@ -168,15 +168,16 @@ function MediaTile({
             e.stopPropagation();
             onSetCover(item.id);
           }}
+          aria-label={isCover ? `Bỏ chọn ảnh bìa ${item.name}` : `Đặt ${item.name} làm ảnh bìa`}
           title={isCover ? 'Đang là ảnh bìa album (bấm để bỏ chọn)' : 'Đặt làm ảnh bìa khi gửi khách'}
-          className={`absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold shadow-md transition ${
+          className={`absolute left-2 top-2 z-10 inline-flex h-10 w-10 items-center justify-center gap-1 rounded-full border p-0 text-[10px] font-bold shadow-md transition sm:h-auto sm:w-auto sm:px-2 sm:py-1 ${
             isCover
               ? 'border-amber-300/80 bg-amber-400 text-slate-950'
               : 'border-white/25 bg-black/50 text-white/90 hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100'
           }`}
         >
-          <Star className="h-3 w-3 shrink-0" fill={isCover ? 'currentColor' : 'none'} />
-          <span>{isCover ? 'Ảnh bìa' : 'Đặt làm bìa'}</span>
+          <Star className="h-4 w-4 shrink-0 sm:h-3 sm:w-3" fill={isCover ? 'currentColor' : 'none'} />
+          <span className="hidden sm:inline">{isCover ? 'Ảnh bìa' : 'Đặt làm bìa'}</span>
         </button>
       )}
 
@@ -189,7 +190,7 @@ function MediaTile({
         }}
         aria-label={isFavorite ? `Bỏ chọn ${item.name}` : `Chọn yêu thích ${item.name}`}
         aria-pressed={isFavorite}
-        className={`absolute right-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border transition ${
+        className={`absolute right-2 top-2 z-10 grid h-10 w-10 place-items-center rounded-full border transition sm:h-8 sm:w-8 ${
           isFavorite
             ? 'border-rose-400 bg-rose-500 text-white shadow-md'
             : 'border-white/25 bg-black/45 text-white/90 hover:bg-black/70 sm:opacity-0 sm:group-hover:opacity-100'

@@ -406,18 +406,18 @@ export function AlbumQrModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Trình tạo Thẻ QR Album"
     >
       <div
-        className="cyber-pricing-card flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900"
+        className="cyber-pricing-card flex h-[92dvh] max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900 md:h-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3 dark:border-white/10 sm:px-6">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-2.5 dark:border-white/10 sm:px-6 sm:py-3">
           <div className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-sky-50 text-sky-600 dark:bg-cyan-500/15 dark:text-cyan-300">
               <QrCode className="h-4 w-4" />
@@ -442,14 +442,14 @@ export function AlbumQrModal({
           </button>
         </div>
 
-        {/* Nội dung 2 cột Desktop / cuộn gọn Mobile */}
-        <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-4 sm:p-6 md:grid-cols-12">
-          {/* Cột trái: Live Canvas Preview */}
-          <div className="flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100/80 p-3 dark:border-white/10 dark:bg-black/40 md:col-span-5">
+        {/* Nội dung: Mobile ghim Preview ở trên + cài đặt cuộn ở giữa; Desktop 2 cột song song */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:grid md:grid-cols-12 md:gap-5 md:overflow-y-auto md:p-6">
+          {/* Cột trái (Mobile: ghim cố định phía trên): Live Canvas Preview */}
+          <div className="flex min-w-0 shrink-0 flex-col items-center justify-center overflow-hidden border-b border-slate-200/80 bg-slate-100/85 px-3 py-2.5 dark:border-white/10 dark:bg-black/40 md:col-span-5 md:rounded-2xl md:border md:p-3">
             <div className="relative flex min-w-0 w-full items-center justify-center overflow-hidden">
               <canvas
                 ref={canvasRef}
-                className="block h-auto w-auto max-h-[44vh] max-w-full rounded-xl object-contain shadow-xl md:max-h-[58vh]"
+                className="block h-auto w-auto max-h-[32dvh] max-w-full rounded-xl object-contain shadow-xl md:max-h-[58vh]"
               />
               {loadingCover && activeTemplate.usesCover && (
                 <span className="absolute bottom-2.5 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-white">
@@ -459,8 +459,8 @@ export function AlbumQrModal({
             </div>
           </div>
 
-          {/* Cột phải: Tùy chỉnh nhanh */}
-          <div className="flex min-w-0 flex-col justify-between gap-4 md:col-span-7">
+          {/* Cột phải (Mobile: cuộn độc lập ở giữa): Tùy chỉnh nhanh */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 md:col-span-7 md:overflow-visible md:p-0">
             <div className="space-y-4">
               {/* Thanh chọn 5 mẫu thẻ QR */}
               <div>
@@ -662,7 +662,7 @@ export function AlbumQrModal({
                           disabled={!coverScroll.left}
                           aria-label="Trượt sang trái"
                           title="Trượt sang trái"
-                          className="grid h-11 w-7 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-sky-400 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:border-cyan-400/60 dark:hover:text-cyan-300"
+                          className="hidden h-11 w-7 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-sky-400 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:border-cyan-400/60 dark:hover:text-cyan-300 sm:grid"
                         >
                           <ChevronLeft className="h-4 w-4" />
                         </button>
@@ -713,7 +713,7 @@ export function AlbumQrModal({
                           disabled={!coverScroll.right}
                           aria-label="Trượt sang phải"
                           title="Trượt sang phải"
-                          className="grid h-11 w-7 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-sky-400 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:border-cyan-400/60 dark:hover:text-cyan-300"
+                          className="hidden h-11 w-7 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-sky-400 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300 dark:hover:border-cyan-400/60 dark:hover:text-cyan-300 sm:grid"
                         >
                           <ChevronRight className="h-4 w-4" />
                         </button>
@@ -751,57 +751,59 @@ export function AlbumQrModal({
                           )}
                         </div>
                       </div>
-                      <input
-                        id="qr-cover-position"
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={coverPosition}
-                        onChange={(e) => setCoverPosition(Number(e.target.value))}
-                        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-sky-600 dark:bg-white/15 dark:accent-cyan-400"
-                      />
+                      <div className="py-1.5">
+                        <input
+                          id="qr-cover-position"
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={coverPosition}
+                          onChange={(e) => setCoverPosition(Number(e.target.value))}
+                          className="h-2.5 w-full cursor-pointer rounded-full bg-slate-200 accent-sky-600 dark:bg-white/15 dark:accent-cyan-400"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
               )}
             </div>
-
-            {/* 2 nút hành động chính ở đáy modal */}
-            <div className="grid grid-cols-2 gap-2.5 border-t border-slate-200/80 pt-3 dark:border-white/10">
-              <button
-                type="button"
-                disabled={savingShortLink || exporting}
-                onClick={() => void handleCopyActiveLink()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-400 disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200"
-              >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {savingShortLink
-                    ? 'Đang tạo link...'
-                    : copied
-                      ? 'Đã copy'
-                      : linkMode === 'clean'
-                        ? 'Copy link album'
-                        : 'Copy link đầy đủ'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={() => void handleDownloadPng()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-cyan-400 hover:to-teal-400 disabled:opacity-60"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{exporting ? 'Đang xuất PNG...' : 'Tải ảnh QR (.png)'}</span>
-              </button>
-            </div>
           </div>
+        </div>
+
+        {/* 2 nút hành động chính ghim cố định ở đáy modal (dễ bấm 1 tay trên Mobile) */}
+        <div className="grid shrink-0 grid-cols-2 gap-2.5 border-t border-slate-200/80 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/95 sm:px-6">
+          <button
+            type="button"
+            disabled={savingShortLink || exporting}
+            onClick={() => void handleCopyActiveLink()}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-400 disabled:opacity-60 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {savingShortLink
+                ? 'Đang tạo link...'
+                : copied
+                  ? 'Đã copy'
+                  : linkMode === 'clean'
+                    ? 'Copy link album'
+                    : 'Copy link đầy đủ'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void handleDownloadPng()}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-cyan-400 hover:to-teal-400 disabled:opacity-60"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{exporting ? 'Đang xuất PNG...' : 'Tải ảnh QR (.png)'}</span>
+          </button>
         </div>
       </div>
     </div>
