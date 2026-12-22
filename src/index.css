@@ -6,8 +6,51 @@
   html {
     -webkit-tap-highlight-color: transparent;
   }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
     @apply bg-slate-50 font-sans text-slate-900 antialiased transition-colors duration-300 dark:bg-night dark:text-slate-100;
+  }
+
+  /* Thanh cuộn tinh gọn đồng bộ 3 theme trên Windows Chrome/Edge */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+  }
+  html.dark * {
+    scrollbar-color: rgba(113, 113, 122, 0.5) transparent;
+  }
+  html.theme-cyber * {
+    scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    background-color: rgba(148, 163, 184, 0.55);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.8);
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: rgba(113, 113, 122, 0.55);
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(161, 161, 170, 0.78);
+  }
+  html.theme-cyber ::-webkit-scrollbar-thumb {
+    background-color: rgba(34, 211, 238, 0.32);
+  }
+  html.theme-cyber ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(34, 211, 238, 0.65);
   }
 }
 

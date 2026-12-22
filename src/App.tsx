@@ -61,8 +61,12 @@ function AppRoutes() {
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        const hasOtherModal = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
         e.preventDefault();
-        setSearchOpen((o) => !o);
+        setSearchOpen((o) => {
+          if (!o && hasOtherModal) return o;
+          return !o;
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);

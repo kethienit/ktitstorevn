@@ -19,10 +19,15 @@ export function CommandSearch({ open, onClose }: Props) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (open) {
-      setQ('');
-      window.setTimeout(() => inputRef.current?.focus(), 20);
-    }
+    if (!open) return;
+    setQ('');
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 20);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.clearTimeout(focusTimer);
+    };
   }, [open]);
 
   useEffect(() => {

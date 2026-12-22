@@ -380,7 +380,7 @@ export function Lightbox({
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {/* Điều khiển Slideshow (Play/Pause + tốc độ 3s/5s/8s + Fullscreen) */}
           {enableSlideshow && (
             <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-white/5 p-0.5 sm:gap-1">
@@ -402,6 +402,22 @@ export function Lightbox({
                 )}
                 <span className="hidden md:inline">{isPlaying ? 'Tạm dừng' : 'Slideshow'}</span>
               </button>
+
+              {isPlaying && items.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSpeedSec((cur) => {
+                      const nextIdx = (SLIDESHOW_SPEEDS.indexOf(cur) + 1) % SLIDESHOW_SPEEDS.length;
+                      return SLIDESHOW_SPEEDS[nextIdx];
+                    })
+                  }
+                  title="Bấm để đổi tốc độ chuyển ảnh (3s / 5s / 8s)"
+                  className="num inline-flex h-10 items-center justify-center rounded-lg px-2 text-xs font-bold text-cyan-300 transition hover:bg-white/10 sm:hidden"
+                >
+                  {speedSec}s
+                </button>
+              )}
 
               {(isPlaying || items.length > 1) && (
                 <div className="hidden items-center gap-0.5 border-l border-white/10 pl-1 sm:flex">
@@ -427,12 +443,12 @@ export function Lightbox({
                 type="button"
                 onClick={() => void toggleFullscreen()}
                 title={isFullscreen ? 'Thoát toàn màn hình' : 'Xem toàn màn hình'}
-                className="grid h-10 w-10 place-items-center rounded-lg text-zinc-200 transition hover:bg-white/10 sm:h-8 sm:w-8"
+                className="hidden h-8 w-8 place-items-center rounded-lg text-zinc-200 transition hover:bg-white/10 sm:grid"
               >
                 {isFullscreen ? (
-                  <Minimize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <Minimize2 className="h-3.5 w-3.5" />
                 ) : (
-                  <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <Maximize2 className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>

@@ -107,7 +107,7 @@ export function SavedAlbumTabs({
                 : ''
             }`}
           >
-            <GripVertical className="h-3 w-3 shrink-0 opacity-40 transition-opacity group-hover:opacity-80" />
+            <GripVertical className="hidden h-3 w-3 shrink-0 opacity-40 transition-opacity group-hover:opacity-80 sm:block" />
             {isActive ? (
               <FolderOpen className="h-3.5 w-3.5 shrink-0" />
             ) : (
@@ -134,13 +134,13 @@ export function SavedAlbumTabs({
               onMouseDown={(e) => e.stopPropagation()}
               aria-label={`Xóa album ${album.title} khỏi danh sách lưu`}
               title="Xóa khỏi danh sách lưu"
-              className={`ml-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full transition sm:opacity-0 sm:group-hover:opacity-100 ${
+              className={`-mr-1 ml-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full transition sm:mr-0 sm:h-4 sm:w-4 sm:opacity-0 sm:group-hover:opacity-100 ${
                 isActive
                   ? 'text-sky-600/80 hover:bg-sky-200/70 hover:text-sky-900 dark:text-cyan-300/80 dark:hover:bg-cyan-500/30 dark:hover:text-white'
                   : 'text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white'
               }`}
             >
-              <X className="h-3 w-3" />
+              <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           </div>
         );

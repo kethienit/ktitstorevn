@@ -169,8 +169,11 @@ export function AlbumQrModal({
     };
   }, [activeTemplate.usesCover, coverStrip.length, updateCoverScrollState]);
 
-  // Đóng khi bấm Esc & giải phóng object URL khi unmount
+  // Khóa cuộn trang nền (tránh thanh cuộn kép trên PC) & đóng khi bấm Esc
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -179,6 +182,7 @@ export function AlbumQrModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);
@@ -413,7 +417,7 @@ export function AlbumQrModal({
       aria-label="Trình tạo Thẻ QR Album"
     >
       <div
-        className="cyber-pricing-card flex h-[92dvh] max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900 md:h-auto"
+        className="cyber-panel flex h-[92dvh] max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900 md:h-auto md:max-h-[90dvh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
@@ -442,8 +446,8 @@ export function AlbumQrModal({
           </button>
         </div>
 
-        {/* Nội dung: Mobile ghim Preview ở trên + cài đặt cuộn ở giữa; Desktop 2 cột song song */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:grid md:grid-cols-12 md:gap-5 md:overflow-y-auto md:p-6">
+        {/* Nội dung: Mobile ghim Preview ở trên + cài đặt cuộn ở giữa; Desktop 2 cột song song (Preview đứng yên, Cài đặt cuộn riêng) */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:grid md:grid-cols-12 md:gap-5 md:overflow-hidden md:p-6">
           {/* Cột trái (Mobile: ghim cố định phía trên): Live Canvas Preview */}
           <div className="flex min-w-0 shrink-0 flex-col items-center justify-center overflow-hidden border-b border-slate-200/80 bg-slate-100/85 px-3 py-2.5 dark:border-white/10 dark:bg-black/40 md:col-span-5 md:rounded-2xl md:border md:p-3">
             <div className="relative flex min-w-0 w-full items-center justify-center overflow-hidden">
@@ -459,8 +463,8 @@ export function AlbumQrModal({
             </div>
           </div>
 
-          {/* Cột phải (Mobile: cuộn độc lập ở giữa): Tùy chỉnh nhanh */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 md:col-span-7 md:overflow-visible md:p-0">
+          {/* Cột phải (Cuộn độc lập trên cả Mobile lẫn Desktop): Tùy chỉnh nhanh */}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 md:col-span-7 md:p-0 md:pr-1">
             <div className="space-y-4">
               {/* Thanh chọn 5 mẫu thẻ QR */}
               <div>

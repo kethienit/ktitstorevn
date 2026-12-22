@@ -1015,8 +1015,8 @@ export default function DriveGalleryUpdatePage({
         {/* Thanh công cụ Sticky trên tablet/desktop (trên mobile thu gọn còn 2 hàng + ngăn Tùy chỉnh) */}
         {folderData && (
           <div
-            className={`relative sm:sticky z-20 space-y-2 rounded-2xl border px-3 py-2.5 shadow-sm backdrop-blur-md transition-colors sm:px-3.5 ${
-              standalone ? 'sm:top-[61px]' : 'sm:top-[65px]'
+            className={`relative sm:sticky z-20 rounded-2xl border px-3 py-2.5 shadow-sm backdrop-blur-md transition-colors sm:px-3.5 ${
+              standalone ? 'sm:top-[69px]' : 'sm:top-[74px]'
             } ${
               isCyber
                 ? 'border-white/15 bg-zinc-950/85'
@@ -1357,34 +1357,38 @@ export default function DriveGalleryUpdatePage({
               )}
             </div>
 
-            {/* GIAO DIỆN TABLET / DESKTOP (>= 640px): Giữ nguyên đầy đủ */}
-            <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
-              {/* Nhóm trái: Bố cục + Số cột + Yêu thích */}
-              <div className="flex flex-wrap items-center gap-2">
+            {/* GIAO DIỆN TABLET / DESKTOP (>= 640px): 1 hàng ≥1280px, 2 hàng 900–1279px, 3 hàng 640–899px */}
+            <div className="hidden sm:flex sm:flex-col sm:gap-2 xl:flex-row xl:flex-nowrap xl:items-center xl:justify-between xl:gap-1.5">
+              {/* Hàng 1 (sm..lg) / Nhóm trái (xl+): Bố cục + Số cột + Yêu thích */}
+              <div className="flex flex-wrap items-center gap-1.5 xl:flex-nowrap">
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
                   <button
                     type="button"
                     onClick={() => setLayoutMode('masonry')}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    title="Chế độ Masonry (xếp gạch tự nhiên)"
+                    aria-label="Chế độ Masonry"
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition xl:px-2 ${
                       layoutMode === 'masonry'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                         : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                     }`}
                   >
                     <Columns className="h-3.5 w-3.5" />
-                    Masonry
+                    <span className="xl:hidden">Masonry</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setLayoutMode('grid')}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    title="Chế độ Lưới đều (ô vuông)"
+                    aria-label="Chế độ Lưới đều"
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition xl:px-2 ${
                       layoutMode === 'grid'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                         : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                     }`}
                   >
                     <LayoutGrid className="h-3.5 w-3.5" />
-                    Lưới đều
+                    <span className="xl:hidden">Lưới đều</span>
                   </button>
                 </div>
 
@@ -1395,13 +1399,13 @@ export default function DriveGalleryUpdatePage({
                       type="button"
                       onClick={() => handleSelectColumns(col)}
                       title={`Hiển thị ${col} cột`}
-                      className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
+                      className={`num min-w-[26px] rounded-lg px-1.5 py-1 text-xs font-bold transition ${
                         effectiveColumns === col
                           ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
                           : 'text-slate-500 dark:text-zinc-400'
                       }`}
                     >
-                      {col} cột
+                      {col}
                     </button>
                   ))}
                 </div>
@@ -1409,7 +1413,8 @@ export default function DriveGalleryUpdatePage({
                 <button
                   type="button"
                   onClick={() => setOnlyFavorites((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  title={`Lọc ảnh đã thả tim (${favoriteList.length})`}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                     onlyFavorites
                       ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
                       : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
@@ -1419,7 +1424,6 @@ export default function DriveGalleryUpdatePage({
                     className="h-3.5 w-3.5 text-rose-500"
                     fill={onlyFavorites || favoriteList.length > 0 ? 'currentColor' : 'none'}
                   />
-                  <span>Đã chọn</span>
                   <span
                     className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                       onlyFavorites
@@ -1432,15 +1436,17 @@ export default function DriveGalleryUpdatePage({
                 </button>
               </div>
 
-              {/* Nhóm giữa: Ô tìm tên file + Sắp xếp */}
-              <div className="flex flex-1 flex-wrap items-center gap-2 sm:flex-initial">
-                <div className="relative min-w-[155px] flex-1 sm:w-48 sm:flex-initial">
+              {/* Hàng 2 & 3 (640–899px) / Hàng 2 (900–1279px) / Nhóm giữa + phải (≥1280px) */}
+              <div className="flex flex-col gap-2 min-[900px]:flex-row min-[900px]:items-center min-[900px]:justify-between min-[900px]:gap-1.5 xl:flex-1 xl:flex-nowrap">
+                {/* Hàng 2 (640–899px): Ô tìm tên file + Sắp xếp */}
+                <div className="flex items-center gap-1.5 min-[900px]:shrink-0">
+                <div className="relative flex-1 transition-[width] duration-200 min-[900px]:w-36 min-[900px]:flex-initial min-[900px]:focus-within:w-44">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     value={fileQuery}
                     onChange={(e) => setFileQuery(e.target.value)}
-                    placeholder="Tìm tên file (0421)..."
+                    placeholder="Tìm file..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-7 text-xs font-medium text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-cyan-400"
                   />
                   {fileQuery && (
@@ -1461,7 +1467,7 @@ export default function DriveGalleryUpdatePage({
                     onClick={() => setSortMenuOpen((o) => !o)}
                     aria-expanded={sortMenuOpen}
                     aria-label="Sắp xếp ảnh"
-                    className={`inline-flex min-w-[118px] items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex min-w-[96px] items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                       sortMenuOpen
                         ? 'border-sky-400 bg-sky-50 text-sky-700 dark:border-cyan-400/60 dark:bg-cyan-500/15 dark:text-cyan-200'
                         : 'border-slate-200 bg-white text-slate-700 hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-cyan-400/50'
@@ -1504,7 +1510,10 @@ export default function DriveGalleryUpdatePage({
                     </div>
                   )}
                 </div>
+              </div>
 
+              {/* Hàng 3 (640–899px): Trái = Tất cả | Dọc | Ngang, Phải = So sánh + Chia sẻ + Làm mới */}
+              <div className="flex items-center justify-between gap-1.5 min-[900px]:flex-1">
                 {/* Bộ lọc hướng ảnh Ngang / Dọc (đồng bộ kiểu pill với Masonry | Lưới đều) */}
                 <div
                   role="group"
@@ -1514,7 +1523,7 @@ export default function DriveGalleryUpdatePage({
                   <button
                     type="button"
                     onClick={() => setOrientationFilter('all')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                       orientationFilter === 'all'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                         : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
@@ -1550,7 +1559,7 @@ export default function DriveGalleryUpdatePage({
                     type="button"
                     onClick={() => setOrientationFilter('portrait')}
                     title={`Lọc ảnh dọc (${orientationCounts.portrait})`}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                       orientationFilter === 'portrait'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                         : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
@@ -1575,7 +1584,7 @@ export default function DriveGalleryUpdatePage({
                     type="button"
                     onClick={() => setOrientationFilter('landscape')}
                     title={`Lọc ảnh ngang (${orientationCounts.landscape})`}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                       orientationFilter === 'landscape'
                         ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                         : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
@@ -1597,10 +1606,9 @@ export default function DriveGalleryUpdatePage({
                     </span>
                   </button>
                 </div>
-              </div>
 
-              {/* Nhóm phải: So sánh + Dropdown Copy link chia sẻ + Làm mới */}
-              <div className="flex flex-wrap items-center gap-2">
+                {/* Nhóm phải: So sánh + Dropdown Copy link chia sẻ + Làm mới */}
+                <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1613,7 +1621,7 @@ export default function DriveGalleryUpdatePage({
                       return next;
                     });
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                     compareMode
                       ? 'border-cyan-400 bg-cyan-50 text-cyan-700 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
                       : 'border-slate-200 bg-white text-slate-600 hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300'
@@ -1629,10 +1637,11 @@ export default function DriveGalleryUpdatePage({
                       type="button"
                       onClick={() => setShareMenuOpen((o) => !o)}
                       aria-expanded={shareMenuOpen}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
+                      title="Copy link chia sẻ & Tạo mã QR album"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
                     >
                       <Share2 className="h-3.5 w-3.5" />
-                      <span>Copy link chia sẻ</span>
+                      <span>Chia sẻ</span>
                       <ChevronDown
                         className={`h-3.5 w-3.5 transition-transform ${
                           shareMenuOpen ? 'rotate-180' : ''
@@ -1705,18 +1714,20 @@ export default function DriveGalleryUpdatePage({
                   type="button"
                   disabled={loading}
                   onClick={handleRefreshFolder}
-                  title="Tải lại từ Google Drive (bỏ qua cache)"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300"
+                  aria-label="Làm mới"
+                  title="Làm mới — tải lại từ Google Drive (bỏ qua cache)"
+                  className="inline-flex h-8 w-8 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 transition hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">Làm mới</span>
                 </button>
+                </div>
+              </div>
               </div>
             </div>
 
             {/* Hàng phụ gọn khi có ảnh đã chọn để copy gửi thợ ảnh */}
             {favoriteList.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-white/10">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-white/10">
                 <div className="inline-flex flex-wrap items-center gap-2">
                   <button
                     type="button"
