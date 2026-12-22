@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   CATEGORY_ORDER,
   PRODUCT_CATEGORIES,
@@ -29,6 +28,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { formatInt } from '../../lib/format';
 import { removeVietnameseTones } from '../vietqr/lib/vietqrPayload';
 import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './components/BrandLogo';
+import { PricingQrModal } from './components/PricingQrModal';
 import { formatOrderCopyText } from './lib/orderTemplate';
 import {
   detectBrandVisual,
@@ -150,12 +150,14 @@ function SmartServiceCard({
   copiedStt,
   isCyber,
   onCopyOrder,
+  onOpenQr,
 }: {
   group: ServiceCardGroup;
   zaloUrl: string;
   copiedStt: number | null;
   isCyber: boolean;
   onCopyOrder: (p: DigitalProduct) => void;
+  onOpenQr: (p: DigitalProduct) => void;
 }) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const safeIdx = selectedIdx < group.variants.length ? selectedIdx : 0;
@@ -330,8 +332,9 @@ function SmartServiceCard({
           Mua qua Zalo
         </a>
 
-        <Link
-          to={buildQuickQrLink(active)}
+        <button
+          type="button"
+          onClick={() => onOpenQr(active)}
           className={
             isCyber
               ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all hover:from-cyan-400 hover:to-teal-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.52)]'
@@ -340,7 +343,7 @@ function SmartServiceCard({
         >
           <QrCode className="h-3.5 w-3.5 shrink-0" />
           Tạo QR
-        </Link>
+        </button>
 
         <button
           type="button"
@@ -373,6 +376,10 @@ export default function PricingBoard() {
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [copiedStt, setCopiedStt] = useState<number | null>(null);
   const [copyToast, setCopyToast] = useState<string | null>(null);
+  const [qrState, setQrState] = useState<{
+    product: DigitalProduct;
+    variants: DigitalProduct[];
+  } | null>(null);
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: products.length };
@@ -655,6 +662,7 @@ export default function PricingBoard() {
               copiedStt={copiedStt}
               isCyber={isCyber}
               onCopyOrder={handleCopyOrder}
+              onOpenQr={(p) => setQrState({ product: p, variants: group.variants })}
             />
           ))}
         </div>
@@ -757,9 +765,19 @@ export default function PricingBoard() {
                       )}
                       <td className="px-3 py-2.5 text-center">
                         <div className="inline-flex items-center gap-1.5">
-                          <Link
-                            to={buildQuickQrLink(p)}
-                            title="Tạo mã VietQR thanh toán gói này"
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const matchedGroup = serviceCards.find((g) =>
+                                g.variants.some((plan) => plan.stt === p.stt),
+                              );
+                              setQrState({
+                                product: p,
+                                variants: matchedGroup?.variants ?? [p],
+                              });
+                            }}
+                            title="Mở mã VietQR thanh toán gói này"
+                            aria-label={`Tạo mã VietQR cho ${p.name}`}
                             className={
                               isCyber
                                 ? 'grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-[0_0_10px_rgba(6,182,212,0.35)] transition hover:from-cyan-400 hover:to-teal-400'
@@ -767,7 +785,7 @@ export default function PricingBoard() {
                             }
                           >
                             <QrCode className="h-3.5 w-3.5" />
-                          </Link>
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleCopyOrder(p)}
@@ -789,6 +807,17 @@ export default function PricingBoard() {
             </table>
           </div>
         </div>
+      )}
+
+      {qrState && (
+        <PricingQrModal
+          product={qrState.product}
+          variants={qrState.variants}
+          zaloUrl={siteConfig.contacts.zaloUrl}
+          isCyber={isCyber}
+          onCopyOrder={handleCopyOrder}
+          onClose={() => setQrState(null)}
+        />
       )}
     </div>
   );
