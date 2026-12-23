@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomerRecord } from '../types';
 import {
+  buildRenewalQrLink,
   buildRenewalReminderMessage,
   classifyCustomerBucket,
   computeDashboardStats,
@@ -12,6 +13,7 @@ import {
   formatPlanFromMonths,
   groupByFamily,
   isLifetimePlan,
+  matchesRemainingDaysRange,
   normalizePriceToVnd,
   normalizeSheetPlan,
   parseDdMmYyyy,
@@ -139,5 +141,44 @@ describe('Admin CRM Customer Logic', () => {
     // Lifetime customer always classifies as active regardless of expireDate
     expect(classifyCustomerBucket(makeRec({ plan: 'Lifetime', expireDate: '' }), NOW)).toBe('active');
     expect(classifyCustomerBucket(makeRec({ plan: 'Lifetime', expireDate: '01-01-2020' }), NOW)).toBe('active');
+  });
+
+  it('filters customers accurately by closed intervals [0;10] and [10;20] and builds VietQR renewal links', () => {
+    const dNeg = makeRec({ expireDate: '13-12-2026' }); // -1 day
+    const d0 = makeRec({ expireDate: '14-12-2026' }); // 0 days
+    const d10 = makeRec({ expireDate: '24-12-2026' }); // 10 days (in both [0;10] and [10;20])
+    const d15 = makeRec({ expireDate: '29-12-2026' }); // 15 days
+    const d20 = makeRec({ expireDate: '03-01-2027' }); // 20 days
+    const d21 = makeRec({ expireDate: '04-01-2027' }); // 21 days
+    const lifetime = makeRec({ plan: 'Lifetime', expireDate: '20-12-2026' });
+
+    expect(matchesRemainingDaysRange(dNeg, 0, 10, NOW)).toBe(false);
+    expect(matchesRemainingDaysRange(d0, 0, 10, NOW)).toBe(true);
+    expect(matchesRemainingDaysRange(d10, 0, 10, NOW)).toBe(true);
+    expect(matchesRemainingDaysRange(d10, 10, 20, NOW)).toBe(true);
+    expect(matchesRemainingDaysRange(d15, 0, 10, NOW)).toBe(false);
+    expect(matchesRemainingDaysRange(d15, 10, 20, NOW)).toBe(true);
+    expect(matchesRemainingDaysRange(d20, 10, 20, NOW)).toBe(true);
+    expect(matchesRemainingDaysRange(d21, 10, 20, NOW)).toBe(false);
+    expect(matchesRemainingDaysRange(lifetime, 0, 10, NOW)).toBe(false);
+
+    const qrUrl = buildRenewalQrLink(makeRec({ customer: 'an@gmail.com', price: 360 }), 'https://ktit.vn');
+    expect(qrUrl).toContain('https://ktit.vn/tao-ma-vietqr?');
+    expect(qrUrl).toContain('amount=360000');
+    expect(qrUrl).toContain('memo=GH+YTB+an');
+
+    const msgWithQr = buildRenewalReminderMessage(makeRec({ price: 360 }), 3, 'KTIT Store', qrUrl);
+    expect(msgWithQr).toContain(qrUrl);
+
+    const customMsg = buildRenewalReminderMessage(
+      makeRec({ customer: 'minh@gmail.com', price: 360 }),
+      5,
+      'KTIT Store',
+      '',
+      'Xin chào {khach_hang} ({dich_vu}) - còn {so_ngay} ngày\nQR: {link_qr}\nGiá: {gia}',
+    );
+    expect(customMsg).toContain('Xin chào minh@gmail.com (YouTube Premium) - còn 5 ngày');
+    expect(customMsg).toContain('Giá: 360.000 đ');
+    expect(customMsg).not.toContain('QR:');
   });
 });

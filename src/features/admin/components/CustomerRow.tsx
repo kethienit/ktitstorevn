@@ -1,4 +1,5 @@
 import {
+  ArrowRightLeft,
   Check,
   Copy,
   ExternalLink,
@@ -25,6 +26,7 @@ interface Props {
   onEdit: (record: CustomerRecord) => void;
   onQuickRenew: (record: CustomerRecord, months: number) => void;
   onInlineSavePrice: (record: CustomerRecord, nextPrice: number | null) => void;
+  onMoveSlot?: (record: CustomerRecord) => void;
   onClearSlot: (record: CustomerRecord) => void;
   onCopyReminder: (record: CustomerRecord, remainingDays: number | null) => void;
 }
@@ -37,6 +39,7 @@ export function CustomerRow({
   onEdit,
   onQuickRenew,
   onInlineSavePrice,
+  onMoveSlot,
   onClearSlot,
   onCopyReminder,
 }: Props) {
@@ -185,6 +188,12 @@ export function CustomerRow({
             </span>
           )}
         </div>
+
+        {record.note && (
+          <p className="truncate text-[11px] italic text-amber-700 dark:text-amber-300/90">
+            Ghi chú: {record.note}
+          </p>
+        )}
       </div>
 
       {/* Cột phải: Ô sửa giá trực tiếp + Nút gia hạn nhanh + Thao tác */}
@@ -250,6 +259,17 @@ export function CustomerRow({
           >
             <Copy className="h-3.5 w-3.5" />
           </button>
+          {onMoveSlot && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onMoveSlot(record)}
+              title="Chuyển sang nhóm Family khác"
+              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:text-cyan-300"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             disabled={saving}

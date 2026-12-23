@@ -1,4 +1,6 @@
+import { SITE_CONFIG } from '../../../data/siteConfig';
 import { formatInt } from '../../../lib/format';
+import { removeVietnameseTones } from '../../vietqr/lib/vietqrPayload';
 import {
   SERVICE_TABS,
   type CustomerBucket,
@@ -206,6 +208,22 @@ export function formatShortPriceVnd(rawPrice: number | null | undefined): string
   return `${formatInt(vnd)} đ`;
 }
 
+/**
+ * Kiểm tra khách đang hoạt động (không phải slot trống / Lifetime) có số ngày còn lại nằm trong đoạn đóng [minDays; maxDays].
+ */
+export function matchesRemainingDaysRange(
+  record: CustomerRecord,
+  minDays: number,
+  maxDays: number,
+  now: Date = new Date(),
+): boolean {
+  if (!record.customer.trim()) return false;
+  if (isLifetimePlan(record.plan)) return false;
+  const days = computeRemainingDays(record.expireDate, now);
+  if (days === null) return false;
+  return days >= minDays && days <= maxDays;
+}
+
 export function classifyCustomerBucket(
   record: CustomerRecord,
   now: Date = new Date(),
@@ -314,10 +332,56 @@ export function extractContactUrl(contact: string | undefined): string | null {
   return null;
 }
 
+/**
+ * Tạo link mã VietQR gia hạn điền sẵn ngân hàng, số tiền và nội dung chuyển khoản cho từng khách.
+ */
+export function buildRenewalQrLink(record: CustomerRecord, origin?: string): string {
+  const nameSlug = removeVietnameseTones(SITE_CONFIG.payment.accountName)
+    .toUpperCase()
+    .replace(/\s+/g, '-');
+  const params = new URLSearchParams({
+    bank: SITE_CONFIG.payment.bankCode,
+    account: SITE_CONFIG.payment.accountNo,
+    name: nameSlug,
+  });
+
+  const amountVnd = normalizePriceToVnd(record.price);
+  if (amountVnd > 0) {
+    params.set('amount', String(amountVnd));
+  }
+
+  const serviceShort =
+    record.tab === 'YTB VN' ? 'YTB' : record.tab === 'GG One' ? 'GGONE' : 'O365';
+  const customerId = record.customer.split('@')[0] || record.customer;
+  const memo = removeVietnameseTones(`GH ${serviceShort} ${customerId}`)
+    .replace(/[^a-zA-Z0-9\s._-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 50);
+  if (memo) {
+    params.set('memo', memo);
+  }
+
+  const relative = `/tao-ma-vietqr?${params.toString()}`;
+  const cleanOrigin = (origin ?? '').replace(/\/+$/, '');
+  return cleanOrigin ? `${cleanOrigin}${relative}` : relative;
+}
+
+export const DEFAULT_RENEWAL_REMINDER_TEMPLATE = [
+  'Chào bạn, mình nhắn từ {shop} nhắc gia hạn gói {dich_vu}:',
+  '• Tài khoản: {khach_hang}',
+  '• Trạng thái: {trang_thai}',
+  '• Giá gia hạn tham khảo: {gia}',
+  '• Link VietQR thanh toán nhanh: {link_qr}',
+  'Bạn nhắn mình nếu muốn gia hạn tiếp để dùng không bị gián đoạn nhé!',
+].join('\n');
+
 export function buildRenewalReminderMessage(
   record: CustomerRecord,
   remainingDays: number | null,
   shopName = 'KTIT Store',
+  qrUrl?: string,
+  rawTemplate?: string,
 ): string {
   const serviceLabel =
     record.tab === 'YTB VN'
@@ -335,13 +399,49 @@ export function buildRenewalReminderMessage(
           ? `sẽ hết hạn trong hôm nay (${record.expireDate})`
           : `còn ${remainingDays} ngày nữa là hết hạn (${record.expireDate})`;
 
-  return [
-    `Chào bạn, mình nhắn từ ${shopName} nhắc gia hạn gói ${serviceLabel}:`,
-    `• Tài khoản: ${record.customer}`,
-    `• Trạng thái: ${statusText}`,
-    record.price ? `• Giá gia hạn tham khảo: ${formatShortPriceVnd(record.price)}` : '',
-    'Bạn nhắn mình nếu muốn gia hạn tiếp để dùng không bị gián đoạn nhé!',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const priceStr = record.price ? formatShortPriceVnd(record.price) : '';
+  const qrStr = (qrUrl ?? '').trim();
+
+  const effectiveTemplate =
+    rawTemplate && rawTemplate.trim().length > 0
+      ? rawTemplate.replace(/\\n/g, '\n')
+      : DEFAULT_RENEWAL_REMINDER_TEMPLATE;
+
+  const vars: Record<string, string> = {
+    shop: shopName,
+    dich_vu: serviceLabel,
+    service: serviceLabel,
+    khach_hang: record.customer,
+    customer: record.customer,
+    trang_thai: statusText,
+    status: statusText,
+    ngay_het_han: record.expireDate || '',
+    expire_date: record.expireDate || '',
+    so_ngay: remainingDays !== null ? String(remainingDays) : '',
+    days: remainingDays !== null ? String(remainingDays) : '',
+    gia: priceStr,
+    price: priceStr,
+    goi: record.plan || '',
+    plan: record.plan || '',
+    link_qr: qrStr,
+    qr_url: qrStr,
+  };
+
+  return effectiveTemplate
+    .split('\n')
+    .filter((line) => {
+      if (!priceStr && /\{(gia|price)\}/i.test(line)) return false;
+      if (!qrStr && /\{(link_qr|qr_url)\}/i.test(line)) return false;
+      return true;
+    })
+    .map((line) =>
+      line
+        .replace(/\{([a-zA-Z0-9_]+)\}/g, (full, rawKey: string) => {
+          const key = rawKey.toLowerCase();
+          return Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : full;
+        })
+        .replace(/[ \t]+$/g, ''),
+    )
+    .join('\n')
+    .trim();
 }

@@ -34,6 +34,7 @@ export interface ResolvedSiteConfig {
   comboVietqrMemoTemplate: string;
   orderCopyTemplate: string;
   comboOrderCopyTemplate: string;
+  renewalReminderTemplate: string;
   /** Bật/tắt tính năng Giỏ hàng (gộp nhiều gói) trên /bang-gia (mặc định true) */
   enablePricingCart: boolean;
   adminPath: string;
@@ -362,6 +363,7 @@ export function mergeSiteConfig(
   const comboVietqrMemoTemplate = remoteConfig.combo_vietqr_memo_template?.trim() ?? '';
   const orderCopyTemplate = remoteConfig.order_copy_template?.trim() ?? '';
   const comboOrderCopyTemplate = remoteConfig.combo_order_copy_template?.trim() ?? '';
+  const renewalReminderTemplate = remoteConfig.renewal_reminder_template?.trim() ?? '';
   const rawEnableCart = (remoteConfig.enable_pricing_cart ?? '').trim().toLowerCase();
   const enablePricingCart =
     rawEnableCart === ''
@@ -388,6 +390,7 @@ export function mergeSiteConfig(
     comboVietqrMemoTemplate,
     orderCopyTemplate,
     comboOrderCopyTemplate,
+    renewalReminderTemplate,
     enablePricingCart,
     adminPath,
     adminUser,

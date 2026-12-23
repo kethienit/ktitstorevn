@@ -65,6 +65,17 @@ function setState(patch: Partial<SheetStoreState>) {
   emit();
 }
 
+export function clearSheetProductsCache(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(CACHE_KEY);
+    } catch {
+      /* bỏ qua */
+    }
+  }
+  initialized = false;
+}
+
 export async function refreshSheetPricing(): Promise<void> {
   const sheetUrl = getCurrentPricingSheetUrl();
   if (!sheetUrl) return;

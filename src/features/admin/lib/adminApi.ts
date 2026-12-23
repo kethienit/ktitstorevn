@@ -9,9 +9,11 @@ interface ApiResponseBase {
 
 export class AdminApiError extends Error {
   code?: string;
-  constructor(message: string, code?: string) {
+  data?: unknown;
+  constructor(message: string, code?: string, data?: unknown) {
     super(message);
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -38,7 +40,7 @@ function parseJsonResponse<T extends ApiResponseBase>(rawText: string): T {
     );
   }
   if (!data.ok) {
-    throw new AdminApiError(data.error || 'Yêu cầu thất bại.', data.code);
+    throw new AdminApiError(data.error || 'Yêu cầu thất bại.', data.code, data);
   }
   return data;
 }
@@ -230,6 +232,7 @@ export async function adminAddCustomer(
     expireDate: string;
     contact: string;
     price: number | null;
+    note?: string;
     status?: boolean;
   },
 ): Promise<void> {
@@ -251,6 +254,7 @@ export async function adminUpdateCustomer(
     expireDate?: string;
     contact?: string;
     price?: number | null;
+    note?: string;
     status?: boolean;
   },
 ): Promise<void> {
@@ -285,6 +289,22 @@ export async function adminClearSlot(
   },
 ): Promise<void> {
   await postAppsScript(apiUrl, { action: 'clearSlot', token, ...payload });
+}
+
+export async function adminMoveSlot(
+  apiUrl: string,
+  token: string,
+  payload: {
+    tab: ServiceTabName;
+    fromRow: number;
+    expectedFromOwner: string;
+    expectedCustomer: string;
+    toRow: number;
+    expectedToOwner: string;
+    capacity?: string;
+  },
+): Promise<void> {
+  await postAppsScript(apiUrl, { action: 'moveSlot', token, ...payload });
 }
 
 export async function adminChangePassword(

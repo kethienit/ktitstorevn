@@ -37,6 +37,7 @@ var TAB_SCHEMAS = {
     formulaCol: 8,  // H: SỐ NGÀY CÒN LẠI (CÔNG THỨC - CẤM GHI)
     contactCol: 9,  // I: Link / Liên hệ
     priceCol: 10,   // J: Giá đã bán
+    noteCol: 11,    // K: Ghi chú
   },
   'GG One': {
     headerRow: 1,
@@ -50,6 +51,7 @@ var TAB_SCHEMAS = {
     formulaCol: 9,  // I: SỐ NGÀY CÒN LẠI (CÔNG THỨC - CẤM GHI)
     contactCol: 10, // J: Link / Liên hệ
     priceCol: 11,   // K: Giá đã bán
+    noteCol: 12,    // L: Ghi chú
   },
   'Office 365': {
     headerRow: 1,
@@ -61,6 +63,7 @@ var TAB_SCHEMAS = {
     formulaCol: 7,  // G: SỐ NGÀY CÒN LẠI (CÔNG THỨC - CẤM GHI)
     contactCol: 8,  // H: Link / Liên hệ
     priceCol: 9,    // I: Giá đã bán
+    noteCol: 10,    // J: Ghi chú
   },
 };
 
@@ -129,6 +132,14 @@ function doPost(e) {
       return jsonOut(handleVaultList());
     }
 
+    if (action === 'priceList') {
+      return jsonOut(handlePriceList());
+    }
+
+    if (action === 'configList') {
+      return jsonOut(handleConfigList());
+    }
+
     if (action === 'changePassword') {
       return jsonOut(handleChangePassword(body, auth.user));
     }
@@ -144,9 +155,15 @@ function doPost(e) {
       if (action === 'updateCustomer') return jsonOut(handleUpdateCustomer(body));
       if (action === 'renew') return jsonOut(handleRenew(body));
       if (action === 'clearSlot') return jsonOut(handleClearSlot(body));
+      if (action === 'moveSlot') return jsonOut(handleMoveSlot(body));
       if (action === 'vaultAdd') return jsonOut(handleVaultAdd(body));
       if (action === 'vaultUpdate') return jsonOut(handleVaultUpdate(body));
       if (action === 'vaultDelete') return jsonOut(handleVaultDelete(body));
+      if (action === 'priceBatchUpdate') return jsonOut(handlePriceBatchUpdate(body, auth.user));
+      if (action === 'priceAddVariant') return jsonOut(handlePriceAddVariant(body, auth.user));
+      if (action === 'priceDeleteVariant') return jsonOut(handlePriceDeleteVariant(body, auth.user));
+      if (action === 'priceAddProduct') return jsonOut(handlePriceAddProduct(body, auth.user));
+      if (action === 'configBatchUpdate') return jsonOut(handleConfigBatchUpdate(body, auth.user));
       return jsonOut({ ok: false, error: 'Action không hợp lệ: ' + action });
     } finally {
       lock.releaseLock();
@@ -330,7 +347,7 @@ function handleList() {
 
 function readTabRecords(sheet, tabName, schema) {
   var lastRow = sheet.getLastRow();
-  var maxCol = schema.priceCol;
+  var maxCol = Math.max(schema.priceCol, schema.noteCol || 0);
   if (lastRow <= 1) return [];
 
   var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
@@ -408,6 +425,7 @@ function readTabRecords(sheet, tabName, schema) {
       expireDate: expDateStr,
       contact: String(rowDisp[schema.contactCol - 1] || '').trim(),
       price: priceNum,
+      note: schema.noteCol ? String(rowDisp[schema.noteCol - 1] || '').trim() : '',
       status: schema.statusCol ? parseBool(rowVals[schema.statusCol - 1], rowDisp[schema.statusCol - 1]) : true,
     });
   }
@@ -474,6 +492,9 @@ function handleAddCustomer(body) {
   if (body.price !== undefined && body.price !== null && body.price !== '') {
     writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
   }
+  if (schema.noteCol && body.note !== undefined) {
+    writeSafeCell(sheet, schema, row, schema.noteCol, String(body.note || '').trim());
+  }
   if (schema.statusCol) {
     writeSafeCell(sheet, schema, row, schema.statusCol, body.status !== false);
   }
@@ -515,6 +536,9 @@ function handleUpdateCustomer(body) {
     var pVal = body.price === '' || body.price === null ? '' : Number(body.price);
     writeSafeCell(sheet, schema, row, schema.priceCol, pVal);
   }
+  if (schema.noteCol && body.note !== undefined) {
+    writeSafeCell(sheet, schema, row, schema.noteCol, String(body.note || '').trim());
+  }
   if (schema.statusCol && body.status !== undefined) {
     writeSafeCell(sheet, schema, row, schema.statusCol, Boolean(body.status));
   }
@@ -546,6 +570,9 @@ function handleRenew(body) {
   if (body.price !== undefined && body.price !== null && body.price !== '') {
     writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
   }
+  if (schema.noteCol && body.note !== undefined) {
+    writeSafeCell(sheet, schema, row, schema.noteCol, String(body.note || '').trim());
+  }
   if (schema.statusCol) {
     writeSafeCell(sheet, schema, row, schema.statusCol, true);
   }
@@ -572,9 +599,72 @@ function handleClearSlot(body) {
   writeSafeCell(sheet, schema, row, schema.expDateCol, '');
   writeSafeCell(sheet, schema, row, schema.contactCol, '');
   writeSafeCell(sheet, schema, row, schema.priceCol, '');
+  if (schema.noteCol) writeSafeCell(sheet, schema, row, schema.noteCol, '');
   if (schema.statusCol) writeSafeCell(sheet, schema, row, schema.statusCol, false);
 
   return { ok: true, row: row };
+}
+
+/**
+ * Chuyển toàn bộ thông tin khách từ 1 slot đang dùng sang 1 slot trống ở nhóm Family khác
+ * trong cùng tab (giữ nguyên cột công thức và ô gộp Mail chủ ở cả 2 dòng).
+ */
+function handleMoveSlot(body) {
+  var tabName = String(body.tab || '');
+  var schema = TAB_SCHEMAS[tabName];
+  if (!schema) return { ok: false, error: 'Tab không hợp lệ.' };
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName };
+
+  var fromRow = Number(body.fromRow);
+  var toRow = Number(body.toRow);
+  if (!fromRow || !toRow || fromRow === toRow) {
+    return { ok: false, error: 'Dòng nguồn và dòng đích không hợp lệ.' };
+  }
+
+  // Kiểm tra cả 2 dòng trước khi ghi để đảm bảo không ghi đè hoặc mất dữ liệu
+  validateRowTarget(sheet, tabName, schema, fromRow, body.expectedFromOwner, body.expectedCustomer);
+  validateRowTarget(sheet, tabName, schema, toRow, body.expectedToOwner, '');
+
+  var customerVal = sheet.getRange(fromRow, schema.customerCol).getValue();
+  var capacityVal = schema.capacityCol ? sheet.getRange(fromRow, schema.capacityCol).getValue() : '';
+  var planVal = sheet.getRange(fromRow, schema.planCol).getValue();
+  var buyDateVal = sheet.getRange(fromRow, schema.buyDateCol).getValue();
+  var expDateVal = sheet.getRange(fromRow, schema.expDateCol).getValue();
+  var contactVal = sheet.getRange(fromRow, schema.contactCol).getValue();
+  var priceVal = sheet.getRange(fromRow, schema.priceCol).getValue();
+  var noteVal = schema.noteCol ? sheet.getRange(fromRow, schema.noteCol).getValue() : '';
+  var statusVal = schema.statusCol ? sheet.getRange(fromRow, schema.statusCol).getValue() : true;
+
+  if (schema.capacityCol && body.capacity !== undefined) {
+    capacityVal = String(body.capacity || '').trim();
+  }
+
+  // Bước 1: Ghi sang slot đích trước
+  writeSafeCell(sheet, schema, toRow, schema.customerCol, customerVal);
+  if (schema.capacityCol) writeSafeCell(sheet, schema, toRow, schema.capacityCol, capacityVal);
+  writeSafeCell(sheet, schema, toRow, schema.planCol, planVal);
+  writeSafeCell(sheet, schema, toRow, schema.buyDateCol, buyDateVal);
+  writeSafeCell(sheet, schema, toRow, schema.expDateCol, expDateVal);
+  writeSafeCell(sheet, schema, toRow, schema.contactCol, contactVal);
+  writeSafeCell(sheet, schema, toRow, schema.priceCol, priceVal);
+  if (schema.noteCol) writeSafeCell(sheet, schema, toRow, schema.noteCol, noteVal);
+  if (schema.statusCol) writeSafeCell(sheet, schema, toRow, schema.statusCol, Boolean(statusVal));
+
+  // Bước 2: Giải phóng slot nguồn
+  writeSafeCell(sheet, schema, fromRow, schema.customerCol, '');
+  if (schema.capacityCol) writeSafeCell(sheet, schema, fromRow, schema.capacityCol, '');
+  writeSafeCell(sheet, schema, fromRow, schema.planCol, '');
+  writeSafeCell(sheet, schema, fromRow, schema.buyDateCol, '');
+  writeSafeCell(sheet, schema, fromRow, schema.expDateCol, '');
+  writeSafeCell(sheet, schema, fromRow, schema.contactCol, '');
+  writeSafeCell(sheet, schema, fromRow, schema.priceCol, '');
+  if (schema.noteCol) writeSafeCell(sheet, schema, fromRow, schema.noteCol, '');
+  if (schema.statusCol) writeSafeCell(sheet, schema, fromRow, schema.statusCol, false);
+
+  SpreadsheetApp.flush();
+  return { ok: true, fromRow: fromRow, toRow: toRow };
 }
 
 // ============================================================================
@@ -1234,4 +1324,1052 @@ function handleGetAlbumLink(body) {
   }
 
   return { ok: false, code: 'NOT_FOUND', error: 'Không tìm thấy link album này.' };
+}
+
+// ============================================================================
+// QUẢN LÝ BẢNG GIÁ SẢN PHẨM SỐ TRONG ADMIN PANEL (Tab `Bảng Giá` + `Price_Log`)
+// ============================================================================
+// Cột trên tab `Bảng Giá` (dòng tiêu đề ở hàng 7, dữ liệu bắt đầu từ hàng 8):
+// A (1): STT
+// B (2): TÊN SẢN PHẨM        (có thể gộp dọc theo các kỳ hạn của cùng 1 sản phẩm)
+// C (3): Loại                (có thể gộp dọc cho 1 hoặc nhiều sản phẩm liền kề)
+// D (4): THỜI HẠN            (1 hàng / kỳ hạn)
+// E (5): GIÁ SẢN PHẨM        (số định dạng #,##0 hoặc chữ "Liên hệ" hoặc trống)
+// F (6): THỜI HẠN BẢO HÀNH   (VD: FULL-TIME, Không bảo hành)
+// G (7): GHI CHÚ             (có thể gộp dọc cho 1 hoặc nhiều sản phẩm liền kề)
+// H (8): ẨN/HIỆN SẢN PHẨM    (checkbox TRUE/FALSE, có thể gộp dọc theo sản phẩm)
+// I (9): GIÁ/THÁNG & TIẾT KIỆM (checkbox TRUE/FALSE, từng dòng)
+
+var PRICING_TAB_NAME = 'Bảng Giá';
+var PRICING_LOG_TAB_NAME = 'Price_Log';
+var PRICING_HEADER_ROW = 7;
+var PRICING_START_ROW = 8;
+var PRICING_COL_COUNT = 9;
+
+function getPricingSpreadsheet_() {
+  var props = PropertiesService.getScriptProperties();
+  var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
+  return SpreadsheetApp.openById(sheetId);
+}
+
+function getPricingSheet_(ss) {
+  var sheet = ss.getSheetByName(PRICING_TAB_NAME);
+  if (!sheet) {
+    throw new Error('Không tìm thấy tab "' + PRICING_TAB_NAME + '" trên Google Sheet quản lý.');
+  }
+  return sheet;
+}
+
+function parsePriceInput_(raw) {
+  var s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!s) {
+    return { kind: 'empty', num: null, text: '' };
+  }
+  if (/liên hệ|lien he|inbox|báo giá|bao gia/i.test(s)) {
+    return { kind: 'text', num: null, text: s };
+  }
+  if (/^[\d.,\s]+$/.test(s)) {
+    var digits = s.replace(/[^\d]/g, '');
+    if (digits.length > 0) {
+      var n = Math.round(Number(digits));
+      if (isFinite(n) && n > 0) {
+        return { kind: 'number', num: n, text: String(n) };
+      }
+    }
+  }
+  return { kind: 'text', num: null, text: s };
+}
+
+function formatPriceDisplay_(val, disp) {
+  if (typeof val === 'number' && isFinite(val) && val > 0) {
+    return { price: Math.round(val), priceText: String(Math.round(val)) };
+  }
+  var s = String(disp || val || '').trim();
+  if (!s) return { price: null, priceText: '' };
+  var parsed = parsePriceInput_(s);
+  if (parsed.kind === 'number') {
+    return { price: parsed.num, priceText: String(parsed.num) };
+  }
+  return { price: null, priceText: s };
+}
+
+function parseSheetBool_(val, disp, fallback) {
+  if (typeof val === 'boolean') return val;
+  var s = String(disp || val || '').trim().toLowerCase();
+  if (!s) return fallback;
+  if (/^(true|t|1|hiện|hien|show|yes|y)$/i.test(s)) return true;
+  if (/^(false|f|0|ẩn|an|hide|hidden|no|n)$/i.test(s)) return false;
+  return fallback;
+}
+
+function computePricingRowHash_(rowObj) {
+  var canonical = [
+    String(rowObj.stt),
+    String(rowObj.name || '').trim(),
+    String(rowObj.type || '').trim(),
+    String(rowObj.duration || '').trim(),
+    rowObj.price !== null ? String(rowObj.price) : String(rowObj.priceText || '').trim(),
+    String(rowObj.warranty || '').trim(),
+    String(rowObj.note || '').trim(),
+    rowObj.visible ? '1' : '0',
+    rowObj.showSavings ? '1' : '0',
+  ].join('\x1f');
+  return sha256Hex(canonical).slice(0, 16);
+}
+
+/**
+ * Xây dựng bản đồ ô gộp theo cột (B=2, C=3, G=7, H=8) trong phạm vi dữ liệu bảng giá.
+ * key = row + ':' + col -> { top: number, bottom: number }
+ */
+function buildMergeMap_(sheet, startRow, numRows) {
+  var map = {};
+  if (numRows <= 0) return map;
+  var mergedRanges = sheet.getRange(startRow, 1, numRows, PRICING_COL_COUNT).getMergedRanges();
+  for (var i = 0; i < mergedRanges.length; i++) {
+    var mr = mergedRanges[i];
+    var r1 = mr.getRow();
+    var r2 = mr.getLastRow();
+    var c1 = mr.getColumn();
+    var c2 = mr.getLastColumn();
+    for (var c = c1; c <= c2; c++) {
+      for (var r = r1; r <= r2; r++) {
+        map[r + ':' + c] = { top: r1, bottom: r2 };
+      }
+    }
+  }
+  return map;
+}
+
+function getMergeSpan_(mergeMap, row, col) {
+  var span = mergeMap[row + ':' + col];
+  return span ? [span.top, span.bottom] : [row, row];
+}
+
+/**
+ * Đọc toàn bộ dữ liệu sản phẩm đang có trên tab `Bảng Giá` (bỏ qua dòng trống & dòng chân trang).
+ */
+function readPricingSheetState_(sheet) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < PRICING_START_ROW) {
+    return { rows: [], lastProductRow: PRICING_HEADER_ROW, mergeMap: {} };
+  }
+
+  var numRows = lastRow - PRICING_START_ROW + 1;
+  var range = sheet.getRange(PRICING_START_ROW, 1, numRows, PRICING_COL_COUNT);
+  var rawValues = range.getValues();
+  var dispValues = range.getDisplayValues();
+  var mergeMap = buildMergeMap_(sheet, PRICING_START_ROW, numRows);
+
+  var rows = [];
+  var lastProductRow = PRICING_HEADER_ROW;
+
+  var lastName = '';
+  var lastType = '';
+  var lastWarranty = 'FULL-TIME';
+  var lastNote = '';
+  var lastVisible = true;
+
+  for (var i = 0; i < rawValues.length; i++) {
+    var sheetRow = PRICING_START_ROW + i;
+    var rv = rawValues[i];
+    var dv = dispValues[i];
+
+    var rawSttText = String(dv[0] || '').trim();
+    var rawName = String(dv[1] || '').trim();
+    var rawType = String(dv[2] || '').trim();
+    var rawDuration = String(dv[3] || '').trim();
+    var priceInfo = formatPriceDisplay_(rv[4], dv[4]);
+    var rawWarranty = String(dv[5] || '').trim();
+    var rawNote = String(dv[6] || '').trim();
+
+    if (/^stt$/i.test(rawSttText) || /tên sản phẩm/i.test(rawName)) {
+      continue;
+    }
+
+    // Dừng khi gặp dòng thông báo hoặc thông tin liên hệ ở chân bảng
+    if (
+      !rawSttText &&
+      rawName &&
+      !rawDuration &&
+      (/inbox|báo giá|thông tin liên hệ|kế thiện/i.test(rawName) ||
+        /facebook|messenger|zalo|telegram/i.test(rawType + ' ' + rawDuration))
+    ) {
+      break;
+    }
+
+    var numericStt =
+      typeof rv[0] === 'number' && isFinite(rv[0])
+        ? Math.round(rv[0])
+        : /^\d+$/.test(rawSttText)
+          ? Number(rawSttText)
+          : NaN;
+
+    var hasValidStt = isFinite(numericStt) && numericStt > 0;
+    if (!hasValidStt && !rawName && !rawDuration && !priceInfo.priceText) {
+      // Dòng trống chờ sẵn để thêm sản phẩm sau này
+      continue;
+    }
+    if (!hasValidStt && !rawDuration) {
+      continue;
+    }
+
+    var nameSpan = getMergeSpan_(mergeMap, sheetRow, 2);
+    var typeSpan = getMergeSpan_(mergeMap, sheetRow, 3);
+    var noteSpan = getMergeSpan_(mergeMap, sheetRow, 7);
+    var visSpan = getMergeSpan_(mergeMap, sheetRow, 8);
+
+    // Đọc giá trị từ ô neo (top row của merge) nếu ô hiện tại nằm trong vùng gộp
+    var nameAnchorVal = String(dispValues[nameSpan[0] - PRICING_START_ROW][1] || '').trim();
+    var typeAnchorVal = String(dispValues[typeSpan[0] - PRICING_START_ROW][2] || '').trim();
+    var noteAnchorVal = String(dispValues[noteSpan[0] - PRICING_START_ROW][6] || '').trim();
+    var visAnchorRaw = rawValues[visSpan[0] - PRICING_START_ROW][7];
+    var visAnchorDisp = dispValues[visSpan[0] - PRICING_START_ROW][7];
+
+    var name = nameAnchorVal || rawName || lastName;
+    var type = typeAnchorVal || rawType || lastType;
+    var warranty = rawWarranty || lastWarranty;
+    var note = noteAnchorVal || rawNote || lastNote;
+    var visible =
+      visAnchorRaw === '' && !String(visAnchorDisp || '').trim()
+        ? lastVisible
+        : parseSheetBool_(visAnchorRaw, visAnchorDisp, lastVisible);
+    var showSavings = parseSheetBool_(rv[8], dv[8], false);
+
+    if (name) lastName = name;
+    if (type) lastType = type;
+    if (rawWarranty) lastWarranty = rawWarranty;
+    if (noteAnchorVal || rawNote) lastNote = note;
+    lastVisible = visible;
+
+    var rowObj = {
+      row: sheetRow,
+      stt: hasValidStt ? numericStt : rows.length + 1,
+      name: name,
+      type: type,
+      duration: rawDuration,
+      price: priceInfo.price,
+      priceText: priceInfo.priceText,
+      warranty: warranty,
+      note: note,
+      visible: visible,
+      showSavings: showSavings,
+      merges: {
+        name: nameSpan,
+        type: typeSpan,
+        note: noteSpan,
+        visible: visSpan,
+      },
+      rowHash: '',
+    };
+    rowObj.rowHash = computePricingRowHash_(rowObj);
+    rows.push(rowObj);
+    lastProductRow = sheetRow;
+  }
+
+  return { rows: rows, lastProductRow: lastProductRow, mergeMap: mergeMap };
+}
+
+function ensurePriceLogSheet_(ss) {
+  var sheet = ss.getSheetByName(PRICING_LOG_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(PRICING_LOG_TAB_NAME);
+    sheet.appendRow([
+      'Thời gian',
+      'Tài khoản',
+      'Hành động',
+      'STT',
+      'Sản phẩm',
+      'Trường',
+      'Giá trị cũ',
+      'Giá trị mới',
+    ]);
+    sheet.getRange(1, 1, 1, 8).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function appendPriceLogs_(ss, entries) {
+  if (!entries || entries.length === 0) return;
+  var sheet = ensurePriceLogSheet_(ss);
+  var startRow = sheet.getLastRow() + 1;
+  sheet.getRange(startRow, 1, entries.length, 8).setValues(entries);
+}
+
+function readRecentPriceLogs_(ss, limit) {
+  var sheet = ss.getSheetByName(PRICING_LOG_TAB_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var total = sheet.getLastRow() - 1;
+  var count = Math.min(total, limit || 50);
+  var startRow = sheet.getLastRow() - count + 1;
+  var values = sheet.getRange(startRow, 1, count, 8).getDisplayValues();
+  var out = [];
+  for (var i = values.length - 1; i >= 0; i--) {
+    var r = values[i];
+    out.push({
+      time: String(r[0] || ''),
+      user: String(r[1] || ''),
+      action: String(r[2] || ''),
+      stt: String(r[3] || ''),
+      product: String(r[4] || ''),
+      field: String(r[5] || ''),
+      oldValue: String(r[6] || ''),
+      newValue: String(r[7] || ''),
+    });
+  }
+  return out;
+}
+
+function renumberPricingStt_(sheet) {
+  var state = readPricingSheetState_(sheet);
+  if (state.rows.length === 0) return;
+  var firstRow = state.rows[0].row;
+  var isContiguous = true;
+  for (var i = 0; i < state.rows.length; i++) {
+    if (state.rows[i].row !== firstRow + i) {
+      isContiguous = false;
+      break;
+    }
+  }
+  if (isContiguous) {
+    var colVals = [];
+    for (var j = 0; j < state.rows.length; j++) {
+      colVals.push([j + 1]);
+    }
+    sheet.getRange(firstRow, 1, colVals.length, 1).setValues(colVals);
+  } else {
+    for (var k = 0; k < state.rows.length; k++) {
+      sheet.getRange(state.rows[k].row, 1).setValue(k + 1);
+    }
+  }
+}
+
+function writePriceCell_(sheet, row, rawPriceText) {
+  var cell = sheet.getRange(row, 5);
+  var parsed = parsePriceInput_(rawPriceText);
+  if (parsed.kind === 'empty') {
+    cell.setValue('');
+  } else if (parsed.kind === 'number') {
+    cell.setValue(parsed.num);
+    cell.setNumberFormat('#,##0');
+  } else {
+    cell.setValue(parsed.text);
+  }
+}
+
+function findPricingTargetRow_(rows, preferredRow, stt) {
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].row === preferredRow && rows[i].stt === stt) return rows[i];
+  }
+  for (var j = 0; j < rows.length; j++) {
+    if (rows[j].stt === stt) return rows[j];
+  }
+  return null;
+}
+
+function handlePriceList() {
+  var ss = getPricingSpreadsheet_();
+  var sheet = getPricingSheet_(ss);
+  var state = readPricingSheetState_(sheet);
+  var logs = readRecentPriceLogs_(ss, 50);
+  return {
+    ok: true,
+    rows: state.rows,
+    logs: logs,
+    syncedAt: Date.now(),
+  };
+}
+
+/**
+ * Lưu hàng loạt các ô đã chỉnh sửa trên tab `Bảng Giá`.
+ * - Nếu force !== true và có bất kỳ dòng nào khác rowHash (do sửa tay trên Sheet):
+ *   KHÔNG ghi gì cả và trả về { ok: false, code: 'CONFLICT', conflicts, rows } để Admin hỏi người dùng.
+ */
+function handlePriceBatchUpdate(body, currentUser) {
+  var updates = body.updates;
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return { ok: false, error: 'Không có thay đổi nào để lưu.' };
+  }
+  var force = Boolean(body.force);
+  var ss = getPricingSpreadsheet_();
+  var sheet = getPricingSheet_(ss);
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var state = readPricingSheetState_(sheet);
+
+  var resolved = [];
+  var conflicts = [];
+
+  for (var i = 0; i < updates.length; i++) {
+    var u = updates[i] || {};
+    var stt = Number(u.stt);
+    var preferredRow = Number(u.row);
+    var expectedHash = String(u.expectedHash || '');
+    var patch = u.patch || {};
+
+    var target = findPricingTargetRow_(state.rows, preferredRow, stt);
+    if (!target) {
+      conflicts.push({
+        stt: stt,
+        row: preferredRow,
+        reason: 'ROW_NOT_FOUND',
+        sheetRow: null,
+        attemptedPatch: patch,
+      });
+      continue;
+    }
+
+    if (!force && expectedHash && target.rowHash !== expectedHash) {
+      conflicts.push({
+        stt: target.stt,
+        row: target.row,
+        reason: 'HASH_MISMATCH',
+        sheetRow: target,
+        attemptedPatch: patch,
+      });
+      continue;
+    }
+
+    resolved.push({ target: target, patch: patch });
+  }
+
+  if (conflicts.length > 0 && !force) {
+    return {
+      ok: false,
+      code: 'CONFLICT',
+      error: 'Có ' + conflicts.length + ' dòng vừa được thay đổi trực tiếp trên Google Sheet.',
+      conflicts: conflicts,
+      rows: state.rows,
+    };
+  }
+
+  var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+  var actionLabel = force ? 'Ghi đè' : 'Sửa giá trị';
+  var logEntries = [];
+  var sharedWriteDedup = {};
+  var changedFieldCount = 0;
+
+  for (var k = 0; k < resolved.length; k++) {
+    var cur = resolved[k].target;
+    var p = resolved[k].patch;
+    var productLabel = p.name !== undefined ? String(p.name).trim() || cur.name : cur.name;
+
+    // 1. Tên sản phẩm (Col 2 - ghi vào ô neo của vùng gộp)
+    if (p.name !== undefined) {
+      var nextName = String(p.name).trim();
+      var nameTop = cur.merges.name[0];
+      var nameKey = nameTop + ':2';
+      if (nextName !== cur.name && !sharedWriteDedup[nameKey]) {
+        sheet.getRange(nameTop, 2).setValue(nextName);
+        sharedWriteDedup[nameKey] = true;
+        changedFieldCount++;
+        logEntries.push([timestamp, currentUser, actionLabel, cur.stt, nextName || cur.name, 'Tên sản phẩm', cur.name, nextName]);
+      }
+    }
+
+    // 2. Loại (Col 3 - ghi vào ô neo của vùng gộp)
+    if (p.type !== undefined) {
+      var nextType = String(p.type).trim();
+      var typeTop = cur.merges.type[0];
+      var typeKey = typeTop + ':3';
+      if (nextType !== cur.type && !sharedWriteDedup[typeKey]) {
+        sheet.getRange(typeTop, 3).setValue(nextType);
+        sharedWriteDedup[typeKey] = true;
+        changedFieldCount++;
+        logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Loại', cur.type, nextType]);
+      }
+    }
+
+    // 3. Thời hạn (Col 4 - từng dòng)
+    if (p.duration !== undefined) {
+      var nextDur = String(p.duration).trim();
+      if (nextDur !== cur.duration) {
+        sheet.getRange(cur.row, 4).setValue(nextDur);
+        changedFieldCount++;
+        logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Thời hạn', cur.duration, nextDur]);
+      }
+    }
+
+    // 4. Giá bán (Col 5 - từng dòng)
+    if (p.priceText !== undefined) {
+      var parsedNext = parsePriceInput_(p.priceText);
+      var oldComparable = cur.price !== null ? String(cur.price) : String(cur.priceText || '');
+      var newComparable = parsedNext.kind === 'number' ? String(parsedNext.num) : parsedNext.text;
+      if (newComparable !== oldComparable) {
+        writePriceCell_(sheet, cur.row, p.priceText);
+        changedFieldCount++;
+        logEntries.push([
+          timestamp,
+          currentUser,
+          actionLabel,
+          cur.stt,
+          productLabel + (cur.duration ? ' (' + cur.duration + ')' : ''),
+          'Giá',
+          oldComparable || '(trống)',
+          newComparable || '(trống)',
+        ]);
+      }
+    }
+
+    // 5. Bảo hành (Col 6 - từng dòng)
+    if (p.warranty !== undefined) {
+      var nextWarranty = String(p.warranty).trim();
+      if (nextWarranty !== cur.warranty) {
+        sheet.getRange(cur.row, 6).setValue(nextWarranty);
+        changedFieldCount++;
+        logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Bảo hành', cur.warranty, nextWarranty]);
+      }
+    }
+
+    // 6. Ghi chú (Col 7 - ghi vào ô neo của vùng gộp)
+    if (p.note !== undefined) {
+      var nextNote = String(p.note).trim();
+      var noteTop = cur.merges.note[0];
+      var noteKey = noteTop + ':7';
+      if (nextNote !== cur.note && !sharedWriteDedup[noteKey]) {
+        sheet.getRange(noteTop, 7).setValue(nextNote);
+        sharedWriteDedup[noteKey] = true;
+        changedFieldCount++;
+        logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Ghi chú', cur.note, nextNote]);
+      }
+    }
+
+    // 7. Ẩn/Hiện sản phẩm (Col 8 - ghi vào ô neo của vùng gộp)
+    if (p.visible !== undefined) {
+      var nextVis = Boolean(p.visible);
+      var visTop = cur.merges.visible[0];
+      var visKey = visTop + ':8';
+      if (nextVis !== cur.visible && !sharedWriteDedup[visKey]) {
+        sheet.getRange(visTop, 8).setValue(nextVis);
+        sharedWriteDedup[visKey] = true;
+        changedFieldCount++;
+        logEntries.push([
+          timestamp,
+          currentUser,
+          actionLabel,
+          cur.stt,
+          productLabel,
+          'Ẩn/Hiện',
+          cur.visible ? 'Hiện' : 'Ẩn',
+          nextVis ? 'Hiện' : 'Ẩn',
+        ]);
+      }
+    }
+
+    // 8. Giá/tháng & Tiết kiệm (Col 9 - từng dòng)
+    if (p.showSavings !== undefined) {
+      var nextSav = Boolean(p.showSavings);
+      if (nextSav !== cur.showSavings) {
+        sheet.getRange(cur.row, 9).setValue(nextSav);
+        changedFieldCount++;
+        logEntries.push([
+          timestamp,
+          currentUser,
+          actionLabel,
+          cur.stt,
+          productLabel + (cur.duration ? ' (' + cur.duration + ')' : ''),
+          'Giá/tháng & Tiết kiệm',
+          cur.showSavings ? 'Bật' : 'Tắt',
+          nextSav ? 'Bật' : 'Tắt',
+        ]);
+      }
+    }
+  }
+
+  SpreadsheetApp.flush();
+  appendPriceLogs_(ss, logEntries);
+
+  var freshState = readPricingSheetState_(sheet);
+  var freshLogs = readRecentPriceLogs_(ss, 50);
+
+  return {
+    ok: true,
+    updatedCount: changedFieldCount,
+    rows: freshState.rows,
+    logs: freshLogs,
+    syncedAt: Date.now(),
+  };
+}
+
+/**
+ * Thêm 1 dòng kỳ hạn mới ngay cuối cụm của 1 sản phẩm:
+ * - Chèn dòng sau dòng cuối cùng của sản phẩm
+ * - Chép định dạng, xóa nền cứng để bandedRange tự tô màu xen kẽ, gắn checkbox cột H & I
+ * - Nới vùng ô gộp cho cột Tên (B), Loại (C), Ghi chú (G), Ẩn/Hiện (H)
+ * - Đánh lại STT liên tục và ghi nhật ký Price_Log
+ */
+function handlePriceAddVariant(body, currentUser) {
+  var stt = Number(body.stt);
+  var preferredRow = Number(body.row);
+  var expectedHash = String(body.expectedHash || '');
+  var duration = String(body.duration || '').trim();
+  var priceText = String(body.priceText === null || body.priceText === undefined ? '' : body.priceText).trim();
+  var warranty = String(body.warranty || 'FULL-TIME').trim() || 'FULL-TIME';
+  var showSavings = Boolean(body.showSavings);
+
+  if (!duration) {
+    return { ok: false, error: 'Vui lòng nhập thời hạn cho kỳ hạn mới (VD: 6 THÁNG).' };
+  }
+
+  var ss = getPricingSpreadsheet_();
+  var sheet = getPricingSheet_(ss);
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var state = readPricingSheetState_(sheet);
+
+  var anchor = findPricingTargetRow_(state.rows, preferredRow, stt);
+  if (!anchor) {
+    return { ok: false, error: 'Không tìm thấy sản phẩm trên Google Sheet. Vui lòng tải lại.' };
+  }
+
+  if (expectedHash && anchor.rowHash !== expectedHash) {
+    return {
+      ok: false,
+      code: 'CONFLICT',
+      error: 'Sản phẩm này vừa được sửa trên Google Sheet. Vui lòng tải lại trước khi thêm kỳ hạn.',
+      conflicts: [
+        {
+          stt: anchor.stt,
+          row: anchor.row,
+          reason: 'HASH_MISMATCH',
+          sheetRow: anchor,
+          attemptedPatch: { duration: duration, priceText: priceText, warranty: warranty },
+        },
+      ],
+      rows: state.rows,
+    };
+  }
+
+  var insertAfterRow = anchor.merges.name[1];
+  var nameSpan = anchor.merges.name;
+  var typeSpan = anchor.merges.type;
+  var noteSpan = anchor.merges.note;
+  var visSpan = anchor.merges.visible;
+
+  // Lưu giá trị ô neo trước khi nới vùng gộp
+  var anchorNameVal = sheet.getRange(nameSpan[0], 2).getValue();
+  var anchorTypeVal = sheet.getRange(typeSpan[0], 3).getValue();
+  var anchorNoteVal = sheet.getRange(noteSpan[0], 7).getValue();
+  var anchorVisVal = sheet.getRange(visSpan[0], 8).getValue();
+
+  // Chèn 1 hàng ngay bên dưới hàng cuối của sản phẩm
+  sheet.insertRowAfter(insertAfterRow);
+  var newRow = insertAfterRow + 1;
+
+  // Chép định dạng từ dòng trên, sau đó gỡ màu nền tường minh để bandedRange tự tô màu xen kẽ chuẩn
+  sheet
+    .getRange(insertAfterRow, 1, 1, PRICING_COL_COUNT)
+    .copyTo(sheet.getRange(newRow, 1, 1, PRICING_COL_COUNT), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  sheet.getRange(newRow, 1, 1, PRICING_COL_COUNT).setBackground(null);
+
+  // Gắn ô tick checkbox cho cột H & I
+  var checkboxRule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
+  sheet.getRange(newRow, 8, 1, 2).setDataValidation(checkboxRule);
+
+  // Ghi dữ liệu kỳ hạn mới (Cột D, E, F, I)
+  sheet.getRange(newRow, 4).setValue(duration);
+  writePriceCell_(sheet, newRow, priceText);
+  sheet.getRange(newRow, 6).setValue(warranty);
+  sheet.getRange(newRow, 9).setValue(showSavings);
+
+  // Nới vùng ô gộp cho B (Tên), C (Loại), G (Ghi chú), H (Ẩn/Hiện)
+  var colsToExpand = [
+    { col: 2, span: nameSpan, val: anchorNameVal },
+    { col: 3, span: typeSpan, val: anchorTypeVal },
+    { col: 7, span: noteSpan, val: anchorNoteVal },
+    { col: 8, span: visSpan, val: anchorVisVal },
+  ];
+
+  for (var m = 0; m < colsToExpand.length; m++) {
+    var item = colsToExpand[m];
+    var topR = item.span[0];
+    // Nếu insertAfterRow ở giữa vùng merge (cũ), insertRowAfter đã tự nới bottom lên +1;
+    // Nếu insertAfterRow ở đúng đáy của vùng merge (hoặc chưa merge), ta cần nới bottom lên newRow.
+    var targetBottom = Math.max(item.span[1] + 1, newRow);
+    var mergeRange = sheet.getRange(topR, item.col, targetBottom - topR + 1, 1);
+    mergeRange.breakApart();
+    // Xóa giá trị các ô con trước khi gộp để tránh Google Sheets cảnh báo
+    if (targetBottom > topR) {
+      sheet.getRange(topR + 1, item.col, targetBottom - topR, 1).clearContent();
+    }
+    sheet.getRange(topR, item.col).setValue(item.val);
+    if (targetBottom > topR) {
+      mergeRange.merge();
+    }
+  }
+
+  renumberPricingStt_(sheet);
+  SpreadsheetApp.flush();
+
+  var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+  var parsedPrice = parsePriceInput_(priceText);
+  var priceStr = parsedPrice.kind === 'number' ? String(parsedPrice.num) : (parsedPrice.text || '(trống)');
+  appendPriceLogs_(ss, [
+    [
+      timestamp,
+      currentUser,
+      'Thêm kỳ hạn',
+      anchor.stt,
+      anchor.name,
+      'Kỳ hạn mới',
+      '—',
+      duration + ' · ' + priceStr + ' · ' + warranty,
+    ],
+  ]);
+
+  var freshState = readPricingSheetState_(sheet);
+  var freshLogs = readRecentPriceLogs_(ss, 50);
+
+  return {
+    ok: true,
+    rows: freshState.rows,
+    logs: freshLogs,
+    syncedAt: Date.now(),
+  };
+}
+
+
+/**
+ * Xóa 1 dòng kỳ hạn khỏi sản phẩm có từ 2 kỳ hạn trở lên:
+ * - Bảo vệ: không cho xóa nếu là kỳ hạn duy nhất của sản phẩm (tránh mất sản phẩm)
+ * - Nếu xóa đúng dòng đầu của vùng gộp -> chuyển dữ liệu neo (Tên/Loại/Ghi chú/Ẩn-Hiện) xuống dòng kế tiếp trước khi xóa
+ * - Đánh lại STT liên tục và ghi nhật ký Price_Log
+ */
+function handlePriceDeleteVariant(body, currentUser) {
+  var stt = Number(body.stt);
+  var preferredRow = Number(body.row);
+  var expectedHash = String(body.expectedHash || '');
+
+  var ss = getPricingSpreadsheet_();
+  var sheet = getPricingSheet_(ss);
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var state = readPricingSheetState_(sheet);
+
+  var target = findPricingTargetRow_(state.rows, preferredRow, stt);
+  if (!target) {
+    return { ok: false, error: 'Không tìm thấy dòng kỳ hạn này trên Sheet.' };
+  }
+
+  if (expectedHash && target.rowHash !== expectedHash) {
+    return {
+      ok: false,
+      code: 'CONFLICT',
+      error: 'Dòng kỳ hạn này vừa được thay đổi trên Google Sheet. Vui lòng tải lại trước khi xóa.',
+      conflicts: [
+        {
+          stt: target.stt,
+          row: target.row,
+          reason: 'HASH_MISMATCH',
+          sheetRow: target,
+          attemptedPatch: {},
+        },
+      ],
+      rows: state.rows,
+    };
+  }
+
+  // Đếm số kỳ hạn thuộc cùng cụm sản phẩm (cùng vùng merge cột Tên B)
+  var nameSpan = target.merges.name;
+  if (nameSpan[1] - nameSpan[0] < 1) {
+    return {
+      ok: false,
+      error: 'Đây là kỳ hạn duy nhất của sản phẩm. Để ẩn khỏi web, hãy tắt công tắc Ẩn/Hiện.',
+    };
+  }
+
+  // Nếu dòng bị xóa là dòng đầu (top) của bất kỳ ô gộp nào (B, C, G, H) -> chuyển giá trị neo xuống dòng kế tiếp
+  var colsToCheck = [
+    { col: 2, span: target.merges.name },
+    { col: 3, span: target.merges.type },
+    { col: 7, span: target.merges.note },
+    { col: 8, span: target.merges.visible },
+  ];
+
+  for (var m = 0; m < colsToCheck.length; m++) {
+    var col = colsToCheck[m].col;
+    var span = colsToCheck[m].span;
+    if (target.row === span[0] && span[1] > span[0]) {
+      var val = sheet.getRange(span[0], col).getValue();
+      sheet.getRange(span[0], col, span[1] - span[0] + 1, 1).breakApart();
+      sheet.getRange(span[0] + 1, col).setValue(val);
+      if (span[1] - (span[0] + 1) >= 1) {
+        sheet.getRange(span[0] + 1, col, span[1] - span[0], 1).merge();
+      }
+    }
+  }
+
+  sheet.deleteRow(target.row);
+  renumberPricingStt_(sheet);
+  SpreadsheetApp.flush();
+
+  var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+  var oldDesc =
+    target.duration +
+    ' · ' +
+    (target.price !== null ? String(target.price) : target.priceText || '(trống)') +
+    ' · ' +
+    target.warranty;
+  appendPriceLogs_(ss, [
+    [timestamp, currentUser, 'Xóa kỳ hạn', target.stt, target.name, 'Kỳ hạn', oldDesc, '(đã xóa)'],
+  ]);
+
+  var freshState = readPricingSheetState_(sheet);
+  var freshLogs = readRecentPriceLogs_(ss, 50);
+
+  return {
+    ok: true,
+    rows: freshState.rows,
+    logs: freshLogs,
+    syncedAt: Date.now(),
+  };
+}
+
+/**
+ * Thêm 1 sản phẩm mới (gồm 1 hoặc nhiều kỳ hạn) vào dòng trống đầu tiên sau sản phẩm cuối cùng
+ * trên tab `Bảng Giá` (tận dụng vùng 100 hàng trống chờ sẵn; nếu hết hàng trống sẽ tự chèn thêm).
+ */
+function handlePriceAddProduct(body, currentUser) {
+  var name = String(body.name || '').trim();
+  var type = String(body.type || '').trim();
+  var note = String(body.note || '').trim();
+  var visible = body.visible !== undefined ? Boolean(body.visible) : true;
+  var variants = Array.isArray(body.variants) ? body.variants : [];
+
+  if (!name) {
+    return { ok: false, error: 'Vui lòng nhập tên sản phẩm.' };
+  }
+  if (variants.length === 0) {
+    return { ok: false, error: 'Vui lòng thêm ít nhất 1 kỳ hạn cho sản phẩm.' };
+  }
+
+  var cleanVariants = [];
+  for (var i = 0; i < variants.length; i++) {
+    var v = variants[i] || {};
+    var dur = String(v.duration || '').trim();
+    if (!dur) {
+      return { ok: false, error: 'Kỳ hạn #' + (i + 1) + ' chưa nhập thời hạn.' };
+    }
+    cleanVariants.push({
+      duration: dur,
+      priceText: String(v.priceText === null || v.priceText === undefined ? '' : v.priceText).trim(),
+      warranty: String(v.warranty || 'FULL-TIME').trim() || 'FULL-TIME',
+      showSavings: Boolean(v.showSavings),
+    });
+  }
+
+  var ss = getPricingSpreadsheet_();
+  var sheet = getPricingSheet_(ss);
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var state = readPricingSheetState_(sheet);
+
+  var startRow = state.lastProductRow >= PRICING_START_ROW ? state.lastProductRow + 1 : PRICING_START_ROW;
+  var needed = cleanVariants.length;
+
+  // Đếm xem ngay sau sản phẩm cuối cùng có bao nhiêu dòng trống thực sự (trước dòng chân trang)
+  var lastRow = sheet.getLastRow();
+  var availableEmpty = 0;
+  if (startRow <= lastRow) {
+    var checkCount = Math.min(needed, lastRow - startRow + 1);
+    var checkDisp = sheet.getRange(startRow, 1, checkCount, 7).getDisplayValues();
+    for (var r = 0; r < checkDisp.length; r++) {
+      var rowEmpty = true;
+      for (var c = 0; c < 7; c++) {
+        if (String(checkDisp[r][c] || '').trim() !== '') {
+          rowEmpty = false;
+          break;
+        }
+      }
+      if (!rowEmpty) break;
+      availableEmpty++;
+    }
+  }
+
+  // Nếu không đủ hàng trống chờ sẵn -> tự chèn thêm số hàng còn thiếu ngay trước dòng chân trang
+  if (availableEmpty < needed) {
+    var missing = needed - availableEmpty;
+    var insertAfter = startRow + availableEmpty - 1;
+    sheet.insertRowsAfter(insertAfter, missing);
+  }
+
+  var endRow = startRow + needed - 1;
+  var templateRow = state.lastProductRow >= PRICING_START_ROW ? state.lastProductRow : PRICING_START_ROW;
+
+  // Chép định dạng từ dòng sản phẩm liền trên, gỡ nền tường minh để giữ zebra striping, gắn checkbox H & I
+  var targetBlock = sheet.getRange(startRow, 1, needed, PRICING_COL_COUNT);
+  targetBlock.breakApart();
+  if (templateRow !== startRow) {
+    sheet
+      .getRange(templateRow, 1, 1, PRICING_COL_COUNT)
+      .copyTo(targetBlock, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  }
+  targetBlock.setBackground(null);
+
+  var checkboxRule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
+  sheet.getRange(startRow, 8, needed, 2).setDataValidation(checkboxRule);
+
+  // Ghi thông tin từng kỳ hạn
+  for (var idx = 0; idx < cleanVariants.length; idx++) {
+    var rowNum = startRow + idx;
+    var item = cleanVariants[idx];
+    sheet.getRange(rowNum, 4).setValue(item.duration);
+    writePriceCell_(sheet, rowNum, item.priceText);
+    sheet.getRange(rowNum, 6).setValue(item.warranty);
+    sheet.getRange(rowNum, 9).setValue(item.showSavings);
+  }
+
+  // Ghi thông tin chung vào dòng đầu & gộp dọc nếu có >= 2 kỳ hạn
+  sheet.getRange(startRow, 2).setValue(name);
+  sheet.getRange(startRow, 3).setValue(type);
+  sheet.getRange(startRow, 7).setValue(note);
+  sheet.getRange(startRow, 8).setValue(visible);
+
+  if (needed > 1) {
+    sheet.getRange(startRow + 1, 2, needed - 1, 1).clearContent();
+    sheet.getRange(startRow + 1, 3, needed - 1, 1).clearContent();
+    sheet.getRange(startRow + 1, 7, needed - 1, 1).clearContent();
+    sheet.getRange(startRow + 1, 8, needed - 1, 1).clearContent();
+    sheet.getRange(startRow, 2, needed, 1).merge();
+    sheet.getRange(startRow, 3, needed, 1).merge();
+    sheet.getRange(startRow, 7, needed, 1).merge();
+    sheet.getRange(startRow, 8, needed, 1).merge();
+  }
+
+  renumberPricingStt_(sheet);
+  SpreadsheetApp.flush();
+
+  var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+  var summary = cleanVariants
+    .map(function (v) {
+      return v.duration + ' (' + (v.priceText || 'trống') + ')';
+    })
+    .join(', ');
+  appendPriceLogs_(ss, [
+    [
+      timestamp,
+      currentUser,
+      'Thêm sản phẩm',
+      state.rows.length + 1,
+      name,
+      'Sản phẩm mới',
+      '—',
+      summary,
+    ],
+  ]);
+
+  var freshState = readPricingSheetState_(sheet);
+  var freshLogs = readRecentPriceLogs_(ss, 50);
+
+  return {
+    ok: true,
+    rows: freshState.rows,
+    logs: freshLogs,
+    syncedAt: Date.now(),
+  };
+}
+
+// ============================================================================
+// QUẢN LÝ TAB `Config` NGAY TRONG ADMIN PANEL
+// ============================================================================
+
+var CONFIG_TAB_NAME = 'Config';
+
+function readConfigItems_(ss) {
+  var sheet = ss.getSheetByName(CONFIG_TAB_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var lastRow = sheet.getLastRow();
+  var range = sheet.getRange(2, 1, lastRow - 1, 3);
+  var rawVals = range.getValues();
+  var dispVals = range.getDisplayValues();
+  var items = [];
+  for (var i = 0; i < rawVals.length; i++) {
+    var key = String(dispVals[i][0] || '').trim();
+    if (!key || key.toLowerCase() === 'key') continue;
+    var rawVal = rawVals[i][1];
+    var isBool = typeof rawVal === 'boolean';
+    var value = isBool ? (rawVal ? 'TRUE' : 'FALSE') : String(rawVal === null || rawVal === undefined ? '' : rawVal);
+    var description = String(dispVals[i][2] || '').trim();
+    items.push({
+      row: i + 2,
+      key: key,
+      value: value,
+      isBoolean: isBool,
+      description: description,
+    });
+  }
+  return items;
+}
+
+function handleConfigList() {
+  var ss = getPricingSpreadsheet_();
+  return {
+    ok: true,
+    items: readConfigItems_(ss),
+    syncedAt: Date.now(),
+  };
+}
+
+function handleConfigBatchUpdate(body, currentUser) {
+  var updates = Array.isArray(body.updates) ? body.updates : [];
+  if (updates.length === 0) {
+    return { ok: false, error: 'Không có cấu hình nào để lưu.' };
+  }
+
+  var ss = getPricingSpreadsheet_();
+  var sheet = ss.getSheetByName(CONFIG_TAB_NAME);
+  if (!sheet) {
+    return { ok: false, error: 'Không tìm thấy tab Config trên Google Sheet.' };
+  }
+
+  var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+  var currentItems = readConfigItems_(ss);
+  var byKey = {};
+  for (var i = 0; i < currentItems.length; i++) {
+    byKey[currentItems[i].key] = currentItems[i];
+  }
+
+  var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+  var logEntries = [];
+  var updatedCount = 0;
+
+  for (var j = 0; j < updates.length; j++) {
+    var u = updates[j] || {};
+    var key = String(u.key || '').trim();
+    if (!key || !byKey[key]) continue;
+    var cur = byKey[key];
+    var nextVal = u.value === null || u.value === undefined ? '' : String(u.value);
+
+    if (cur.isBoolean || key === 'enable_pricing_cart') {
+      var boolVal = /^(true|1|on|yes)$/i.test(nextVal.trim());
+      var oldBoolStr = cur.value.toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
+      var newBoolStr = boolVal ? 'TRUE' : 'FALSE';
+      if (newBoolStr !== oldBoolStr) {
+        sheet.getRange(cur.row, 2).setValue(boolVal);
+        updatedCount++;
+        logEntries.push([timestamp, currentUser, 'Sửa Config', '—', 'Config', key, oldBoolStr, newBoolStr]);
+      }
+    } else {
+      if (nextVal !== cur.value) {
+        sheet.getRange(cur.row, 2).setValue(nextVal);
+        updatedCount++;
+        logEntries.push([
+          timestamp,
+          currentUser,
+          'Sửa Config',
+          '—',
+          'Config',
+          key,
+          cur.value.slice(0, 80) || '(trống)',
+          nextVal.slice(0, 80) || '(trống)',
+        ]);
+      }
+    }
+  }
+
+  SpreadsheetApp.flush();
+  appendPriceLogs_(ss, logEntries);
+
+  return {
+    ok: true,
+    updatedCount: updatedCount,
+    items: readConfigItems_(ss),
+    syncedAt: Date.now(),
+  };
 }

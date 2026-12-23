@@ -3,12 +3,10 @@ import { useState, type FormEvent } from 'react';
 import {
   computeExpireDateFromBuyDate,
   computeRenewalDates,
-  formatDdMmYyyy,
   formatPlanFromMonths,
   formatShortPriceVnd,
   isLifetimePlan,
   normalizeSheetPlan,
-  parseDdMmYyyy,
   parsePlanToMonths,
   SHEET_PLAN_OPTIONS,
 } from '../lib/customerLogic';
@@ -27,6 +25,7 @@ interface Props {
     expireDate: string;
     contact: string;
     price: number | null;
+    note: string;
     status: boolean;
   }) => void;
 }
@@ -35,7 +34,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
   const defaultDates =
     mode === 'add'
       ? computeRenewalDates(undefined, 12)
-      : { buyDate: record.buyDate || formatDdMmYyyy(new Date()), expireDate: record.expireDate };
+      : { buyDate: record.buyDate || '', expireDate: record.expireDate || '' };
 
   const [customer, setCustomer] = useState(record.customer);
   const [capacity, setCapacity] = useState(record.capacity);
@@ -48,6 +47,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
   const [priceStr, setPriceStr] = useState(
     record.price !== null && record.price !== undefined ? String(record.price) : '',
   );
+  const [note, setNote] = useState(record.note || '');
   const [status, setStatus] = useState(mode === 'add' ? true : record.status);
 
   const isLegacyCustomPlan =
@@ -75,17 +75,6 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
     }
   };
 
-  const handleBuyDateChange = (nextBuyDate: string) => {
-    setBuyDate(nextBuyDate);
-    if (isLifetimePlan(plan)) return;
-    if (!parseDdMmYyyy(nextBuyDate)) return;
-    const months = parsePlanToMonths(plan);
-    if (months !== null) {
-      const next = computeExpireDateFromBuyDate(nextBuyDate, months);
-      setExpireDate(next.expireDate);
-    }
-  };
-
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!customer.trim()) return;
@@ -99,6 +88,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
       expireDate: expireDate.trim(),
       contact: contact.trim(),
       price: price !== null && Number.isFinite(price) ? price : null,
+      note: note.trim(),
       status,
     });
   };
@@ -229,7 +219,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
               <input
                 type="text"
                 value={buyDate}
-                onChange={(e) => handleBuyDateChange(e.target.value)}
+                onChange={(e) => setBuyDate(e.target.value)}
                 className="num w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               />
             </div>
@@ -272,6 +262,19 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
                 className="num w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-cyan-300"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
+              Ghi chú (Cột {record.tab === 'YTB VN' ? 'K' : record.tab === 'GG One' ? 'L' : 'J'})
+            </label>
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="VD: Khách quen, đã CK trước, hẹn gia hạn cuối tháng..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+            />
           </div>
 
           {record.tab === 'YTB VN' && (

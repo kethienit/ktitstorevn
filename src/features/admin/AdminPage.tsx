@@ -1,4 +1,5 @@
 import {
+  BellRing,
   Check,
   Clock,
   KeyRound,
@@ -7,7 +8,9 @@ import {
   LogOut,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
+  Tags,
   Users,
   X,
 } from 'lucide-react';
@@ -16,13 +19,17 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
+import { BulkReminderDialog } from './components/BulkReminderDialog';
 import { CustomerFormDialog } from './components/CustomerFormDialog';
 import { CustomerRow } from './components/CustomerRow';
 import { DashboardCards } from './components/DashboardCards';
 import { LoginForm } from './components/LoginForm';
+import { MoveSlotDialog } from './components/MoveSlotDialog';
 import { RenewDialog } from './components/RenewDialog';
 import { useAdminIdleLogout } from './hooks/useAdminIdleLogout';
 import { useAdminSession } from './hooks/useAdminSession';
+import { ConfigEditorSection } from './pricing/ConfigEditorSection';
+import { PricingEditorSection } from './pricing/PricingEditorSection';
 import { VaultSection } from './vault/VaultSection';
 import {
   adminAddCustomer,
@@ -31,18 +38,21 @@ import {
   adminClearSlot,
   adminListCustomers,
   adminLogin,
+  adminMoveSlot,
   adminRenewCustomer,
   adminUpdateCustomer,
 } from './lib/adminApi';
 import {
+  buildRenewalQrLink,
   buildRenewalReminderMessage,
   classifyCustomerBucket,
   computeDashboardStats,
   groupByFamily,
+  matchesRemainingDaysRange,
 } from './lib/customerLogic';
 import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types';
 
-type StatusFilter = 'all' | 'expiring' | 'expired' | 'empty';
+type StatusFilter = 'all' | 'expiring_0_10' | 'expiring_10_20' | 'expired' | 'empty';
 type ViewLayout = 'groups' | 'flat';
 
 const TAB_BRAND_STYLES: Record<
@@ -90,7 +100,7 @@ export default function AdminPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ServiceTabName>('YTB VN');
-  const [adminSection, setAdminSection] = useState<'customers' | 'vault'>('customers');
+  const [adminSection, setAdminSection] = useState<'customers' | 'vault' | 'pricing' | 'config'>('customers');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewLayout, setViewLayout] = useState<ViewLayout>('groups');
   const [query, setQuery] = useState('');
@@ -104,6 +114,8 @@ export default function AdminPage() {
     record: CustomerRecord;
   } | null>(null);
   const [passModalOpen, setPassModalOpen] = useState(false);
+  const [bulkReminderOpen, setBulkReminderOpen] = useState(false);
+  const [moveTarget, setMoveTarget] = useState<CustomerRecord | null>(null);
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [passSaving, setPassSaving] = useState(false);
@@ -208,20 +220,59 @@ export default function AdminPage() {
 
   const stats = useMemo(() => computeDashboardStats(records), [records]);
 
+  const matchesStatusFilter = useCallback(
+    (r: CustomerRecord, filter: StatusFilter): boolean => {
+      if (filter === 'all') return true;
+      if (filter === 'expiring_0_10') return matchesRemainingDaysRange(r, 0, 10);
+      if (filter === 'expiring_10_20') return matchesRemainingDaysRange(r, 10, 20);
+      const bucket = classifyCustomerBucket(r);
+      if (filter === 'expired') return bucket === 'expired';
+      if (filter === 'empty') return bucket === 'empty';
+      return true;
+    },
+    [],
+  );
+
+  const tabFilterCounts = useMemo(() => {
+    const tabRows = records.filter((r) => r.tab === activeTab);
+    return {
+      all: tabRows.length,
+      expiring_0_10: tabRows.filter((r) => matchesRemainingDaysRange(r, 0, 10)).length,
+      expiring_10_20: tabRows.filter((r) => matchesRemainingDaysRange(r, 10, 20)).length,
+      expired: tabRows.filter((r) => classifyCustomerBucket(r) === 'expired').length,
+      empty: tabRows.filter((r) => classifyCustomerBucket(r) === 'empty').length,
+    };
+  }, [records, activeTab]);
+
   const filteredTabRecords = useMemo(() => {
     const kw = query.trim().toLowerCase();
     return records.filter((r) => {
       if (r.tab !== activeTab) return false;
-      const bucket = classifyCustomerBucket(r);
-      if (statusFilter === 'expiring' && bucket !== 'expiring') return false;
-      if (statusFilter === 'expired' && bucket !== 'expired') return false;
-      if (statusFilter === 'empty' && bucket !== 'empty') return false;
+      if (!matchesStatusFilter(r, statusFilter)) return false;
       if (!kw) return true;
-      return `${r.ownerMail} ${r.customer} ${r.contact} ${r.code} ${r.capacity} ${r.plan}`
+      return `${r.ownerMail} ${r.customer} ${r.contact} ${r.code} ${r.capacity} ${r.plan} ${r.note || ''}`
         .toLowerCase()
         .includes(kw);
     });
-  }, [records, activeTab, statusFilter, query]);
+  }, [records, activeTab, statusFilter, query, matchesStatusFilter]);
+
+  const bulkAllMatchedRecords = useMemo(() => {
+    const targetFilter: StatusFilter =
+      statusFilter === 'all' || statusFilter === 'empty' ? 'expiring_0_10' : statusFilter;
+    return records.filter((r) => matchesStatusFilter(r, targetFilter));
+  }, [records, statusFilter, matchesStatusFilter]);
+
+  const bulkTabMatchedRecords = useMemo(
+    () => bulkAllMatchedRecords.filter((r) => r.tab === activeTab),
+    [bulkAllMatchedRecords, activeTab],
+  );
+
+  const bulkFilterLabel =
+    statusFilter === 'expiring_10_20'
+      ? 'Hạn còn 10–20 ngày'
+      : statusFilter === 'expired'
+        ? 'Đã quá hạn'
+        : 'Hạn còn 0–10 ngày';
 
   const familyGroups = useMemo(() => groupByFamily(filteredTabRecords), [filteredTabRecords]);
 
@@ -286,6 +337,7 @@ export default function AdminPage() {
     expireDate: string;
     contact: string;
     price: number | null;
+    note: string;
     status: boolean;
   }) => {
     if (!session || !formTarget) return;
@@ -346,7 +398,15 @@ export default function AdminPage() {
   };
 
   const handleCopyReminder = async (record: CustomerRecord, remainingDays: number | null) => {
-    const msg = buildRenewalReminderMessage(record, remainingDays, SITE_CONFIG.name);
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const qrUrl = buildRenewalQrLink(record, origin);
+    const msg = buildRenewalReminderMessage(
+      record,
+      remainingDays,
+      SITE_CONFIG.name,
+      qrUrl,
+      siteConfig.renewalReminderTemplate,
+    );
     try {
       await navigator.clipboard.writeText(msg);
     } catch {
@@ -357,7 +417,36 @@ export default function AdminPage() {
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
-    showToast(`Đã copy tin nhắc gia hạn cho ${record.customer}`);
+    showToast(`Đã copy tin nhắc (kèm link VietQR) cho ${record.customer}`);
+  };
+
+  const handleConfirmMoveSlot = async (payload: {
+    targetSlot: CustomerRecord;
+    capacity?: string;
+  }) => {
+    if (!session || !moveTarget) return;
+    const key = rowKeyOf(moveTarget);
+    setSavingRowKey(key);
+    try {
+      await adminMoveSlot(siteConfig.adminApiUrl, session.token, {
+        tab: moveTarget.tab,
+        fromRow: moveTarget.row,
+        expectedFromOwner: moveTarget.ownerMail,
+        expectedCustomer: moveTarget.customer,
+        toRow: payload.targetSlot.row,
+        expectedToOwner: payload.targetSlot.ownerMail,
+        ...(payload.capacity !== undefined ? { capacity: payload.capacity } : {}),
+      });
+      const movedName = moveTarget.customer;
+      const destOwner = payload.targetSlot.ownerMail || `dòng ${payload.targetSlot.row}`;
+      setMoveTarget(null);
+      showToast(`Đã chuyển ${movedName} sang ${destOwner} (dòng ${payload.targetSlot.row})`);
+      await fetchAll();
+    } catch (err) {
+      handleApiError(err);
+    } finally {
+      setSavingRowKey(null);
+    }
   };
 
   const handleChangePassword = async (e: FormEvent) => {
@@ -460,13 +549,13 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-[1280px] space-y-6 px-4 pt-6 sm:px-6">
-        {/* Thanh chuyển phân khu: Khách hàng (mặc định) | Tài khoản gốc (tách biệt) */}
+        {/* Thanh chuyển phân khu: Khách hàng | Tài khoản gốc | Bảng giá */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex gap-1 rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
             <button
               type="button"
               onClick={() => setAdminSection('customers')}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                 adminSection === 'customers'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
                   : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
@@ -478,7 +567,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => setAdminSection('vault')}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
                 adminSection === 'vault'
                   ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
                   : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
@@ -486,6 +575,30 @@ export default function AdminPage() {
             >
               <KeyRound className="h-3.5 w-3.5" />
               Tài khoản gốc
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('pricing')}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                adminSection === 'pricing'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              }`}
+            >
+              <Tags className="h-3.5 w-3.5" />
+              Bảng giá
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('config')}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                adminSection === 'config'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              Cấu hình
             </button>
           </div>
         </div>
@@ -496,6 +609,21 @@ export default function AdminPage() {
             token={session.token}
             onApiError={handleApiError}
             onToast={showToast}
+          />
+        ) : adminSection === 'pricing' ? (
+          <PricingEditorSection
+            apiUrl={siteConfig.adminApiUrl}
+            token={session.token}
+            onApiError={handleApiError}
+            onToast={showToast}
+          />
+        ) : adminSection === 'config' ? (
+          <ConfigEditorSection
+            apiUrl={siteConfig.adminApiUrl}
+            token={session.token}
+            onApiError={handleApiError}
+            onToast={showToast}
+            onConfigSaved={() => void refreshRemoteConfig()}
           />
         ) : (
           <>
@@ -592,25 +720,46 @@ export default function AdminPage() {
             <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
               {(
                 [
-                  { id: 'all', label: 'Tất cả' },
-                  { id: 'expiring', label: 'Sắp hết hạn (≤7d)' },
-                  { id: 'expired', label: 'Đã quá hạn' },
-                  { id: 'empty', label: 'Slot trống' },
+                  { id: 'all', label: 'Tất cả', count: tabFilterCounts.all },
+                  { id: 'expiring_0_10', label: 'Còn 0–10 ngày', count: tabFilterCounts.expiring_0_10 },
+                  { id: 'expiring_10_20', label: 'Còn 10–20 ngày', count: tabFilterCounts.expiring_10_20 },
+                  { id: 'expired', label: 'Đã quá hạn', count: tabFilterCounts.expired },
+                  { id: 'empty', label: 'Slot trống', count: tabFilterCounts.empty },
                 ] as const
               ).map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setStatusFilter(f.id)}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                     statusFilter === f.id
                       ? 'border-slate-900 bg-slate-900 text-white dark:border-cyan-400/60 dark:bg-cyan-500/20 dark:text-cyan-200'
                       : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300'
                   }`}
                 >
-                  {f.label}
+                  <span>{f.label}</span>
+                  <span
+                    className={`num rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      statusFilter === f.id
+                        ? 'bg-white/20 text-white dark:bg-cyan-400/25 dark:text-cyan-100'
+                        : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-zinc-400'
+                    }`}
+                  >
+                    {f.count}
+                  </span>
                 </button>
               ))}
+
+              <button
+                type="button"
+                disabled={bulkAllMatchedRecords.length === 0}
+                onClick={() => setBulkReminderOpen(true)}
+                title={`Mở danh sách gửi tin nhắc hàng loạt (${bulkFilterLabel}) kèm link VietQR`}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-40 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                <span>Nhắc hàng loạt ({bulkTabMatchedRecords.length})</span>
+              </button>
             </div>
           </div>
         </div>
@@ -664,6 +813,7 @@ export default function AdminPage() {
                       onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
                       onQuickRenew={(r, m) => setRenewTarget({ record: r, months: m })}
                       onInlineSavePrice={handleInlineSavePrice}
+                      onMoveSlot={setMoveTarget}
                       onClearSlot={handleClearSlot}
                       onCopyReminder={handleCopyReminder}
                     />
@@ -684,6 +834,7 @@ export default function AdminPage() {
                 onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
                 onQuickRenew={(r, m) => setRenewTarget({ record: r, months: m })}
                 onInlineSavePrice={handleInlineSavePrice}
+                onMoveSlot={setMoveTarget}
                 onClearSlot={handleClearSlot}
                 onCopyReminder={handleCopyReminder}
               />
@@ -712,6 +863,28 @@ export default function AdminPage() {
           saving={savingRowKey === rowKeyOf(formTarget.record)}
           onClose={() => setFormTarget(null)}
           onSave={handleSaveCustomerForm}
+        />
+      )}
+
+      {bulkReminderOpen && (
+        <BulkReminderDialog
+          title={bulkFilterLabel}
+          activeTab={activeTab}
+          tabRecords={bulkTabMatchedRecords}
+          allRecords={bulkAllMatchedRecords}
+          reminderTemplate={siteConfig.renewalReminderTemplate}
+          onToast={showToast}
+          onClose={() => setBulkReminderOpen(false)}
+        />
+      )}
+
+      {moveTarget && (
+        <MoveSlotDialog
+          source={moveTarget}
+          sameTabRecords={records.filter((r) => r.tab === moveTarget.tab)}
+          saving={savingRowKey === rowKeyOf(moveTarget)}
+          onConfirm={(payload) => void handleConfirmMoveSlot(payload)}
+          onClose={() => setMoveTarget(null)}
         />
       )}
 

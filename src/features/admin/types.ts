@@ -17,6 +17,7 @@ export interface CustomerRecord {
   expireDate: string;
   contact: string;
   price: number | null;
+  note?: string;
   status: boolean;
 }
 
