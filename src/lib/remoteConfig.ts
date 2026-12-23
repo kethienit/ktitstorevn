@@ -30,7 +30,12 @@ export interface ResolvedSiteConfig {
   pricingSheetUrl: string;
   priceListUrl: string;
   topBannerText: string;
+  vietqrMemoTemplate: string;
+  comboVietqrMemoTemplate: string;
   orderCopyTemplate: string;
+  comboOrderCopyTemplate: string;
+  /** Bật/tắt tính năng Giỏ hàng (gộp nhiều gói) trên /bang-gia (mặc định true) */
+  enablePricingCart: boolean;
   adminPath: string;
   adminUser: string;
   adminApiUrl: string;
@@ -353,7 +358,15 @@ export function mergeSiteConfig(
   const priceListUrl = isSafeUrl(cleanPriceList) ? cleanPriceList : '';
 
   const topBannerText = remoteConfig.top_banner_text?.trim() ?? '';
+  const vietqrMemoTemplate = remoteConfig.vietqr_memo_template?.trim() ?? '';
+  const comboVietqrMemoTemplate = remoteConfig.combo_vietqr_memo_template?.trim() ?? '';
   const orderCopyTemplate = remoteConfig.order_copy_template?.trim() ?? '';
+  const comboOrderCopyTemplate = remoteConfig.combo_order_copy_template?.trim() ?? '';
+  const rawEnableCart = (remoteConfig.enable_pricing_cart ?? '').trim().toLowerCase();
+  const enablePricingCart =
+    rawEnableCart === ''
+      ? true
+      : !['false', '0', 'off', 'no', 'tat', 'tắt'].includes(rawEnableCart);
   const adminPath = normalizeAdminPath(remoteConfig.admin_path, base.admin.path);
   const adminUser = remoteConfig.admin_user?.trim() || base.admin.user;
   const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
@@ -371,7 +384,11 @@ export function mergeSiteConfig(
     pricingSheetUrl,
     priceListUrl,
     topBannerText,
+    vietqrMemoTemplate,
+    comboVietqrMemoTemplate,
     orderCopyTemplate,
+    comboOrderCopyTemplate,
+    enablePricingCart,
     adminPath,
     adminUser,
     adminApiUrl,

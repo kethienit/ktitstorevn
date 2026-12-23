@@ -645,9 +645,13 @@ export default function DriveGalleryUpdatePage({
     customTitle.trim() ||
     urlAlbumTitle ||
     (breadcrumbs[0]?.name ?? folderData?.folderName) ||
-    (isPreview
-      ? 'Trình Xem Ảnh Từ Link Google Drive - Updating'
-      : 'Trình Xem Ảnh Từ Link Google Drive');
+    (isPreview ? 'Drive Gallery (Preview)' : 'Trình Xem Ảnh Từ Link Google Drive');
+
+  useEffect(() => {
+    if (isPreview && !standalone) {
+      document.title = 'Drive Gallery (Preview) – KTIT Store';
+    }
+  }, [isPreview, standalone]);
 
   const makeShareUrl = useCallback(
     (clean: boolean, opts?: { coverId?: string; fontId?: QrTitleFontId }) => {
@@ -897,13 +901,11 @@ export default function DriveGalleryUpdatePage({
                 >
                   <Sparkles className="h-3 w-3" />
                   {isPreview
-                    ? 'Bản duyệt trước (Updating) · Tách biệt với /drive-gallery'
+                    ? 'Bản duyệt trước (Preview) · Tách biệt với /drive-gallery'
                     : 'Album Ảnh & Video Google Drive'}
                 </div>
                 <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-                  {isPreview
-                    ? 'Trình Xem Ảnh Từ Link Google Drive - Updating'
-                    : 'Trình Xem Ảnh Từ Link Google Drive'}
+                  {isPreview ? 'Drive Gallery (Preview)' : 'Trình Xem Ảnh Từ Link Google Drive'}
                 </h1>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-zinc-400 sm:text-sm">
                   Dán link thư mục Google Drive đã mở chia sẻ công khai để xem ảnh cưới, sự kiện, kỷ yếu siêu mượt kèm Lightbox, So sánh 2 ảnh &amp; mã QR album.

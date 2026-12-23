@@ -4,7 +4,7 @@ import { SITE_CONFIG } from '../data/siteConfig';
 import { fetchGoogleSheetPricing } from '../lib/googleSheetPricing';
 import { getCurrentPricingSheetUrl } from './useRemoteConfig';
 
-const CACHE_KEY = 'ktit:sheet-pricing:v3';
+const CACHE_KEY = 'ktit:sheet-pricing:v4';
 
 export interface SheetStoreState {
   products: DigitalProduct[];

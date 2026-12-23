@@ -161,3 +161,76 @@ export function groupProductsIntoServiceCards(products: DigitalProduct[]): Servi
 
   return Array.from(map.values());
 }
+
+export interface PlanSavingsInfo {
+  months: number;
+  perMonth: number;
+  savedPct: number;
+  savedAmount: number;
+}
+
+/**
+ * Tách số tháng từ chuỗi thời hạn (VD: "3 Tháng" -> 3, "1 Năm" -> 12, "6T" -> 6).
+ * Trả về null với gói Vĩnh viễn, Ngày, Tuần hoặc không xác định.
+ */
+export function parseDurationMonths(duration: string): number | null {
+  const s = duration.trim().toLowerCase();
+  if (!s || /vĩnh\s*viễn|lifetime|trọn\s*đời|ngày|ngay|tuần|tuan/i.test(s)) {
+    return null;
+  }
+  const yearMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:năm|nam|y|yr|year|n\b)/i);
+  if (yearMatch) {
+    const years = Number(yearMatch[1].replace(',', '.'));
+    if (Number.isFinite(years) && years > 0) return Math.round(years * 12);
+  }
+  const monthMatch = s.match(/(\d+)\s*(?:tháng|thang|mo|month|t\b)/i);
+  if (monthMatch) {
+    const months = Number(monthMatch[1]);
+    if (Number.isFinite(months) && months > 0) return months;
+  }
+  return null;
+}
+
+/**
+ * Tự tính giá quy đổi theo tháng (~Xđ/tháng) và % tiết kiệm so với gói có số tháng
+ * nhỏ nhất ĐANG ĐƯỢC HIỂN THỊ trong cùng thẻ dịch vụ (bỏ qua các gói đã ẩn trên Sheet).
+ * Chỉ trả về kết quả cho các gói từ 2 tháng trở lên (3T, 6T, 12T, 24T...).
+ */
+export function computePlanSavings(
+  plan: DigitalProduct,
+  variants: DigitalProduct[],
+): PlanSavingsInfo | null {
+  if (plan.price === null || plan.price <= 0) return null;
+  const months = parseDurationMonths(plan.duration);
+  if (!months || months <= 1) return null;
+
+  const perMonth = Math.round(plan.price / months);
+
+  const timedVariants = variants
+    .map((v) => ({
+      price: v.price,
+      months: parseDurationMonths(v.duration),
+    }))
+    .filter(
+      (item): item is { price: number; months: number } =>
+        item.price !== null && item.price > 0 && item.months !== null && item.months >= 1,
+    );
+
+  let savedPct = 0;
+  let savedAmount = 0;
+
+  if (timedVariants.length > 0) {
+    const minMonths = Math.min(...timedVariants.map((t) => t.months));
+    if (months > minMonths) {
+      const baseCandidates = timedVariants.filter((t) => t.months === minMonths);
+      const basePerMonth = Math.min(...baseCandidates.map((t) => t.price / t.months));
+      const expectedTotal = basePerMonth * months;
+      if (expectedTotal > plan.price) {
+        savedAmount = Math.round(expectedTotal - plan.price);
+        savedPct = Math.round(((expectedTotal - plan.price) / expectedTotal) * 100);
+      }
+    }
+  }
+
+  return { months, perMonth, savedPct, savedAmount };
+}

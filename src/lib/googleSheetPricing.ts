@@ -125,6 +125,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
   let lastNote = '';
   let lastVisible = true;
   let lastHighlight: string | undefined;
+  let lastShowSavings = false;
 
   let nameGroup = 0;
   let typeGroup = 0;
@@ -142,6 +143,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
     const rawWarranty = cellText(c[5]);
     const rawNote = cellText(c[6]);
     const visibility = parseVisibilityCell(c[7]); // Cột H: T/TRUE hiện, F/FALSE ẩn, kế thừa theo ô gộp dọc
+    const savingsToggle = parseVisibilityCell(c[8]); // Cột I: T/TRUE bật giá/tháng & tiết kiệm X%, F/FALSE tắt
 
     // Bỏ qua dòng tiêu đề nếu lọt xuống rows
     if (
@@ -183,6 +185,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       // Sang sản phẩm mới -> reset trạng thái hiển thị về mặc định Hiện trước khi đọc cột H của dòng này
       lastVisible = true;
       lastHighlight = undefined;
+      lastShowSavings = false;
     }
     if (rawType) {
       lastType = rawType;
@@ -205,6 +208,12 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
     } else if (visibility.kind === 'highlight') {
       lastVisible = true;
       lastHighlight = visibility.label;
+    }
+
+    if (savingsToggle.kind === 'visible' || savingsToggle.kind === 'highlight') {
+      lastShowSavings = true;
+    } else if (savingsToggle.kind === 'hidden') {
+      lastShowSavings = false;
     }
 
     // Ẩn sản phẩm khi cột H là F / FALSE / Ẩn (bao gồm các dòng con trong khối ô gộp dọc)
@@ -230,6 +239,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       warranty: lastWarranty,
       note: lastNote,
       highlight,
+      showSavings: lastShowSavings,
       nameGroup,
       typeGroup,
       noteGroup,

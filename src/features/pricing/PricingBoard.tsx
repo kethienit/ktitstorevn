@@ -3,18 +3,23 @@ import {
   Check,
   Copy,
   LayoutGrid,
+  Link2,
   Megaphone,
   MessageCircle,
+  Plus,
   QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Table2,
+  Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CATEGORY_ORDER,
   PRODUCT_CATEGORIES,
@@ -28,9 +33,11 @@ import { useTheme } from '../../hooks/useTheme';
 import { formatInt } from '../../lib/format';
 import { removeVietnameseTones } from '../vietqr/lib/vietqrPayload';
 import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './components/BrandLogo';
+import { ComboQrModal } from './components/ComboQrModal';
 import { PricingQrModal } from './components/PricingQrModal';
-import { formatOrderCopyText } from './lib/orderTemplate';
+import { buildSingleVietQrMemo, formatOrderCopyText } from './lib/orderTemplate';
 import {
+  computePlanSavings,
   detectBrandVisual,
   formatDurationPill,
   groupProductsIntoServiceCards,
@@ -129,7 +136,7 @@ function formatSyncTime(ts: number | null) {
   });
 }
 
-function buildQuickQrLink(p: DigitalProduct): string {
+function buildQuickQrLink(p: DigitalProduct, memoTemplate?: string): string {
   const nameSlug = removeVietnameseTones(SITE_CONFIG.payment.accountName)
     .toUpperCase()
     .replace(/\s+/g, '-');
@@ -139,30 +146,49 @@ function buildQuickQrLink(p: DigitalProduct): string {
     name: nameSlug,
   });
   if (p.price !== null) params.set('amount', String(p.price));
-  const memo = removeVietnameseTones(`KTIT ${p.stt} ${p.name} ${p.duration}`).slice(0, 50);
+  const memo = buildSingleVietQrMemo(p, memoTemplate);
   if (memo) params.set('memo', memo);
   return `/tao-ma-vietqr?${params.toString()}`;
+}
+
+function toProductSlug(name: string): string {
+  return removeVietnameseTones(name)
+    .toLowerCase()
+    .replace(/[$€£¥]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 function SmartServiceCard({
   group,
   zaloUrl,
   copiedStt,
+  copiedLinkKey,
+  comboSttSet,
   isCyber,
+  cartEnabled,
   onCopyOrder,
+  onCopyProductLink,
+  onToggleCombo,
   onOpenQr,
 }: {
   group: ServiceCardGroup;
   zaloUrl: string;
   copiedStt: number | null;
+  copiedLinkKey: string | null;
+  comboSttSet: Set<number>;
   isCyber: boolean;
+  cartEnabled: boolean;
   onCopyOrder: (p: DigitalProduct) => void;
+  onCopyProductLink: (name: string, key: string) => void;
+  onToggleCombo: (p: DigitalProduct) => void;
   onOpenQr: (p: DigitalProduct) => void;
 }) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const safeIdx = selectedIdx < group.variants.length ? selectedIdx : 0;
   const active = group.variants[safeIdx];
   const isCopied = copiedStt === active.stt;
+  const isInCombo = cartEnabled && comboSttSet.has(active.stt);
 
   const brandTone = getBrandTone(group.brand.kind);
   const toneClasses = BRAND_TONE_CLASSES[brandTone];
@@ -192,14 +218,35 @@ function SmartServiceCard({
               <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 dark:text-white">
                 {group.name}
               </h3>
-              {activeLifetime && (
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${toneClasses.lifetimeBadge}`}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {activeLifetime && (
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${toneClasses.lifetimeBadge}`}
+                  >
+                    <Sparkles className="h-2.5 w-2.5" />
+                    Vĩnh viễn
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onCopyProductLink(group.name, group.id)}
+                  title={`Copy link gửi riêng dịch vụ ${group.name}`}
+                  aria-label={`Sao chép link dịch vụ ${group.name}`}
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border transition-colors ${
+                    copiedLinkKey === group.id
+                      ? 'border-emerald-400 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : isCyber
+                        ? 'border-white/10 bg-white/[0.04] text-zinc-400 hover:border-cyan-400/50 hover:bg-white/[0.1] hover:text-cyan-300'
+                        : 'border-slate-200/80 bg-slate-50 text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800/80 dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-400'
+                  }`}
                 >
-                  <Sparkles className="h-2.5 w-2.5" />
-                  Vĩnh viễn
-                </span>
-              )}
+                  {copiedLinkKey === group.id ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
             <p className="mt-0.5 truncate text-xs font-medium text-slate-500 dark:text-zinc-400">
               {group.type}
@@ -274,6 +321,23 @@ function SmartServiceCard({
             <div className="num text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
               {formatPriceText(active)}
             </div>
+            {active.showSavings &&
+              (() => {
+                const savings = computePlanSavings(active, group.variants);
+                if (!savings) return null;
+                return (
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="num text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                      ~{formatInt(savings.perMonth)}đ/tháng
+                    </span>
+                    {savings.savedPct >= 2 && (
+                      <span className="num inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        Tiết kiệm {savings.savedPct}%
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             {active.highlight && (
               <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                 {active.highlight}
@@ -311,75 +375,172 @@ function SmartServiceCard({
         )}
       </div>
 
-      {/* Hàng nút hành động: Mua qua Zalo | Tạo QR | Copy đơn */}
+      {/* Hàng nút hành động: Mua qua Zalo | Tạo QR | Copy đơn (+ Gộp đơn trên Preview) */}
       <div
-        className={`mt-5 flex items-center gap-2 border-t pt-4 ${
+        className={`mt-5 space-y-2 border-t pt-4 ${
           isCyber ? 'border-white/10' : 'border-slate-100 dark:border-gray-800'
         }`}
       >
-        <a
-          href={zaloUrl}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => onCopyOrder(active)}
-          className={
-            isCyber
-              ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12]'
-              : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
-          }
-        >
-          <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-          Mua qua Zalo
-        </a>
+        <div className="flex items-center gap-2">
+          <a
+            href={zaloUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => onCopyOrder(active)}
+            className={
+              isCyber
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12]'
+                : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
+            }
+          >
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+            Mua qua Zalo
+          </a>
 
-        <button
-          type="button"
-          onClick={() => onOpenQr(active)}
-          className={
-            isCyber
-              ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all hover:from-cyan-400 hover:to-teal-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.52)]'
-              : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
-          }
-        >
-          <QrCode className="h-3.5 w-3.5 shrink-0" />
-          Tạo QR
-        </button>
+          <button
+            type="button"
+            onClick={() => onOpenQr(active)}
+            className={
+              isCyber
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all hover:from-cyan-400 hover:to-teal-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.52)]'
+                : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
+            }
+          >
+            <QrCode className="h-3.5 w-3.5 shrink-0" />
+            Tạo QR
+          </button>
 
-        <button
-          type="button"
-          onClick={() => onCopyOrder(active)}
-          title="Sao chép thông tin gói"
-          aria-label={`Sao chép gói ${active.name}`}
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
-            isCopied
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
-              : isCyber
-                ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:border-white/20 hover:bg-white/[0.12]'
-                : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
-          }`}
-        >
-          {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-        </button>
+          <button
+            type="button"
+            onClick={() => onCopyOrder(active)}
+            title="Sao chép thông tin gói"
+            aria-label={`Sao chép gói ${active.name}`}
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
+              isCopied
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : isCyber
+                  ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:border-white/20 hover:bg-white/[0.12]'
+                  : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
+            }`}
+          >
+            {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        {cartEnabled && (
+          <button
+            type="button"
+            onClick={() => onToggleCombo(active)}
+            aria-pressed={isInCombo}
+            className={`inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl border text-[11px] font-bold transition-all ${
+              isInCombo
+                ? 'border-emerald-400/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/45 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : isCyber
+                  ? 'border-dashed border-white/15 bg-white/[0.02] text-zinc-400 hover:border-cyan-400/45 hover:bg-cyan-500/10 hover:text-cyan-200'
+                  : 'border-dashed border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-300'
+            }`}
+          >
+            {isInCombo ? (
+              <>
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>Đã thêm vào giỏ ({formatDurationPill(active.duration)})</span>
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>Thêm vào giỏ</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
     </article>
   );
 }
 
-export default function PricingBoard() {
+interface PricingBoardProps {
+  isPreview?: boolean;
+}
+
+export default function PricingBoard({ isPreview = false }: PricingBoardProps = {}) {
   const { products, notice, source, syncing, lastSyncedAt, error, refresh } = useSheetProducts();
   const { siteConfig } = useRemoteConfig();
   const { theme } = useTheme();
   const isCyber = theme === 'cyber';
+  const navigate = useNavigate();
+  const { productSlug } = useParams<{ productSlug?: string }>();
+  const [searchParams] = useSearchParams();
+
+  const basePath = isPreview ? '/bang-gia-update' : '/bang-gia';
+
+  const urlKeyword = useMemo(() => {
+    if (productSlug) {
+      return decodeURIComponent(productSlug).replace(/-/g, ' ').trim();
+    }
+    return (searchParams.get('sp') || searchParams.get('q') || '').trim();
+  }, [productSlug, searchParams]);
 
   const [catFilter, setCatFilter] = useState<CategoryFilter>('all');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => urlKeyword);
   const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [copiedStt, setCopiedStt] = useState<number | null>(null);
+  const [copiedLinkKey, setCopiedLinkKey] = useState<string | null>(null);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [qrState, setQrState] = useState<{
     product: DigitalProduct;
     variants: DigitalProduct[];
   } | null>(null);
+  const cartEnabled = siteConfig.enablePricingCart;
+  const [comboItems, setComboItems] = useState<DigitalProduct[]>([]);
+  const [comboModalOpen, setComboModalOpen] = useState(false);
+
+  const comboSttSet = useMemo(() => new Set(comboItems.map((p) => p.stt)), [comboItems]);
+  const comboTotalAmount = useMemo(
+    () => comboItems.reduce((sum, p) => sum + (p.price !== null && p.price > 0 ? p.price : 0), 0),
+    [comboItems],
+  );
+  const comboContactCount = useMemo(
+    () => comboItems.filter((p) => p.price === null).length,
+    [comboItems],
+  );
+
+  const handleToggleCombo = (p: DigitalProduct) => {
+    setComboItems((prev) => {
+      const exists = prev.some((item) => item.stt === p.stt);
+      if (exists) {
+        return prev.filter((item) => item.stt !== p.stt);
+      }
+      return [...prev, p];
+    });
+  };
+
+  const handleRemoveComboItem = (stt: number) => {
+    setComboItems((prev) => prev.filter((item) => item.stt !== stt));
+  };
+
+  const handleCopyComboToast = () => {
+    const msg = `Đã sao chép giỏ hàng (${comboItems.length} gói)`;
+    setCopyToast(msg);
+    window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
+  };
+
+  useEffect(() => {
+    if (!isPreview) return;
+    document.title = 'Bảng giá (Preview) – KTIT Store';
+  }, [isPreview]);
+
+  useEffect(() => {
+    setQuery(urlKeyword);
+    if (urlKeyword) {
+      setCatFilter('all');
+    }
+  }, [urlKeyword]);
+
+  const resetPreviewSlugUrl = () => {
+    if (productSlug || searchParams.has('sp') || searchParams.has('q')) {
+      navigate(basePath, { replace: true });
+    }
+  };
 
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: products.length };
@@ -389,20 +550,53 @@ export default function PricingBoard() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const qNorm = removeVietnameseTones(q).toLowerCase();
+    const qCompact = qNorm.replace(/[^a-z0-9]/g, '');
+
     return products.filter((p) => {
       if (catFilter !== 'all' && p.category !== catFilter) return false;
       if (!q) return true;
       const catLabel = PRODUCT_CATEGORIES[p.category].label;
       const hay = `${p.stt} ${p.name} ${p.type} ${p.duration} ${p.note} ${catLabel}`.toLowerCase();
-      return hay.includes(q);
+      if (hay.includes(q)) return true;
+      const hayNorm = removeVietnameseTones(hay).toLowerCase();
+      if (hayNorm.includes(qNorm)) return true;
+      const hayCompact = hayNorm.replace(/[^a-z0-9]/g, '');
+      return qCompact.length > 0 && hayCompact.includes(qCompact);
     });
   }, [products, catFilter, query]);
 
   const serviceCards = useMemo(() => groupProductsIntoServiceCards(filtered), [filtered]);
+  const totalServiceCount = useMemo(
+    () => groupProductsIntoServiceCards(products).length,
+    [products],
+  );
+  const filterDisplayName = useMemo(() => {
+    if (!urlKeyword) return '';
+    if (serviceCards.length === 0) return urlKeyword;
+    const uniqueNames = Array.from(new Set(serviceCards.map((c) => c.name.trim()).filter(Boolean)));
+    if (uniqueNames.length === 1) return uniqueNames[0];
+    const firstWords = uniqueNames[0].split(/\s+/);
+    let commonLen = firstWords.length;
+    for (let i = 1; i < uniqueNames.length; i++) {
+      const words = uniqueNames[i].split(/\s+/);
+      commonLen = Math.min(commonLen, words.length);
+      for (let k = 0; k < commonLen; k++) {
+        if (firstWords[k].toLowerCase() !== words[k].toLowerCase()) {
+          commonLen = k;
+          break;
+        }
+      }
+    }
+    if (commonLen > 0) {
+      return firstWords.slice(0, commonLen).join(' ');
+    }
+    return urlKeyword.replace(/\b\w/g, (c) => c.toUpperCase());
+  }, [urlKeyword, serviceCards]);
   const spans = useMemo(() => computeSpans(filtered), [filtered]);
 
   const handleCopyOrder = async (p: DigitalProduct) => {
-    const relativeQr = buildQuickQrLink(p);
+    const relativeQr = buildQuickQrLink(p, siteConfig.vietqrMemoTemplate);
     const fullQrUrl =
       typeof window !== 'undefined' ? `${window.location.origin}${relativeQr}` : relativeQr;
     const text = formatOrderCopyText(siteConfig.orderCopyTemplate, p, {
@@ -426,6 +620,32 @@ export default function PricingBoard() {
     window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
   };
 
+  const handleCopyProductLink = async (productName: string, key: string) => {
+    const slug = toProductSlug(productName);
+    if (!slug) return;
+    const fullUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${basePath}/${slug}`
+        : `${basePath}/${slug}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = fullUrl;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedLinkKey(key);
+    const msg = `Đã sao chép link (${basePath}/${slug})`;
+    setCopyToast(msg);
+    window.setTimeout(() => setCopiedLinkKey((cur) => (cur === key ? null : cur)), 2200);
+    window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
+  };
+
   const filterTabs = useMemo(() => {
     const tabs: Array<{ id: CategoryFilter; label: string }> = [{ id: 'all', label: 'Tất cả' }];
     for (const id of CATEGORY_ORDER) {
@@ -440,7 +660,7 @@ export default function PricingBoard() {
   }, [counts]);
 
   return (
-    <div className="relative space-y-6">
+    <div className={`relative space-y-6 ${cartEnabled && comboItems.length > 0 ? 'pb-28' : ''}`}>
       {copyToast && (
         <div
           role="status"
@@ -454,9 +674,15 @@ export default function PricingBoard() {
       {/* ==================== HEADER TINH GỌN (MẪU 1 & MẪU 4) ==================== */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          {isPreview && (
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <Sparkles className="h-3 w-3" />
+              Bản duyệt trước (Preview) · Tách biệt với /bang-gia
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-              Bảng Giá Sản Phẩm Số
+              {isPreview ? 'Bảng giá (Preview)' : 'Bảng Giá Sản Phẩm Số'}
             </h1>
             <button
               type="button"
@@ -527,7 +753,12 @@ export default function PricingBoard() {
             <input
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (!e.target.value.trim()) {
+                  resetPreviewSlugUrl();
+                }
+              }}
               placeholder="Tìm kiếm sản phẩm, dịch vụ... (VD: YouTube, Netflix, ChatGPT)"
               className={
                 isCyber
@@ -538,7 +769,10 @@ export default function PricingBoard() {
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  resetPreviewSlugUrl();
+                }}
                 aria-label="Xóa từ khóa"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
@@ -626,6 +860,24 @@ export default function PricingBoard() {
       </div>
 
       {/* ==================== NỘI DUNG: THẺ DỊCH VỤ HOẶC DẠNG BẢNG ==================== */}
+      {urlKeyword && filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-sky-50/80 px-3.5 py-2 text-xs font-semibold text-sky-800 dark:border-cyan-500/25 dark:bg-cyan-500/10 dark:text-cyan-200">
+          <span>
+            Đang lọc: <strong className="font-bold">{filterDisplayName}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              resetPreviewSlugUrl();
+            }}
+            className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-sky-700 shadow-sm transition hover:bg-sky-100 dark:bg-white/10 dark:text-cyan-100 dark:hover:bg-white/20"
+          >
+            Tất cả dịch vụ ({totalServiceCount})
+          </button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div
           className={
@@ -642,6 +894,7 @@ export default function PricingBoard() {
             onClick={() => {
               setQuery('');
               setCatFilter('all');
+              resetPreviewSlugUrl();
             }}
             className={
               isCyber
@@ -649,7 +902,7 @@ export default function PricingBoard() {
                 : 'mt-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-blue-600'
             }
           >
-            Xem toàn bộ {products.length} gói
+            Tất cả dịch vụ ({totalServiceCount})
           </button>
         </div>
       ) : viewMode === 'cards' ? (
@@ -660,8 +913,13 @@ export default function PricingBoard() {
               group={group}
               zaloUrl={siteConfig.contacts.zaloUrl}
               copiedStt={copiedStt}
+              copiedLinkKey={copiedLinkKey}
+              comboSttSet={comboSttSet}
               isCyber={isCyber}
+              cartEnabled={cartEnabled}
               onCopyOrder={handleCopyOrder}
+              onCopyProductLink={handleCopyProductLink}
+              onToggleCombo={handleToggleCombo}
               onOpenQr={(p) => setQrState({ product: p, variants: group.variants })}
             />
           ))}
@@ -786,6 +1044,45 @@ export default function PricingBoard() {
                           >
                             <QrCode className="h-3.5 w-3.5" />
                           </button>
+                          {cartEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleCombo(p)}
+                              title={
+                                comboSttSet.has(p.stt)
+                                  ? `Bỏ ${p.name} khỏi giỏ hàng`
+                                  : `Thêm ${p.name} vào giỏ hàng`
+                              }
+                              aria-pressed={comboSttSet.has(p.stt)}
+                              className={`grid h-7 w-7 place-items-center rounded-lg border transition ${
+                                comboSttSet.has(p.stt)
+                                  ? 'border-emerald-400 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:bg-white/[0.12]'
+                              }`}
+                            >
+                              {comboSttSet.has(p.stt) ? (
+                                <Check className="h-3.5 w-3.5" />
+                              ) : (
+                                <Plus className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyProductLink(p.name, `row-${p.stt}`)}
+                            title={`Copy link gửi riêng dịch vụ ${p.name}`}
+                            className={`grid h-7 w-7 place-items-center rounded-lg border transition ${
+                              copiedLinkKey === `row-${p.stt}`
+                                ? 'border-emerald-400 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:bg-white/[0.12]'
+                            }`}
+                          >
+                            {copiedLinkKey === `row-${p.stt}` ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : (
+                              <Link2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleCopyOrder(p)}
@@ -809,14 +1106,125 @@ export default function PricingBoard() {
         </div>
       )}
 
+      {/* ==================== THANH ĐƠN GỘP COMBO NỔI DƯỚI ĐÁY (PREVIEW) ==================== */}
+      {cartEnabled && comboItems.length > 0 && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+          <div
+            className={`pointer-events-auto mx-auto max-w-4xl rounded-2xl border p-3 shadow-2xl backdrop-blur-xl ${
+              isCyber
+                ? 'border-cyan-400/35 bg-zinc-950/90 text-white shadow-[0_12px_40px_-10px_rgba(6,182,212,0.45)]'
+                : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-zinc-900/95 dark:text-white'
+            }`}
+          >
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              {/* Tóm tắt số gói + tổng tiền + chips */}
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      isCyber
+                        ? 'bg-cyan-500/20 text-cyan-200'
+                        : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                    }`}
+                  >
+                    <ShoppingBag className="h-3 w-3" />
+                    Giỏ hàng · {comboItems.length} gói
+                  </span>
+                  <span className="num text-base font-extrabold text-red-600 dark:text-rose-400">
+                    {comboTotalAmount > 0 ? `${formatInt(comboTotalAmount)} đ` : 'Liên hệ'}
+                  </span>
+                  {comboContactCount > 0 && (
+                    <span className="text-[11px] font-medium text-amber-600 dark:text-amber-300">
+                      (+{comboContactCount} gói liên hệ)
+                    </span>
+                  )}
+                </div>
+
+                {/* Dải chip các gói đã chọn (cuộn ngang mượt) */}
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                  {comboItems.map((item) => (
+                    <span
+                      key={item.stt}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${
+                        isCyber
+                          ? 'border-white/10 bg-white/[0.06] text-zinc-200'
+                          : 'border-slate-200 bg-slate-100/90 text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200'
+                      }`}
+                    >
+                      <span className="max-w-[140px] truncate">{item.name}</span>
+                      <span className="text-[10px] opacity-70">
+                        · {formatDurationPill(item.duration)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveComboItem(item.stt)}
+                        aria-label={`Bỏ ${item.name}`}
+                        className="ml-0.5 rounded p-0.5 opacity-60 transition hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Nút xóa & nút Thanh toán Combo */}
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setComboItems([])}
+                  title="Xóa tất cả gói trong giỏ hàng"
+                  className={`inline-flex h-10 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+                    isCyber
+                      ? 'border-white/10 bg-white/[0.04] text-zinc-400 hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300'
+                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-400 dark:hover:text-rose-400'
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">Xóa</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setComboModalOpen(true)}
+                  className={
+                    isCyber
+                      ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 text-xs font-bold text-white shadow-[0_0_18px_rgba(6,182,212,0.4)] transition hover:from-cyan-400 hover:to-teal-400 sm:flex-none'
+                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 sm:flex-none'
+                  }
+                >
+                  <QrCode className="h-4 w-4 shrink-0" />
+                  <span>Thanh toán</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {qrState && (
         <PricingQrModal
           product={qrState.product}
           variants={qrState.variants}
           zaloUrl={siteConfig.contacts.zaloUrl}
+          memoTemplate={siteConfig.vietqrMemoTemplate}
           isCyber={isCyber}
+          showSavings
           onCopyOrder={handleCopyOrder}
           onClose={() => setQrState(null)}
+        />
+      )}
+
+      {cartEnabled && comboModalOpen && comboItems.length > 0 && (
+        <ComboQrModal
+          items={comboItems}
+          zaloUrl={siteConfig.contacts.zaloUrl}
+          comboCopyTemplate={siteConfig.comboOrderCopyTemplate}
+          comboMemoTemplate={siteConfig.comboVietqrMemoTemplate}
+          isCyber={isCyber}
+          onRemoveItem={handleRemoveComboItem}
+          onCopyComboOrder={handleCopyComboToast}
+          onClose={() => setComboModalOpen(false)}
         />
       )}
     </div>

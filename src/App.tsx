@@ -18,6 +18,7 @@ const DriveGalleryPage = lazy(() => import('./features/drive-gallery/DriveGaller
 const DriveGalleryUpdatePage = lazy(
   () => import('./features/drive-gallery-update/DriveGalleryUpdatePage'),
 );
+const PricingBoardPreview = lazy(() => import('./features/pricing/PricingBoard'));
 const ShortAlbumPage = lazy(
   () => import('./features/drive-gallery-update/ShortAlbumPage'),
 );
@@ -161,6 +162,15 @@ function AppRoutes() {
                 />
               );
 
+            if (tool.slug === 'bang-gia') {
+              return (
+                <Route key={tool.slug} path={`/${tool.slug}`}>
+                  <Route index element={element} />
+                  <Route path=":productSlug" element={element} />
+                </Route>
+              );
+            }
+
             return <Route key={tool.slug} path={`/${tool.slug}`} element={element} />;
           })}
           <Route
@@ -174,6 +184,34 @@ function AppRoutes() {
                 }
               >
                 <DriveGalleryUpdatePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/bang-gia-update"
+            element={
+              <Suspense
+                fallback={
+                  <div className="grid min-h-[360px] place-items-center text-sm font-medium text-slate-400">
+                    Đang tải bản duyệt trước...
+                  </div>
+                }
+              >
+                <PricingBoardPreview isPreview />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/bang-gia-update/:productSlug"
+            element={
+              <Suspense
+                fallback={
+                  <div className="grid min-h-[360px] place-items-center text-sm font-medium text-slate-400">
+                    Đang tải bản duyệt trước...
+                  </div>
+                }
+              >
+                <PricingBoardPreview isPreview />
               </Suspense>
             }
           />

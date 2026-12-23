@@ -10,14 +10,17 @@ import {
   removeVietnameseTones,
   sanitizeAccountNo,
 } from '../../vietqr/lib/vietqrPayload';
-import { detectBrandVisual, formatDurationPill } from '../lib/pricingGroups';
+import { buildSingleVietQrMemo } from '../lib/orderTemplate';
+import { computePlanSavings, detectBrandVisual, formatDurationPill } from '../lib/pricingGroups';
 import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './BrandLogo';
 
 interface Props {
   product: DigitalProduct;
   variants?: DigitalProduct[];
   zaloUrl: string;
+  memoTemplate?: string;
   isCyber: boolean;
+  showSavings?: boolean;
   onCopyOrder: (p: DigitalProduct) => void;
   onClose: () => void;
 }
@@ -26,7 +29,9 @@ export function PricingQrModal({
   product,
   variants = [],
   zaloUrl,
+  memoTemplate,
   isCyber,
+  showSavings = false,
   onCopyOrder,
   onClose,
 }: Props) {
@@ -46,17 +51,17 @@ export function PricingQrModal({
     [activeProduct.category, activeProduct.name],
   );
   const tone = BRAND_TONE_CLASSES[getBrandTone(brand.kind)];
+  const savings = useMemo(
+    () => (showSavings && activeProduct.showSavings ? computePlanSavings(activeProduct, variants) : null),
+    [activeProduct, showSavings, variants],
+  );
 
   const qrInfo = useMemo(() => {
     const bank = findBank(SITE_CONFIG.payment.bankCode) ?? BANKS[0];
     const accountNo = sanitizeAccountNo(SITE_CONFIG.payment.accountNo);
     const accountName = removeVietnameseTones(SITE_CONFIG.payment.accountName).toUpperCase().trim();
     const amount = activeProduct.price !== null && activeProduct.price > 0 ? activeProduct.price : 0;
-    const memo = removeVietnameseTones(
-      `KTIT ${activeProduct.stt} ${activeProduct.name} ${activeProduct.duration}`,
-    )
-      .trim()
-      .slice(0, 50);
+    const memo = buildSingleVietQrMemo(activeProduct, memoTemplate);
     const payload = buildVietQrPayload({
       bankBin: bank.bin,
       accountNo,
@@ -64,7 +69,7 @@ export function PricingQrModal({
       memo,
     });
     return { bank, accountNo, accountName, amount, memo, payload };
-  }, [activeProduct]);
+  }, [activeProduct, memoTemplate]);
 
   // Khóa cuộn trang nền & đóng bằng phím Esc
   useEffect(() => {
@@ -189,6 +194,18 @@ export function PricingQrModal({
                 <span className="num font-extrabold text-red-600 dark:text-rose-400">
                   {activeProduct.price !== null ? `${formatInt(activeProduct.price)} đ` : 'Liên hệ'}
                 </span>
+                {savings && (
+                  <>
+                    <span className="num text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
+                      (~{formatInt(savings.perMonth)}đ/th)
+                    </span>
+                    {savings.savedPct >= 2 && (
+                      <span className="num rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        -{savings.savedPct}%
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>

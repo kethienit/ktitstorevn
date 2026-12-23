@@ -35,6 +35,8 @@ export interface DigitalProduct {
   note: string;
   /** Nhãn phụ nổi bật (VD: "Tặng +1 tháng", "Hot") */
   highlight?: string;
+  /** Cột I trên Sheet: bật/tắt hiển thị giá chia theo tháng & nhãn Tiết kiệm X% */
+  showSavings?: boolean;
   /**
    * Mã khối gộp ô gốc trên Google Sheet:
    * Chỉ những dòng liên tiếp có cùng groupId mới gộp rowSpan với nhau (tái hiện 1:1 bảng Sheet).
