@@ -539,16 +539,7 @@ html.theme-tet-light body {
   position: relative;
   background-color: #fdf8f2;
   color: #1f1414;
-}
-
-/* Họa tiết mây truyền thống chìm cực mờ 2 bên lề (giấy dó ấm, không che chữ) */
-html.theme-tet-light body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-color: #fdf8f2;
+  /* Họa tiết mây truyền thống chìm cực mờ 2 bên lề (giấy dó ấm, không dùng fixed để tránh viền đáy trên Safari iOS) */
   background-image:
     radial-gradient(640px circle at 92% 6%, rgba(244, 114, 182, 0.08), transparent 65%),
     radial-gradient(560px circle at 8% 82%, rgba(217, 119, 6, 0.06), transparent 68%),
@@ -899,21 +890,13 @@ html.theme-tet-dark {
 html.theme-tet-dark body {
   position: relative;
   background-color: #15070a !important;
-  background-image: none;
   color: #faf5f0;
-}
-
-/* Ánh sáng ấm rượu vang & vàng kim tinh tế (không dùng ô lưới Cyber) */
-html.theme-tet-dark body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
+  /* Ánh sáng ấm rượu vang & vàng kim tinh tế (đặt trực tiếp lên body để không tạo viền đáy trên Safari iOS) */
+  background-image:
     radial-gradient(640px circle at 14% 8%, rgba(185, 28, 28, 0.18), transparent 68%),
     radial-gradient(580px circle at 88% 12%, rgba(212, 175, 55, 0.1), transparent 66%),
-    radial-gradient(620px circle at 50% 96%, rgba(136, 19, 55, 0.16), transparent 72%);
+    radial-gradient(620px circle at 50% 96%, rgba(136, 19, 55, 0.16), transparent 72%) !important;
+  background-repeat: no-repeat;
 }
 
 /* Scrollbar Tết Tối */
@@ -2014,6 +1997,12 @@ html.theme-noel-dark header {
   background-color: rgba(11, 23, 19, 0.92) !important;
   border-color: rgba(167, 196, 184, 0.22) !important;
   backdrop-filter: blur(14px);
+}
+
+html.theme-noel-dark .ktit-nav-logo {
+  background: linear-gradient(135deg, #166534, #0f3d26) !important;
+  border: 1px solid rgba(167, 196, 184, 0.5) !important;
+  box-shadow: 0 4px 14px -2px rgba(16, 185, 129, 0.32) !important;
 }
 
 html.theme-noel-dark footer {
