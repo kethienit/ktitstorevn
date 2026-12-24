@@ -1,4 +1,4 @@
-import { Check, Flower2, Moon, Sparkles, Sun } from 'lucide-react';
+import { Check, Flower2, Moon, Snowflake, Sparkles, Sun } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -240,6 +240,7 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
 
   const current = ALL_OPTIONS.find((o) => o.id === theme) ?? ALL_OPTIONS[0];
   const CurrentIcon = current.icon;
+  const isNoelTheme = theme === 'noel-light' || theme === 'noel-dark';
 
   const triggerClass =
     theme === 'cyber'
@@ -249,9 +250,9 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
         : theme === 'tet-dark'
           ? 'border-[#D4AF37]/50 bg-[#271015] text-[#F5C451] shadow-[0_0_14px_-4px_rgba(212,175,55,0.32)] hover:border-[#F5C451]/75 hover:bg-[#32151B]'
           : theme === 'noel-light'
-            ? 'border-emerald-200 bg-emerald-50/90 text-emerald-800 shadow-sm hover:border-emerald-400'
+            ? 'border-[#E2D6C8] bg-[#F6F1EA] text-[#B91C1C] shadow-sm hover:border-[#B91C1C]/45 hover:bg-[#EFE7DC]'
             : theme === 'noel-dark'
-              ? 'border-emerald-500/40 bg-emerald-950/70 text-emerald-200 hover:border-emerald-400/70'
+              ? 'border-[#A7C4B8]/45 bg-[#12241E] text-[#ECFDF5] hover:border-[#A7C4B8]/75 hover:bg-[#162C25]'
               : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-600 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-200 dark:hover:border-gray-700 dark:hover:text-amber-400';
 
   const popoverClass =
@@ -259,7 +260,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
       ? 'border-[#EAD8C3] bg-[#FFFDF9] shadow-xl shadow-[#7C3E20]/10'
       : theme === 'tet-dark'
         ? 'border-[#D4AF37]/35 bg-[#1E0B0F] shadow-2xl shadow-black/75'
-        : 'cyber-panel border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-gray-800 dark:bg-gray-900 dark:shadow-black/50';
+        : theme === 'noel-light'
+          ? 'border-[#E8DFD3] bg-[#FFFDFA] shadow-xl shadow-[#57401E]/10'
+          : theme === 'noel-dark'
+            ? 'border-[#A7C4B8]/30 bg-[#10201A] shadow-2xl shadow-black/70'
+            : 'cyber-panel border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-gray-800 dark:bg-gray-900 dark:shadow-black/50';
 
   const highlightBgClass =
     theme === 'tet-light'
@@ -268,7 +273,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
         ? 'bg-[#D4AF37]/[0.16] ring-1 ring-[#D4AF37]/30'
         : theme === 'cyber'
           ? 'bg-sky-400/[0.15] ring-1 ring-sky-400/25'
-          : 'bg-slate-200/75 dark:bg-white/[0.09]';
+          : theme === 'noel-light'
+            ? 'bg-[#EFE7DC] ring-1 ring-[#E2D6C8]'
+            : theme === 'noel-dark'
+              ? 'bg-[#A7C4B8]/[0.12] ring-1 ring-[#A7C4B8]/25'
+              : 'bg-slate-200/75 dark:bg-white/[0.09]';
 
   const getOptionActiveClass = (optId: ThemeMode) => {
     if (optId === 'cyber') return 'bg-sky-500/15 text-sky-300';
@@ -276,7 +285,7 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
       return 'bg-[#C81E2B]/10 text-[#B81D27] dark:bg-[#C81E2B]/20 dark:text-[#FCA5A5]';
     if (optId === 'tet-dark') return 'bg-[#D4AF37]/15 text-[#A16207] dark:text-[#F5C451]';
     if (optId === 'noel-light' || optId === 'noel-dark')
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+      return 'bg-[#166534]/10 text-[#166534] dark:bg-[#A7C4B8]/15 dark:text-[#ECFDF5]';
     return 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400';
   };
 
@@ -285,9 +294,9 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
     if (optId === 'dark') return 'bg-indigo-500/15 text-indigo-400';
     if (optId === 'tet-light') return 'bg-[#FDECEB] text-[#C81E2B] dark:bg-[#C81E2B]/20';
     if (optId === 'tet-dark') return 'bg-[#36161B] text-[#F5C451] border border-[#D4AF37]/35';
-    if (optId === 'noel-light') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20';
+    if (optId === 'noel-light') return 'bg-[#FDECEC] text-[#B91C1C] dark:bg-[#B91C1C]/20';
     if (optId === 'noel-dark')
-      return 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/35';
+      return 'bg-[#12241E] text-[#DCEAE4] border border-[#A7C4B8]/40';
     return 'bg-amber-500/15 text-amber-500';
   };
 
@@ -370,7 +379,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                       ? 'border-[#EFE0D0]'
                       : theme === 'tet-dark'
                         ? 'border-[#D4AF37]/20'
-                        : 'border-slate-100 dark:border-white/10'
+                        : theme === 'noel-light'
+                          ? 'border-[#E8DFD3]'
+                          : theme === 'noel-dark'
+                            ? 'border-[#A7C4B8]/20'
+                            : 'border-slate-100 dark:border-white/10'
                   }`
                 : 'relative z-[1]'
             }
@@ -381,7 +394,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                   ? 'text-[#9A7B69]'
                   : theme === 'tet-dark'
                     ? 'text-[#B5A0A4]'
-                    : 'text-slate-400'
+                    : theme === 'noel-light'
+                      ? 'text-[#8A817A]'
+                      : theme === 'noel-dark'
+                        ? 'text-[#8CA69C]'
+                        : 'text-slate-400'
               }`}
             >
               {group.heading}
@@ -420,7 +437,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                           ? 'text-[#2B1D1A]'
                           : theme === 'tet-dark'
                             ? 'text-[#EFE4E6]'
-                            : 'text-slate-700 dark:text-slate-200'
+                            : theme === 'noel-light'
+                              ? 'text-[#292524]'
+                              : theme === 'noel-dark'
+                                ? 'text-[#E2ECE8]'
+                                : 'text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -463,7 +484,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                               ? 'text-[#846A5E]'
                               : theme === 'tet-dark'
                                 ? 'text-[#A68E93]'
-                                : 'text-slate-400'
+                                : theme === 'noel-light'
+                                  ? 'text-[#78716C]'
+                                  : theme === 'noel-dark'
+                                    ? 'text-[#8CA69C]'
+                                    : 'text-slate-400'
                           }`}
                         >
                           {opt.desc}
@@ -490,7 +515,11 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                     ? 'border-[#EFE0D0]'
                     : theme === 'tet-dark'
                       ? 'border-[#D4AF37]/20'
-                      : 'border-slate-100 dark:border-white/10'
+                      : theme === 'noel-light'
+                        ? 'border-[#E8DFD3]'
+                        : theme === 'noel-dark'
+                          ? 'border-[#A7C4B8]/20'
+                          : 'border-slate-100 dark:border-white/10'
                 }`}
               >
                 <button
@@ -512,20 +541,32 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                       ? 'text-[#2B1D1A]'
                       : theme === 'tet-dark'
                         ? 'text-[#EFE4E6]'
-                        : 'text-slate-600 dark:text-slate-300'
+                        : theme === 'noel-light'
+                          ? 'text-[#292524]'
+                          : theme === 'noel-dark'
+                            ? 'text-[#E2ECE8]'
+                            : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   <span className="flex items-center gap-2 text-xs font-semibold">
-                    <Flower2
-                      className={`ktit-tm-ic h-3.5 w-3.5 shrink-0 ${
-                        theme === 'tet-dark'
-                          ? 'text-[#F5C451]'
-                          : theme === 'tet-light'
-                            ? 'text-[#C81E2B]'
-                            : 'text-pink-500'
-                      }`}
-                    />
-                    <span>Hiệu ứng hoa rơi</span>
+                    {isNoelTheme ? (
+                      <Snowflake
+                        className={`ktit-tm-ic h-3.5 w-3.5 shrink-0 ${
+                          theme === 'noel-dark' ? 'text-[#DCEAE4]' : 'text-[#166534]'
+                        }`}
+                      />
+                    ) : (
+                      <Flower2
+                        className={`ktit-tm-ic h-3.5 w-3.5 shrink-0 ${
+                          theme === 'tet-dark'
+                            ? 'text-[#F5C451]'
+                            : theme === 'tet-light'
+                              ? 'text-[#C81E2B]'
+                              : 'text-pink-500'
+                        }`}
+                      />
+                    )}
+                    <span>{isNoelTheme ? 'Hiệu ứng tuyết rơi' : 'Hiệu ứng hoa rơi'}</span>
                   </span>
                   <span
                     aria-hidden="true"
@@ -535,8 +576,12 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                           ? 'bg-[#D4AF37]'
                           : theme === 'tet-light'
                             ? 'bg-[#C81E2B]'
-                            : 'bg-blue-600'
-                        : theme === 'tet-dark'
+                            : theme === 'noel-light'
+                              ? 'bg-[#166534]'
+                              : theme === 'noel-dark'
+                                ? 'bg-[#10B981]'
+                                : 'bg-blue-600'
+                        : theme === 'tet-dark' || theme === 'noel-dark'
                           ? 'bg-white/15'
                           : 'bg-slate-300 dark:bg-gray-700'
                     }`}

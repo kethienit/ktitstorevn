@@ -1,5 +1,5 @@
 import { KeyRound, Plus, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import { getTotpRemainingSeconds } from './lib/totp';
 import {
@@ -15,6 +15,9 @@ import { VAULT_TABS, type VaultAccountInput, type VaultAccountRecord, type Vault
 interface Props {
   apiUrl: string;
   token: string;
+  isActive?: boolean;
+  refreshSeq?: number;
+  onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
   onToast: (msg: string) => void;
 }
@@ -49,7 +52,15 @@ const VAULT_TAB_STYLES: Record<
   },
 };
 
-export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
+export function VaultSection({
+  apiUrl,
+  token,
+  isActive = true,
+  refreshSeq = 0,
+  onLoadingChange,
+  onApiError,
+  onToast,
+}: Props) {
   const [records, setRecords] = useState<VaultAccountRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,22 +73,34 @@ export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
     record?: VaultAccountRecord;
   } | null>(null);
 
-  // Đồng hồ TOTP 1 giây dùng chung cho toàn bộ thẻ để tiết kiệm tài nguyên
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const hasLoadedRef = useRef(false);
+  const lastRefreshSeqRef = useRef(refreshSeq);
+
+  // Đồng hồ TOTP 1 giây chỉ chạy khi tab đang hiển thị (tránh re-render thừa khi ẩn)
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
+    if (!isActive) return;
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isActive]);
+
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
 
   const totpWindow = Math.floor(nowMs / 30_000);
   const remainingSec = getTotpRemainingSeconds(nowMs);
 
   const fetchVault = useCallback(async () => {
-    if (!apiUrl || !token) return;
+    const activeToken = tokenRef.current;
+    if (!apiUrl || !activeToken) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await vaultListAccounts(apiUrl, token);
+      const res = await vaultListAccounts(apiUrl, activeToken);
       setRecords(res.items);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không tải được Kho tài khoản gốc.';
@@ -86,11 +109,21 @@ export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, token, onApiError]);
+  }, [apiUrl, onApiError]);
 
+  // Chỉ tải 1 lần duy nhất khi tab được mở lần đầu trong phiên
   useEffect(() => {
+    if (hasLoadedRef.current || !apiUrl || !tokenRef.current) return;
+    hasLoadedRef.current = true;
     void fetchVault();
-  }, [fetchVault]);
+  }, [apiUrl, fetchVault]);
+
+  // Tải lại khi bấm nút Làm mới trên Header của Admin
+  useEffect(() => {
+    if (refreshSeq === lastRefreshSeqRef.current) return;
+    lastRefreshSeqRef.current = refreshSeq;
+    void fetchVault();
+  }, [refreshSeq, fetchVault]);
 
   const filtered = useMemo(() => {
     const kw = query.trim().toLowerCase();
@@ -308,7 +341,7 @@ export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
         </div>
       )}
 
-      {formState && (
+      {isActive && formState && (
         <VaultFormDialog
           mode={formState.mode}
           tab={formState.record?.tab ?? activeTab}

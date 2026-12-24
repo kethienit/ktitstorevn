@@ -26,6 +26,9 @@ import type { ConfigSheetItem } from './types';
 interface Props {
   apiUrl: string;
   token: string;
+  isActive?: boolean;
+  refreshSeq?: number;
+  onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
   onToast: (msg: string) => void;
   onConfigSaved: () => void;
@@ -175,6 +178,9 @@ const DIRTY_CLS =
 export function ConfigEditorSection({
   apiUrl,
   token,
+  isActive: _isActive = true,
+  refreshSeq = 0,
+  onLoadingChange,
   onApiError,
   onToast,
   onConfigSaved,
@@ -190,6 +196,14 @@ export function ConfigEditorSection({
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const fieldRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const hasLoadedRef = useRef(false);
+  const lastRefreshSeqRef = useRef(refreshSeq);
+
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
 
   const insertVariableAtCursor = (key: string, currentValue: string, token: string) => {
     const el = fieldRefs.current[key];
@@ -226,7 +240,7 @@ export function ConfigEditorSection({
     setLoading(true);
     setError(null);
     try {
-      const res = await adminConfigList(apiUrl, token);
+      const res = await adminConfigList(apiUrl, tokenRef.current);
       setItems(res.items);
       setSyncedAt(res.syncedAt);
     } catch (err) {
@@ -236,11 +250,21 @@ export function ConfigEditorSection({
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, token, onApiError]);
+  }, [apiUrl, onApiError]);
 
+  // Chỉ tải 1 lần duy nhất khi mở tab Cấu hình lần đầu trong phiên
   useEffect(() => {
+    if (hasLoadedRef.current || !apiUrl) return;
+    hasLoadedRef.current = true;
     void fetchConfig();
-  }, [fetchConfig]);
+  }, [apiUrl, fetchConfig]);
+
+  // Tải lại thủ công khi bấm nút Làm mới trên Header của Admin
+  useEffect(() => {
+    if (refreshSeq === lastRefreshSeqRef.current) return;
+    lastRefreshSeqRef.current = refreshSeq;
+    void fetchConfig();
+  }, [refreshSeq, fetchConfig]);
 
   const byKey = useMemo(() => {
     const map = new Map<string, ConfigSheetItem>();

@@ -14,7 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SITE_CONFIG } from '../../data/siteConfig';
@@ -56,6 +56,14 @@ import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types'
 
 type StatusFilter = 'all' | 'expiring_0_10' | 'expiring_10_20' | 'expired' | 'empty';
 type ViewLayout = 'groups' | 'flat';
+type AdminSection = 'customers' | 'vault' | 'pricing' | 'config';
+
+const INITIAL_MOUNTED_SECTIONS: Record<AdminSection, boolean> = {
+  customers: true,
+  vault: false,
+  pricing: false,
+  config: false,
+};
 
 const TAB_BRAND_STYLES: Record<
   ServiceTabName,
@@ -102,10 +110,37 @@ export default function AdminPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ServiceTabName>('YTB VN');
-  const [adminSection, setAdminSection] = useState<'customers' | 'vault' | 'pricing' | 'config'>('customers');
+  const [adminSection, setAdminSection] = useState<AdminSection>('customers');
+  const [mountedSections, setMountedSections] = useState<Record<AdminSection, boolean>>(
+    INITIAL_MOUNTED_SECTIONS,
+  );
+  const [refreshSeq, setRefreshSeq] = useState<{ vault: number; pricing: number; config: number }>({
+    vault: 0,
+    pricing: 0,
+    config: 0,
+  });
+  const [sectionLoading, setSectionLoading] = useState<{
+    vault: boolean;
+    pricing: boolean;
+    config: boolean;
+  }>({
+    vault: false,
+    pricing: false,
+    config: false,
+  });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewLayout, setViewLayout] = useState<ViewLayout>('groups');
   const [query, setQuery] = useState('');
+
+  const customersLoadedRef = useRef(false);
+  const tokenRef = useRef(session?.token ?? '');
+  tokenRef.current = session?.token ?? '';
+  const scrollPositionsRef = useRef<Record<AdminSection, number>>({
+    customers: 0,
+    vault: 0,
+    pricing: 0,
+    config: 0,
+  });
 
   const [renewTarget, setRenewTarget] = useState<{
     record: CustomerRecord;
@@ -122,15 +157,59 @@ export default function AdminPage() {
   const [newPass, setNewPass] = useState('');
   const [passSaving, setPassSaving] = useState(false);
 
+  const selectAdminSection = useCallback(
+    (next: AdminSection) => {
+      if (next === adminSection) return;
+      if (typeof window !== 'undefined') {
+        scrollPositionsRef.current[adminSection] = window.scrollY;
+      }
+      setAdminSection(next);
+      setMountedSections((prev) => (prev[next] ? prev : { ...prev, [next]: true }));
+      if (typeof window !== 'undefined') {
+        const targetY = scrollPositionsRef.current[next] ?? 0;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+        });
+      }
+    },
+    [adminSection],
+  );
+
+  // Đăng xuất an toàn: unmount toàn bộ 4 tab & xóa sạch mọi state/cache nhạy cảm trong bộ nhớ
+  const handleLogout = useCallback(
+    (reason?: string) => {
+      customersLoadedRef.current = false;
+      scrollPositionsRef.current = { customers: 0, vault: 0, pricing: 0, config: 0 };
+      setRecords([]);
+      setListError(null);
+      setLoadingList(false);
+      setSavingRowKey(null);
+      setAdminSection('customers');
+      setMountedSections(INITIAL_MOUNTED_SECTIONS);
+      setRefreshSeq({ vault: 0, pricing: 0, config: 0 });
+      setSectionLoading({ vault: false, pricing: false, config: false });
+      setActiveTab('YTB VN');
+      setStatusFilter('all');
+      setViewLayout('groups');
+      setQuery('');
+      setRenewTarget(null);
+      setFormTarget(null);
+      setMoveTarget(null);
+      setBulkReminderOpen(false);
+      setPassModalOpen(false);
+      setOldPass('');
+      setNewPass('');
+      clearSession();
+      if (reason) setLoginError(reason);
+    },
+    [clearSession],
+  );
+
   const handleIdleLogout = useCallback(() => {
-    setRenewTarget(null);
-    setFormTarget(null);
-    setPassModalOpen(false);
-    clearSession();
-    setLoginError(
+    handleLogout(
       `Đã tự động đăng xuất do không thao tác trong ${siteConfig.adminIdleMinutes} phút.`,
     );
-  }, [clearSession, siteConfig.adminIdleMinutes]);
+  }, [handleLogout, siteConfig.adminIdleMinutes]);
 
   const { warningSecondsLeft, keepAlive } = useAdminIdleLogout({
     enabled: Boolean(session),
@@ -166,40 +245,42 @@ export default function AdminPage() {
   const handleApiError = useCallback(
     (err: unknown) => {
       if (err instanceof AdminApiError && err.code === 'UNAUTHORIZED') {
-        clearSession();
-        setLoginError(err.message);
+        handleLogout(err.message);
         return;
       }
       const msg = err instanceof Error ? err.message : 'Đã có lỗi xảy ra.';
       setListError(msg);
       showToast(msg);
     },
-    [clearSession, showToast],
+    [handleLogout, showToast],
   );
 
   const fetchAll = useCallback(async () => {
-    if (!session || !siteConfig.adminApiUrl) return;
+    const token = tokenRef.current;
+    if (!token || !siteConfig.adminApiUrl) return;
     setLoadingList(true);
     setListError(null);
     try {
-      const res = await adminListCustomers(siteConfig.adminApiUrl, session.token);
+      const res = await adminListCustomers(siteConfig.adminApiUrl, token);
       setRecords(res.items);
     } catch (err) {
       handleApiError(err);
     } finally {
       setLoadingList(false);
     }
-  }, [session, siteConfig.adminApiUrl, handleApiError]);
+  }, [siteConfig.adminApiUrl, handleApiError]);
 
   // Làm mới cấu hình từ Sheet Config ngay khi mở trang Admin để luôn nhận admin_api_url mới nhất
   useEffect(() => {
     refreshRemoteConfig();
   }, [refreshRemoteConfig]);
 
+  // Chỉ tải danh sách khách hàng 1 lần duy nhất cho mỗi phiên đăng nhập (không tự tải lại khi đổi tab/đổi mật khẩu)
   useEffect(() => {
-    if (session && siteConfig.adminApiUrl) {
-      void fetchAll();
-    }
+    if (!session || !siteConfig.adminApiUrl) return;
+    if (customersLoadedRef.current) return;
+    customersLoadedRef.current = true;
+    void fetchAll();
   }, [session, siteConfig.adminApiUrl, fetchAll]);
 
   const handleLogin = async (username: string, password: string) => {
@@ -474,6 +555,38 @@ export default function AdminPage() {
     }
   };
 
+  const handleVaultLoadingChange = useCallback((loading: boolean) => {
+    setSectionLoading((prev) => (prev.vault === loading ? prev : { ...prev, vault: loading }));
+  }, []);
+
+  const handlePricingLoadingChange = useCallback((loading: boolean) => {
+    setSectionLoading((prev) =>
+      prev.pricing === loading ? prev : { ...prev, pricing: loading },
+    );
+  }, []);
+
+  const handleConfigLoadingChange = useCallback((loading: boolean) => {
+    setSectionLoading((prev) => (prev.config === loading ? prev : { ...prev, config: loading }));
+  }, []);
+
+  const handleConfigSaved = useCallback(() => {
+    void refreshRemoteConfig();
+  }, [refreshRemoteConfig]);
+
+  const activeSectionLoading =
+    adminSection === 'customers' ? loadingList : sectionLoading[adminSection];
+
+  const handleHeaderRefresh = () => {
+    if (adminSection === 'customers') {
+      void fetchAll();
+    } else {
+      setRefreshSeq((prev) => ({
+        ...prev,
+        [adminSection]: prev[adminSection] + 1,
+      }));
+    }
+  };
+
   if (!session) {
     return (
       <LoginForm
@@ -518,11 +631,12 @@ export default function AdminPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void fetchAll()}
-              disabled={loadingList}
+              onClick={handleHeaderRefresh}
+              disabled={activeSectionLoading}
+              title="Tải lại dữ liệu mới nhất từ Google Sheet cho tab đang mở"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${activeSectionLoading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Làm mới</span>
             </button>
 
@@ -540,7 +654,7 @@ export default function AdminPage() {
 
             <button
               type="button"
-              onClick={clearSession}
+              onClick={() => handleLogout()}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -574,7 +688,7 @@ export default function AdminPage() {
                 selectedIndex={activeSectionIdx}
                 onSelect={(idx) => {
                   const target = sectionTabs[idx];
-                  if (target) setAdminSection(target.id);
+                  if (target) selectAdminSection(target.id);
                 }}
                 options={sectionTabs.map((tab) => {
                   const Icon = tab.icon;
@@ -600,30 +714,51 @@ export default function AdminPage() {
           })()}
         </div>
 
-        {adminSection === 'vault' ? (
-          <VaultSection
-            apiUrl={siteConfig.adminApiUrl}
-            token={session.token}
-            onApiError={handleApiError}
-            onToast={showToast}
-          />
-        ) : adminSection === 'pricing' ? (
-          <PricingEditorSection
-            apiUrl={siteConfig.adminApiUrl}
-            token={session.token}
-            onApiError={handleApiError}
-            onToast={showToast}
-          />
-        ) : adminSection === 'config' ? (
-          <ConfigEditorSection
-            apiUrl={siteConfig.adminApiUrl}
-            token={session.token}
-            onApiError={handleApiError}
-            onToast={showToast}
-            onConfigSaved={() => void refreshRemoteConfig()}
-          />
-        ) : (
-          <>
+        {/* Lazy-mount + Keep-Alive: chỉ tải 1 lần khi mở tab lần đầu, ẩn bằng CSS hidden khi đổi tab */}
+        {mountedSections.vault && (
+          <div className={adminSection === 'vault' ? '' : 'hidden'}>
+            <VaultSection
+              apiUrl={siteConfig.adminApiUrl}
+              token={session.token}
+              isActive={adminSection === 'vault'}
+              refreshSeq={refreshSeq.vault}
+              onLoadingChange={handleVaultLoadingChange}
+              onApiError={handleApiError}
+              onToast={showToast}
+            />
+          </div>
+        )}
+
+        {mountedSections.pricing && (
+          <div className={adminSection === 'pricing' ? '' : 'hidden'}>
+            <PricingEditorSection
+              apiUrl={siteConfig.adminApiUrl}
+              token={session.token}
+              isActive={adminSection === 'pricing'}
+              refreshSeq={refreshSeq.pricing}
+              onLoadingChange={handlePricingLoadingChange}
+              onApiError={handleApiError}
+              onToast={showToast}
+            />
+          </div>
+        )}
+
+        {mountedSections.config && (
+          <div className={adminSection === 'config' ? '' : 'hidden'}>
+            <ConfigEditorSection
+              apiUrl={siteConfig.adminApiUrl}
+              token={session.token}
+              isActive={adminSection === 'config'}
+              refreshSeq={refreshSeq.config}
+              onLoadingChange={handleConfigLoadingChange}
+              onApiError={handleApiError}
+              onToast={showToast}
+              onConfigSaved={handleConfigSaved}
+            />
+          </div>
+        )}
+
+        <div className={adminSection === 'customers' ? 'space-y-6' : 'hidden'}>
             <DashboardCards stats={stats} />
 
         {listError && (
@@ -834,8 +969,7 @@ export default function AdminPage() {
             ))}
           </div>
         )}
-          </>
-        )}
+        </div>
       </main>
 
       {/* Dialogs */}

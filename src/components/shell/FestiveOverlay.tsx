@@ -364,8 +364,324 @@ function LanternSvg({
   );
 }
 
+interface Snowflake {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  swayAmp: number;
+  swaySpeed: number;
+  swayPhase: number;
+  alpha: number;
+  crystal: boolean;
+  rot: number;
+  rotSpeed: number;
+}
+
+function createSnowflake(width: number, height: number, isDark: boolean, randomY: boolean): Snowflake {
+  // Ở Giáng Sinh Sáng ưu tiên rơi 2 bên lề để không làm rối vùng nội dung giữa
+  let x = Math.random() * width;
+  if (!isDark && width >= 768) {
+    const side = Math.random() < 0.5 ? 0 : 1;
+    const band = Math.max(120, width * 0.22);
+    x = side === 0 ? Math.random() * band : width - Math.random() * band;
+  }
+  const crystal = Math.random() < (isDark ? 0.45 : 0.6);
+  return {
+    x,
+    y: randomY ? Math.random() * height : -12 - Math.random() * 40,
+    r: crystal ? 3.6 + Math.random() * 3 : 1.2 + Math.random() * 1.8,
+    vy: 0.32 + Math.random() * 0.5,
+    swayAmp: 0.25 + Math.random() * 0.45,
+    swaySpeed: 0.006 + Math.random() * 0.01,
+    swayPhase: Math.random() * Math.PI * 2,
+    alpha: isDark ? 0.45 + Math.random() * 0.4 : 0.55 + Math.random() * 0.3,
+    crystal,
+    rot: Math.random() * Math.PI,
+    rotSpeed: (Math.random() - 0.5) * 0.01,
+  };
+}
+
+/** Tuyết rơi nhẹ bằng Canvas (tự dừng khi ẩn tab, tôn trọng reduced-motion) */
+function FallingSnowCanvas({ isDark }: { isDark: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reducedMotion.matches) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resize();
+
+    const desiredCount = () => (width < 768 ? 9 : 22);
+    const flakes: Snowflake[] = Array.from({ length: desiredCount() }, () =>
+      createSnowflake(width, height, isDark, true),
+    );
+
+    // Giáng Sinh Sáng: be / xám băng nhạt dịu trên nền kem; Giáng Sinh Tối: trắng trong mờ
+    const flakeColor = isDark ? '255, 255, 255' : '176, 186, 190';
+    const crystalStroke = isDark ? '236, 253, 245' : '158, 170, 176';
+
+    let rafId = 0;
+    let paused = document.hidden;
+    let lastTime = performance.now();
+
+    const drawFlake = (f: Snowflake) => {
+      ctx.save();
+      ctx.globalAlpha = f.alpha;
+      ctx.translate(f.x, f.y);
+      if (f.crystal) {
+        ctx.rotate(f.rot);
+        ctx.strokeStyle = `rgba(${crystalStroke}, 1)`;
+        ctx.lineWidth = 1;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(-f.r, 0);
+          ctx.lineTo(f.r, 0);
+          // nhánh nhỏ 2 đầu
+          ctx.moveTo(f.r * 0.55, 0);
+          ctx.lineTo(f.r * 0.8, f.r * 0.22);
+          ctx.moveTo(f.r * 0.55, 0);
+          ctx.lineTo(f.r * 0.8, -f.r * 0.22);
+          ctx.moveTo(-f.r * 0.55, 0);
+          ctx.lineTo(-f.r * 0.8, f.r * 0.22);
+          ctx.moveTo(-f.r * 0.55, 0);
+          ctx.lineTo(-f.r * 0.8, -f.r * 0.22);
+          ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = `rgba(${flakeColor}, 1)`;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      if (paused) return;
+      const dt = Math.min((now - lastTime) / 16.67, 2.2);
+      lastTime = now;
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.swayPhase += f.swaySpeed * dt;
+        f.rot += f.rotSpeed * dt;
+        f.x += Math.sin(f.swayPhase) * f.swayAmp * dt;
+        f.y += f.vy * dt;
+
+        if (f.y > height + 16) {
+          flakes[i] = createSnowflake(width, height, isDark, false);
+        }
+        drawFlake(f);
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const handleVisibility = () => {
+      paused = document.hidden;
+      if (!paused) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+
+    const handleResize = () => {
+      resize();
+      const desired = desiredCount();
+      while (flakes.length < desired) {
+        flakes.push(createSnowflake(width, height, isDark, true));
+      }
+      if (flakes.length > desired) {
+        flakes.length = desired;
+      }
+    };
+
+    if (!paused) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [isDark]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-20 select-none"
+    />
+  );
+}
+
+/** Một chùm lá kim thông dọc theo 1 nhánh (vẽ các nét kim xiên 2 bên) */
+function PineNeedles({
+  d,
+  points,
+  color,
+  shade,
+  len = 13,
+}: {
+  d: string;
+  points: Array<[number, number, number]>;
+  color: string;
+  shade: string;
+  len?: number;
+}) {
+  return (
+    <g>
+      <path d={d} stroke={shade} strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      {points.map(([x, y, angle], idx) => {
+        const rad = (angle * Math.PI) / 180;
+        const l1 = len * (0.8 + ((idx * 37) % 10) / 40);
+        const a1 = rad + 0.95;
+        const a2 = rad - 0.95;
+        return (
+          <g key={idx} strokeLinecap="round">
+            <line x1={x} y1={y} x2={x + Math.cos(a1) * l1} y2={y + Math.sin(a1) * l1} stroke={color} strokeWidth="1.6" />
+            <line x1={x} y1={y} x2={x + Math.cos(a2) * l1} y2={y + Math.sin(a2) * l1} stroke={color} strokeWidth="1.6" />
+            <line x1={x} y1={y} x2={x + Math.cos(a1 + 0.35) * l1 * 0.8} y2={y + Math.sin(a1 + 0.35) * l1 * 0.8} stroke={shade} strokeWidth="1.3" opacity="0.85" />
+            <line x1={x} y1={y} x2={x + Math.cos(a2 - 0.35) * l1 * 0.8} y2={y + Math.sin(a2 - 0.35) * l1 * 0.8} stroke={shade} strokeWidth="1.3" opacity="0.85" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Sinh các điểm mọc lá kim dọc theo đoạn thẳng từ (x1,y1) tới (x2,y2) */
+function needlePointsAlong(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  count: number,
+): Array<[number, number, number]> {
+  const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i + 0.5) / count;
+    return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, angle] as [number, number, number];
+  });
+}
+
+/** Cành thông Giáng sinh vươn từ mép trên phải (Sáng: thông xanh + quả thông + nơ vàng; Tối: phủ sương bạc) */
+function PineBranchSvg({ variant }: { variant: 'light' | 'dark' }) {
+  const isDark = variant === 'dark';
+  const twig = isDark ? '#3F5A4F' : '#5B3A24';
+  const needle = isDark ? '#5E8A78' : '#2F7A4A';
+  const needleShade = isDark ? '#3B6152' : '#1F5B35';
+  const frost = '#DCEAE4';
+  const berry = isDark ? '#EF4444' : '#C81E1E';
+  const berryHi = '#FECACA';
+
+  return (
+    <svg
+      viewBox="0 0 360 200"
+      fill="none"
+      aria-hidden="true"
+      className="noel-branch-sway h-auto w-[140px] opacity-60 sm:w-[210px] sm:opacity-80 md:w-[275px] md:opacity-95 lg:w-[320px]"
+    >
+      {/* Cành gỗ chính & nhánh phụ */}
+      <path d="M362 10 C318 24, 270 40, 220 52 C176 62, 132 60, 80 80" stroke={twig} strokeWidth="4" strokeLinecap="round" />
+      <path d="M286 30 C270 56, 256 82, 236 108" stroke={twig} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M200 56 C182 76, 164 92, 140 104" stroke={twig} strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M330 18 C322 46, 316 70, 304 96" stroke={twig} strokeWidth="2.2" strokeLinecap="round" />
+
+      {/* Lá kim thông */}
+      <PineNeedles d="M360 11 L220 52" points={needlePointsAlong(356, 12, 224, 51, 14)} color={needle} shade={needleShade} len={15} />
+      <PineNeedles d="M220 52 L84 79" points={needlePointsAlong(218, 53, 88, 78, 13)} color={needle} shade={needleShade} len={13} />
+      <PineNeedles d="M286 30 L238 106" points={needlePointsAlong(284, 34, 240, 104, 8)} color={needle} shade={needleShade} len={12} />
+      <PineNeedles d="M200 56 L142 103" points={needlePointsAlong(198, 59, 144, 101, 7)} color={needle} shade={needleShade} len={11} />
+      <PineNeedles d="M330 18 L305 95" points={needlePointsAlong(329, 22, 306, 92, 7)} color={needle} shade={needleShade} len={11} />
+
+      {/* Sương bạc phủ đầu lá (Giáng Sinh Tối) */}
+      {isDark && (
+        <g fill={frost} opacity="0.75">
+          {[
+            [340, 10], [312, 22], [284, 28], [258, 38], [230, 46], [204, 52], [176, 58],
+            [150, 62], [122, 68], [98, 74], [292, 50], [270, 78], [250, 98], [186, 74],
+            [160, 92], [326, 40], [318, 66], [310, 86],
+          ].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 2 : 1.4} />
+          ))}
+        </g>
+      )}
+
+      {/* Quả thông nâu (Giáng Sinh Sáng) */}
+      {!isDark && (
+        <g>
+          <g transform="translate(238 112) rotate(14)">
+            <ellipse cx="0" cy="0" rx="7" ry="11" fill="#7C4A26" />
+            <path d="M-6 -4 Q0 -1 6 -4 M-6.5 1 Q0 4 6.5 1 M-5.5 6 Q0 8.5 5.5 6" stroke="#A0673A" strokeWidth="1.2" fill="none" />
+          </g>
+          <g transform="translate(142 108) rotate(-10)">
+            <ellipse cx="0" cy="0" rx="6" ry="9.5" fill="#7C4A26" />
+            <path d="M-5 -3 Q0 0 5 -3 M-5.5 2 Q0 4.5 5.5 2" stroke="#A0673A" strokeWidth="1.1" fill="none" />
+          </g>
+        </g>
+      )}
+
+      {/* Quả tầm gửi đỏ */}
+      <g>
+        {[
+          [252, 60, 5.2], [262, 66, 4.6], [248, 70, 4.2],
+          [170, 70, 4.6], [178, 78, 4], [304, 100, 4.6], [296, 106, 4],
+        ].map(([cx, cy, r], i) => (
+          <g key={i}>
+            <circle cx={cx} cy={cy} r={r} fill={berry} />
+            <circle cx={cx - r * 0.35} cy={cy - r * 0.35} r={r * 0.28} fill={berryHi} opacity="0.8" />
+          </g>
+        ))}
+      </g>
+
+      {/* Nơ vàng nhỏ (Giáng Sinh Sáng) */}
+      {!isDark && (
+        <g transform="translate(222 50)">
+          <path d="M0 0 C-10 -9, -18 -4, -15 3 C-12 9, -5 5, 0 0 Z" fill="#EAB308" stroke="#A16207" strokeWidth="0.9" />
+          <path d="M0 0 C10 -9, 18 -4, 15 3 C12 9, 5 5, 0 0 Z" fill="#EAB308" stroke="#A16207" strokeWidth="0.9" />
+          <path d="M-1 1 L-6 16 M1 1 L7 15" stroke="#CA8A04" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="0" cy="0.5" r="2.6" fill="#CA8A04" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 /**
- * Lớp trang trí lễ hội Tết siêu nhẹ (SVG góc màn hình + Canvas cánh hoa rơi).
+ * Lớp trang trí lễ hội siêu nhẹ (SVG góc màn hình + Canvas hoa rơi / tuyết rơi).
  * - Hoàn toàn `pointer-events: none` & `aria-hidden="true"`.
  * - Không render gì khi đang ở theme Sáng / Tối / Cyber.
  */
@@ -373,6 +689,27 @@ export function FestiveOverlay() {
   const { theme, festiveEffects } = useTheme();
   const isTetLight = theme === 'tet-light';
   const isTetDark = theme === 'tet-dark';
+  const isNoelLight = theme === 'noel-light';
+  const isNoelDark = theme === 'noel-dark';
+
+  if (isNoelLight || isNoelDark) {
+    return (
+      <>
+        {/* Cành thông góc trên phải ngay dưới Navbar (z-[5] nằm dưới nội dung <main z-10>) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-[60px] z-[5] select-none overflow-x-clip"
+        >
+          <div className="absolute right-0 top-0">
+            <PineBranchSvg variant={isNoelDark ? 'dark' : 'light'} />
+          </div>
+        </div>
+
+        {/* Hiệu ứng tuyết rơi Canvas (chỉ chạy khi người dùng bật trong menu Theme) */}
+        {festiveEffects && <FallingSnowCanvas isDark={isNoelDark} />}
+      </>
+    );
+  }
 
   if (!isTetLight && !isTetDark) return null;
 

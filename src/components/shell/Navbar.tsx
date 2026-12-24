@@ -141,6 +141,17 @@ export function Navbar({ theme, onSelectTheme, onOpenSearch }: Props) {
               className="ktit-nav-logo-star absolute -right-1 -top-1 h-3.5 w-3.5 text-amber-300"
               fill="currentColor"
             />
+            {/* Mũ ông già Noel nhỏ (chỉ hiện ở Giáng Sinh Sáng / Giáng Sinh Tối qua CSS) */}
+            <svg
+              viewBox="0 0 32 26"
+              aria-hidden="true"
+              className="ktit-nav-santa-hat pointer-events-none absolute -right-2.5 -top-3 h-[18px] w-[22px] rotate-[16deg] drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.25)]"
+            >
+              <path d="M4 19 C6 9, 13 3, 21 4 C25 4.5, 27 8, 28.5 13 L26 14 C24.5 10.5, 23 9, 21 9.5 C16 11, 12 15, 11 19 Z" fill="#DC2626" />
+              <path d="M21 4 C25 4.5, 27 8, 28.5 13 L27.3 13.4 C25.8 9.6, 24 7.6, 21.4 6.6 Z" fill="#991B1B" opacity="0.55" />
+              <rect x="2" y="17.5" width="17" height="5.5" rx="2.75" fill="#FFFFFF" />
+              <circle cx="28.4" cy="14.6" r="3" fill="#FFFFFF" />
+            </svg>
           </div>
           <div>
             <div className="flex items-center gap-2">

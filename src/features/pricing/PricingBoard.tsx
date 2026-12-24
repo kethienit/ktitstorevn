@@ -197,6 +197,9 @@ function SmartServiceCard({
   const isCyber = theme === 'cyber';
   const isTetLight = theme === 'tet-light';
   const isTetDark = theme === 'tet-dark';
+  const isNoelLight = theme === 'noel-light';
+  const isNoelDark = theme === 'noel-dark';
+  const isNoel = isNoelLight || isNoelDark;
   const [selectedIdx, setSelectedIdx] = useState(0);
   const safeIdx = selectedIdx < group.variants.length ? selectedIdx : 0;
   const active = group.variants[safeIdx];
@@ -219,17 +222,21 @@ function SmartServiceCard({
             ? 'group flex h-full flex-col justify-between rounded-2xl border border-[#EFE0D0] bg-white p-5 shadow-[0_6px_20px_-10px_rgba(120,62,32,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#DFC4A6] hover:shadow-[0_12px_28px_-12px_rgba(160,50,35,0.14)]'
             : isTetDark
               ? 'tet-pricing-card tet-card-corners group flex h-full flex-col justify-between rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5'
-              : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
-                  activeLifetime
-                    ? toneClasses.lightLifetimeCard
-                    : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
-                }`
+              : isNoelLight
+                ? 'noel-card group flex h-full flex-col justify-between rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5'
+                : isNoelDark
+                  ? 'noel-card noel-card-frame group flex h-full flex-col justify-between rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5'
+                  : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
+                      activeLifetime
+                        ? toneClasses.lightLifetimeCard
+                        : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
+                    }`
       }
     >
       <div>
         {/* Header: BrandLogo SVG + Tên sản phẩm + Hình thức */}
         <div className="flex items-start gap-3">
-          <BrandLogo brand={group.brand} isCyber={isCyber || isTetDark} />
+          <BrandLogo brand={group.brand} isCyber={isCyber || isTetDark || isNoelDark} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h3
@@ -238,7 +245,11 @@ function SmartServiceCard({
                     ? 'text-[#1F1414]'
                     : isTetDark
                       ? 'text-[#FAF5F0]'
-                      : 'text-slate-900 dark:text-white'
+                      : isNoelLight
+                        ? 'text-[#1C1917]'
+                        : isNoelDark
+                          ? 'text-[#F8FAFC]'
+                          : 'text-slate-900 dark:text-white'
                 }`}
               >
                 {group.name}
@@ -251,7 +262,9 @@ function SmartServiceCard({
                         ? 'border-[#EED8A6] bg-[#FDF3DC] text-[#A16207]'
                         : isTetDark
                           ? 'border-[#F5C451]/50 bg-[#D4AF37]/[0.14] text-[#F5C451]'
-                          : toneClasses.lifetimeBadge
+                          : isNoel
+                            ? 'noel-badge-ok'
+                            : toneClasses.lifetimeBadge
                     }`}
                   >
                     <Sparkles className="h-2.5 w-2.5" />
@@ -272,7 +285,9 @@ function SmartServiceCard({
                           ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#6B5852] hover:border-[#C81E2B]/50 hover:bg-[#F5E8D8] hover:text-[#C81E2B]'
                           : isTetDark
                             ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#B5A0A4] hover:border-[#F5C451]/55 hover:bg-[#35161D] hover:text-[#F5C451]'
-                            : 'border-slate-200/80 bg-slate-50 text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800/80 dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-400'
+                            : isNoel
+                              ? 'noel-btn-secondary'
+                              : 'border-slate-200/80 bg-slate-50 text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800/80 dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-400'
                   }`}
                 >
                   {copiedLinkKey === group.id ? (
@@ -289,7 +304,11 @@ function SmartServiceCard({
                   ? 'text-[#6B5852]'
                   : isTetDark
                     ? 'text-[#B5A0A4]'
-                    : 'text-slate-500 dark:text-zinc-400'
+                    : isNoelLight
+                      ? 'text-[#57534E]'
+                      : isNoelDark
+                        ? 'text-[#9EB5AC]'
+                        : 'text-slate-500 dark:text-zinc-400'
               }`}
             >
               {group.type}
@@ -366,7 +385,11 @@ function SmartServiceCard({
                   ? 'text-[#1F1414]'
                   : isTetDark
                     ? 'text-[#FAF5F0]'
-                    : 'text-slate-950 dark:text-white'
+                    : isNoelLight
+                      ? 'text-[#1C1917]'
+                      : isNoelDark
+                        ? 'text-[#F8FAFC]'
+                        : 'text-slate-950 dark:text-white'
               }`}
             >
               {animatePricing ? (
@@ -387,7 +410,11 @@ function SmartServiceCard({
                           ? 'text-[#6B5852]'
                           : isTetDark
                             ? 'text-[#B5A0A4]'
-                            : 'text-slate-500 dark:text-zinc-400'
+                            : isNoelLight
+                              ? 'text-[#57534E]'
+                              : isNoelDark
+                                ? 'text-[#9EB5AC]'
+                                : 'text-slate-500 dark:text-zinc-400'
                       }`}
                     >
                       {animatePricing ? (
@@ -410,7 +437,9 @@ function SmartServiceCard({
                             ? 'border-[#F2C9C4] bg-[#FDF0EE] text-[#C81E2B]'
                             : isTetDark
                               ? 'border-[#F5C451]/45 bg-[#D4AF37]/[0.16] text-[#F5C451]'
-                              : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300'
+                              : isNoel
+                                ? 'noel-badge-ok'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300'
                         }`}
                       >
                         Tiết kiệm {savings.savedPct}%
@@ -438,7 +467,9 @@ function SmartServiceCard({
                       ? 'border-[#EED8A6] bg-[#FDF3DC] text-[#A16207]'
                       : isTetDark
                         ? 'border-[#F5C451]/45 bg-[#D4AF37]/[0.14] text-[#F5C451]'
-                        : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                        : isNoel
+                          ? 'noel-badge-ok'
+                          : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
                 }`}
               >
                 {noBh ? (
@@ -460,7 +491,11 @@ function SmartServiceCard({
                 ? 'text-[#6B5852]'
                 : isTetDark
                   ? 'text-[#B5A0A4]'
-                  : 'text-slate-500 dark:text-zinc-400'
+                  : isNoelLight
+                    ? 'text-[#57534E]'
+                    : isNoelDark
+                      ? 'text-[#9EB5AC]'
+                      : 'text-slate-500 dark:text-zinc-400'
             }`}
           >
             {active.note}
@@ -477,7 +512,11 @@ function SmartServiceCard({
               ? 'border-[#EFE0D0]'
               : isTetDark
                 ? 'border-[#D4AF37]/20'
-                : 'border-slate-100 dark:border-gray-800'
+                : isNoelLight
+                  ? 'border-[#E8DFD3]'
+                  : isNoelDark
+                    ? 'border-[#A7C4B8]/20'
+                    : 'border-slate-100 dark:border-gray-800'
         }`}
       >
         <div className="flex items-center gap-2">
@@ -493,7 +532,9 @@ function SmartServiceCard({
                   ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] px-3 text-xs font-bold text-[#2B1D1A] transition-colors hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
                   : isTetDark
                     ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#2A1217] px-3 text-xs font-semibold text-[#E7D8DB] transition-colors hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#FAF5F0]'
-                    : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
+                    : isNoel
+                      ? 'noel-btn-secondary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
+                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
             }
           >
             <MessageCircle className="h-3.5 w-3.5 shrink-0" />
@@ -510,7 +551,9 @@ function SmartServiceCard({
                   ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81E2B] px-3 text-xs font-bold text-white shadow-[0_4px_14px_-3px_rgba(200,30,43,0.45)] transition-colors hover:bg-[#A91622]'
                   : isTetDark
                     ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
-                    : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
+                    : isNoel
+                      ? 'noel-btn-primary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
+                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
             }
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
@@ -531,7 +574,9 @@ function SmartServiceCard({
                     ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
                     : isTetDark
                       ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#E7D8DB] hover:border-[#F5C451]/45 hover:bg-[#35161D]'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
+                      : isNoel
+                        ? 'noel-btn-secondary'
+                        : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
             }`}
           >
             {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -552,7 +597,9 @@ function SmartServiceCard({
                     ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#C81E2B]/45 hover:bg-[#F4E7D7] hover:text-[#C81E2B]'
                     : isTetDark
                       ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#E7D8DB] hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#F5C451]'
-                      : 'border-dashed border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-300'
+                      : isNoel
+                        ? 'noel-btn-cart'
+                        : 'border-dashed border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-300'
             }`}
           >
             {isInCombo ? (
@@ -584,6 +631,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
   const isCyber = theme === 'cyber';
   const isTetLight = theme === 'tet-light';
   const isTetDark = theme === 'tet-dark';
+  const isNoelLight = theme === 'noel-light';
+  const isNoelDark = theme === 'noel-dark';
+  const isNoel = isNoelLight || isNoelDark;
   const navigate = useNavigate();
   const { productSlug } = useParams<{ productSlug?: string }>();
   const [searchParams] = useSearchParams();
@@ -798,7 +848,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                   ? 'border border-[#F4C7CE] bg-[#FDECEF] text-[#B81D27]'
                   : isTetDark
                     ? 'border border-[#D4AF37]/35 bg-[#2A1217] text-[#F5C451]'
-                    : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                    : isNoelLight
+                      ? 'border border-[#BBDBC7] bg-[#E8F3EC] text-[#166534]'
+                      : isNoelDark
+                        ? 'border border-[#A7C4B8]/35 bg-[#162C25] text-[#DCEAE4]'
+                        : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
               }`}
             >
               <Sparkles className="h-3 w-3" />
@@ -812,7 +866,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                   ? 'text-[#1F1414]'
                   : isTetDark
                     ? 'text-[#FAF5F0]'
-                    : 'text-slate-950 dark:text-white'
+                    : isNoelLight
+                      ? 'text-[#1C1917]'
+                      : isNoelDark
+                        ? 'text-[#F8FAFC]'
+                        : 'text-slate-950 dark:text-white'
               }`}
             >
               {isPreview ? 'Bảng giá (Preview)' : 'Bảng Giá Sản Phẩm Số'}
@@ -825,12 +883,20 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-60 ${
                 isTetLight
                   ? 'border-[#F2C9C4] bg-[#FDF0EE] text-[#B81D27] hover:bg-[#FBE4E0]'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : isNoel
+                    ? 'noel-badge-ok hover:brightness-95'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isTetLight ? 'bg-[#C81E2B]' : 'bg-emerald-500'
+                  isTetLight
+                    ? 'bg-[#C81E2B]'
+                    : isNoelLight
+                      ? 'bg-[#166534]'
+                      : isNoelDark
+                        ? 'bg-[#34D399]'
+                        : 'bg-emerald-500'
                 }`}
               />
               {source === 'live' ? 'Live Google Sheet' : 'Đang đồng bộ'}
@@ -844,7 +910,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                 ? 'text-[#6B5852]'
                 : isTetDark
                   ? 'text-[#B5A0A4]'
-                  : 'text-slate-500 dark:text-zinc-400'
+                  : isNoelLight
+                    ? 'text-[#57534E]'
+                    : isNoelDark
+                      ? 'text-[#9EB5AC]'
+                      : 'text-slate-500 dark:text-zinc-400'
             }`}
           >
             {SITE_CONFIG.warrantyBadge} · Hỗ trợ {siteConfig.contacts.supportHours}
@@ -863,7 +933,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                 ? 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C81E2B] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_-4px_rgba(200,30,43,0.45)] transition hover:bg-[#A91622]'
                 : isTetDark
                   ? 'tet-dark-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold'
-                  : 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700'
+                  : isNoel
+                    ? 'noel-btn-zalo inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold'
+                    : 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700'
           }
         >
           <MessageCircle className="h-4 w-4" />
@@ -877,9 +949,13 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           className={
             isTetLight || isTetDark
               ? 'tet-notice-banner flex items-start gap-2.5 rounded-2xl border px-5 py-3 text-xs font-medium leading-relaxed'
-              : isCyber
-                ? 'flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs font-medium leading-relaxed text-amber-200 backdrop-blur-md'
-                : 'flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs font-medium leading-relaxed text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200'
+              : isNoelLight
+                ? 'noel-notice-banner flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-medium leading-relaxed'
+                : isNoelDark
+                  ? 'noel-notice-banner noel-card-frame flex items-start gap-2.5 rounded-2xl border px-5 py-3 text-xs font-medium leading-relaxed'
+                  : isCyber
+                    ? 'flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs font-medium leading-relaxed text-amber-200 backdrop-blur-md'
+                    : 'flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs font-medium leading-relaxed text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200'
           }
         >
           <Megaphone
@@ -888,7 +964,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                 ? 'text-[#B45309]'
                 : isTetDark
                   ? 'text-[#F5C451]'
-                  : 'text-amber-600 dark:text-amber-400'
+                  : isNoel
+                    ? 'noel-notice-icon'
+                    : 'text-amber-600 dark:text-amber-400'
             }`}
           />
           <span>{notice}</span>
@@ -930,7 +1008,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                     ? 'w-full rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] py-2.5 pl-10 pr-9 text-sm text-[#1F1414] transition placeholder:text-[#9A8073] focus:border-[#C81E2B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/15'
                     : isTetDark
                       ? 'w-full rounded-xl border border-[#D4AF37]/25 bg-[#210D11] py-2.5 pl-10 pr-9 text-sm text-[#FAF5F0] transition placeholder:text-[#9A8085] focus:border-[#F5C451]/60 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20'
-                      : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white'
+                      : isNoelLight
+                        ? 'w-full rounded-xl border border-[#E2D6C8] bg-white py-2.5 pl-10 pr-9 text-sm text-[#1C1917] transition placeholder:text-[#8A817A] focus:border-[#166534] focus:outline-none focus:ring-2 focus:ring-[#166534]/15'
+                        : isNoelDark
+                          ? 'w-full rounded-xl border border-[#A7C4B8]/28 bg-[#12241E] py-2.5 pl-10 pr-9 text-sm text-[#F8FAFC] transition placeholder:text-[#7A948A] focus:border-[#A7C4B8]/65 focus:outline-none focus:ring-2 focus:ring-[#10B981]/20'
+                          : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white'
               }
             />
             {query && (
@@ -995,14 +1077,18 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                         ? 'border-[#C81E2B] bg-[#C81E2B] text-white shadow-sm'
                         : isTetDark
                           ? 'tet-dark-cta'
-                          : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
+                          : isNoel
+                            ? 'noel-chip-active'
+                            : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
                     : isCyber
                       ? 'border-sky-300/15 bg-slate-900/60 text-slate-300 hover:border-sky-400/35 hover:bg-slate-800/75 hover:text-white'
                       : isTetLight
                         ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
                         : isTetDark
                           ? 'border-[#D4AF37]/22 bg-[#210D11] text-[#D8C7CA] hover:border-[#F5C451]/45 hover:text-[#FAF5F0]'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-gray-700'
+                          : isNoel
+                            ? 'noel-chip'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-gray-700'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -1016,7 +1102,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                           ? 'bg-[#EFE2D1] text-[#7B6256]'
                           : isTetDark
                             ? 'bg-white/10 text-[#B5A0A4]'
-                            : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-400'
+                            : isNoelLight
+                              ? 'bg-[#E8DFD3] text-[#57534E]'
+                              : isNoelDark
+                                ? 'bg-white/10 text-[#9EB5AC]'
+                                : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-400'
                   }`}
                 >
                   {counts[tab.id] ?? 0}
@@ -1103,7 +1193,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                 ? 'overflow-hidden rounded-2xl border border-[#EFE0D0] bg-white shadow-sm'
                 : isTetDark
                   ? 'tet-pricing-card overflow-hidden rounded-2xl border'
-                  : 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900'
+                  : isNoelLight
+                    ? 'noel-card overflow-hidden rounded-2xl border'
+                    : isNoelDark
+                      ? 'noel-card noel-card-frame rounded-2xl border'
+                      : 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900'
           }
         >
           <div className="overflow-x-auto">
@@ -1216,7 +1310,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                                   ? 'grid h-7 w-7 place-items-center rounded-lg bg-[#C81E2B] text-white transition hover:bg-[#A91622]'
                                   : isTetDark
                                     ? 'tet-dark-cta grid h-7 w-7 place-items-center rounded-lg'
-                                    : 'grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-blue-400 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200'
+                                    : isNoel
+                                      ? 'noel-btn-primary grid h-7 w-7 place-items-center rounded-lg'
+                                      : 'grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-blue-400 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200'
                             }
                           >
                             <QrCode className="h-3.5 w-3.5" />
@@ -1294,7 +1390,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                   ? 'border-[#E6CEB2] bg-[#FFFDF9]/95 text-[#1F1414] shadow-[0_12px_36px_-10px_rgba(120,50,30,0.22)]'
                   : isTetDark
                     ? 'border-[#D4AF37]/40 bg-[#210D11]/95 text-[#FAF5F0] shadow-[0_12px_40px_-10px_rgba(0,0,0,0.85)]'
-                    : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-zinc-900/95 dark:text-white'
+                    : isNoelLight
+                      ? 'border-[#E2D6C8] bg-[#FFFDFA]/95 text-[#1C1917] shadow-[0_12px_36px_-10px_rgba(87,60,30,0.2)]'
+                      : isNoelDark
+                        ? 'border-[#A7C4B8]/40 bg-[#12241E]/95 text-[#F8FAFC] shadow-[0_12px_40px_-10px_rgba(0,0,0,0.8)]'
+                        : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-zinc-900/95 dark:text-white'
             }`}
           >
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1309,7 +1409,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                           ? 'bg-[#FDF0EE] text-[#C81E2B]'
                           : isTetDark
                             ? 'bg-[#D4AF37]/20 text-[#F5C451]'
-                            : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                            : isNoel
+                              ? 'noel-badge-ok border'
+                              : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
                     }`}
                   >
                     <ShoppingBag className="h-3 w-3" />
@@ -1379,7 +1481,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                         ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81E2B] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#A91622] sm:flex-none'
                         : isTetDark
                           ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold sm:flex-none'
-                          : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 sm:flex-none'
+                          : isNoel
+                            ? 'noel-btn-primary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold sm:flex-none'
+                            : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 sm:flex-none'
                   }
                 >
                   <QrCode className="h-4 w-4 shrink-0" />

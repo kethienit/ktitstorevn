@@ -213,7 +213,7 @@ html.theme-cyber .cyber-pricing-card:hover {
   --cmd-scroll-thumb-hover: rgba(100, 116, 139, 0.8);
 }
 
-html.dark:not(.theme-cyber):not(.theme-tet-dark) .ktit-cmd-root {
+html.dark:not(.theme-cyber):not(.theme-tet-dark):not(.theme-noel-dark) .ktit-cmd-root {
   --cmd-backdrop: rgba(2, 6, 23, 0.72);
   --cmd-surface: #0f172a;
   --cmd-surface-subtle: #162033;
@@ -1463,7 +1463,7 @@ html.theme-tet-dark .ktit-cmd-root {
   --seg-hover-text: #0f172a;
 }
 
-html.dark:not(.theme-cyber):not(.theme-tet-dark) {
+html.dark:not(.theme-cyber):not(.theme-tet-dark):not(.theme-noel-dark) {
   --seg-track-bg: #0f172a;
   --seg-track-border: rgba(148, 163, 184, 0.18);
   --seg-active-bg: rgba(59, 130, 246, 0.16);
@@ -1572,4 +1572,883 @@ html.theme-tet-dark {
 .ktit-seg-badge {
   background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
   color: inherit !important;
+}
+
+/* =========================================================================
+   CHẾ ĐỘ LỄ HỘI GIÁNG SINH 2026 — GIÁNG SINH SÁNG (html.theme-noel-light)
+   & GIÁNG SINH TỐI (html.theme-noel-dark)
+   100% scoped trong selector riêng, KHÔNG ảnh hưởng Sáng / Tối / Cyber / Tết.
+   ========================================================================= */
+
+/* --- Mũ ông già Noel trên logo KT (ẩn mặc định ở mọi theme khác) --- */
+.ktit-nav-santa-hat {
+  display: none;
+}
+
+html.theme-noel-light .ktit-nav-santa-hat,
+html.theme-noel-dark .ktit-nav-santa-hat {
+  display: block;
+}
+
+html.theme-noel-light .ktit-nav-logo-star,
+html.theme-noel-dark .ktit-nav-logo-star {
+  display: none;
+}
+
+/* --- Hệ biến Segmented Control (Tinted Outlined) cho 2 theme Giáng sinh --- */
+html.theme-noel-light {
+  --seg-track-bg: #f6f1ea;
+  --seg-track-border: #e2d6c8;
+  --seg-active-bg: #e8f3ec;
+  --seg-active-border: #166534;
+  --seg-active-text: #14532d;
+  --seg-inactive-text: #57534e;
+  --seg-hover-text: #14532d;
+}
+
+html.theme-noel-dark {
+  --seg-track-bg: #0d1b16;
+  --seg-track-border: rgba(167, 196, 184, 0.28);
+  --seg-active-bg: #1d382f;
+  --seg-active-border: rgba(167, 196, 184, 0.65);
+  --seg-active-text: #ecfdf5;
+  --seg-inactive-text: #94aea4;
+  --seg-hover-text: #ecfdf5;
+}
+
+/* ==================== A. GIÁNG SINH SÁNG (noel-light) ==================== */
+html.theme-noel-light {
+  background-color: #faf6f0;
+  color-scheme: light;
+}
+
+html.theme-noel-light body {
+  background-color: #faf6f0 !important;
+  background-image: none !important;
+  color: #1c1917;
+}
+
+html.theme-noel-light * {
+  scrollbar-color: rgba(22, 101, 52, 0.3) transparent;
+}
+html.theme-noel-light ::-webkit-scrollbar-thumb {
+  background-color: rgba(22, 101, 52, 0.28);
+}
+html.theme-noel-light ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(22, 101, 52, 0.55);
+}
+
+html.theme-noel-light header {
+  background-color: rgba(250, 246, 240, 0.92) !important;
+  border-color: #e8dfd3 !important;
+  backdrop-filter: blur(14px);
+}
+
+html.theme-noel-light .ktit-nav-logo {
+  background: #b91c1c !important;
+  box-shadow: 0 4px 12px -2px rgba(185, 28, 28, 0.34) !important;
+}
+
+html.theme-noel-light footer {
+  background-color: rgba(246, 241, 234, 0.9) !important;
+  border-color: #e8dfd3 !important;
+  color: #57534e;
+}
+
+html.theme-noel-light header button[aria-label*='Tìm nhanh'] {
+  background-color: #f6f1ea;
+  border-color: #e2d6c8;
+  color: #57534e;
+}
+html.theme-noel-light header button[aria-label*='Tìm nhanh']:hover {
+  border-color: rgba(22, 101, 52, 0.45);
+  color: #1c1917;
+}
+html.theme-noel-light header button[aria-label*='Tìm nhanh'] kbd {
+  background-color: #ffffff;
+  border-color: #e2d6c8;
+  color: #78716c;
+}
+html.theme-noel-light header [role='menu']:not(.ktit-tm-panel) > div {
+  background-color: #fffdfa;
+  border-color: #e8dfd3;
+  border-top-color: #b91c1c;
+}
+html.theme-noel-light header [role='menu']:not(.ktit-tm-panel) > div > span {
+  background-color: #fffdfa;
+  border-color: #b91c1c;
+}
+html.theme-noel-light header nav[aria-label='Điều hướng di động'] {
+  background-color: #fffdfa !important;
+  border-color: #e8dfd3 !important;
+}
+
+html.theme-noel-light input[type='checkbox'],
+html.theme-noel-light input[type='radio'],
+html.theme-noel-light input[type='range'] {
+  accent-color: #166534;
+}
+
+html.theme-noel-light .tet-top-banner {
+  background: linear-gradient(90deg, #b91c1c 0%, #991b1b 50%, #b91c1c 100%) !important;
+}
+
+html.theme-noel-light .tet-hero-blob-a {
+  background-color: rgba(185, 28, 28, 0.07) !important;
+}
+
+html.theme-noel-light .tet-hero-blob-b {
+  background-color: rgba(22, 101, 52, 0.08) !important;
+}
+
+html.theme-noel-light .tet-hero-card {
+  background-color: #ffffff !important;
+  border-color: #e8dfd3 !important;
+  box-shadow: 0 8px 24px -14px rgba(87, 60, 30, 0.14) !important;
+}
+
+html.theme-noel-light .tet-featured-section {
+  background: linear-gradient(135deg, #f1f7f2 0%, #ffffff 55%, #fdf2f2 100%) !important;
+  border-color: #d7e6dc !important;
+}
+
+/* Bề mặt kem ấm thay cho nền xám lạnh slate */
+html.theme-noel-light .bg-slate-50:not(.tet-preserve),
+html.theme-noel-light .bg-slate-50\/50:not(.tet-preserve),
+html.theme-noel-light .bg-slate-50\/60:not(.tet-preserve),
+html.theme-noel-light .bg-slate-50\/70:not(.tet-preserve),
+html.theme-noel-light .bg-slate-50\/80:not(.tet-preserve),
+html.theme-noel-light .bg-slate-50\/90:not(.tet-preserve),
+html.theme-noel-light .bg-slate-100:not(.tet-preserve),
+html.theme-noel-light .bg-slate-100\/80:not(.tet-preserve),
+html.theme-noel-light .bg-slate-100\/85:not(.tet-preserve),
+html.theme-noel-light .bg-slate-100\/90:not(.tet-preserve),
+html.theme-noel-light .bg-slate-200\/70:not(.tet-preserve),
+html.theme-noel-light .bg-slate-200\/80:not(.tet-preserve) {
+  background-color: #f6f1ea !important;
+}
+
+html.theme-noel-light .hover\:bg-slate-50:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-slate-100:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-slate-100\/80:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-slate-100\/90:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-slate-200:not(.tet-preserve):hover {
+  background-color: #efe7dc !important;
+}
+
+html.theme-noel-light .border-slate-100:not(.tet-preserve),
+html.theme-noel-light .border-slate-200:not(.tet-preserve),
+html.theme-noel-light .border-slate-200\/70:not(.tet-preserve),
+html.theme-noel-light .border-slate-200\/80:not(.tet-preserve),
+html.theme-noel-light .border-slate-200\/85:not(.tet-preserve),
+html.theme-noel-light .border-slate-200\/90:not(.tet-preserve) {
+  border-color: #e8dfd3 !important;
+}
+
+html.theme-noel-light .border-slate-300:not(.tet-preserve),
+html.theme-noel-light .hover\:border-slate-300:not(.tet-preserve):hover {
+  border-color: #d9cbb8 !important;
+}
+
+html.theme-noel-light .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e8dfd3 !important;
+}
+
+html.theme-noel-light .text-slate-900:not(.tet-preserve),
+html.theme-noel-light .text-slate-950:not(.tet-preserve) {
+  color: #1c1917 !important;
+}
+
+html.theme-noel-light .text-slate-700:not(.tet-preserve),
+html.theme-noel-light .text-slate-800:not(.tet-preserve) {
+  color: #292524 !important;
+}
+
+html.theme-noel-light .text-slate-500:not(.tet-preserve),
+html.theme-noel-light .text-slate-600:not(.tet-preserve) {
+  color: #57534e !important;
+}
+
+html.theme-noel-light .text-slate-400:not(.tet-preserve) {
+  color: #8a817a !important;
+}
+
+/* CTA chính: Đỏ Giáng sinh #B91C1C chữ trắng */
+html.theme-noel-light .bg-blue-600:not(.tet-preserve),
+html.theme-noel-light .bg-blue-500:not(.tet-preserve),
+html.theme-noel-light .bg-indigo-600:not(.tet-preserve),
+html.theme-noel-light .bg-sky-500:not(.tet-preserve),
+html.theme-noel-light .bg-cyan-500:not(.tet-preserve),
+html.theme-noel-light .bg-cyan-600:not(.tet-preserve),
+html.theme-noel-light .bg-slate-900:not(.tet-preserve),
+html.theme-noel-light .from-sky-500.to-cyan-500:not(.tet-preserve),
+html.theme-noel-light .from-cyan-500.to-teal-500:not(.tet-preserve) {
+  background-color: #b91c1c !important;
+  background-image: none !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -4px rgba(185, 28, 28, 0.4) !important;
+}
+
+html.theme-noel-light .bg-blue-600:not(.tet-preserve):hover,
+html.theme-noel-light .bg-blue-500:not(.tet-preserve):hover,
+html.theme-noel-light .bg-indigo-600:not(.tet-preserve):hover,
+html.theme-noel-light .bg-sky-500:not(.tet-preserve):hover,
+html.theme-noel-light .bg-cyan-500:not(.tet-preserve):hover,
+html.theme-noel-light .bg-slate-900:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-blue-700:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-blue-600:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-blue-500:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:bg-slate-800:not(.tet-preserve):hover,
+html.theme-noel-light .from-sky-500.to-cyan-500:not(.tet-preserve):hover,
+html.theme-noel-light .from-cyan-500.to-teal-500:not(.tet-preserve):hover {
+  background-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+html.theme-noel-light .from-blue-600.via-violet-500.to-amber-500,
+html.theme-noel-light .from-blue-600.via-indigo-500.to-cyan-500 {
+  background-image: linear-gradient(90deg, #b91c1c 0%, #166534 55%, #ca8a04 100%) !important;
+}
+
+html.theme-noel-light .from-slate-100.via-blue-50\/50 {
+  background-image: linear-gradient(135deg, #f6f1ea 0%, #fffdfa 55%, #eef6f0 100%) !important;
+}
+
+/* Badge / Pill nhấn phụ: xanh lá thông nhạt */
+html.theme-noel-light .bg-blue-50:not(.tet-preserve),
+html.theme-noel-light .bg-blue-50\/60:not(.tet-preserve),
+html.theme-noel-light .bg-blue-50\/70:not(.tet-preserve),
+html.theme-noel-light .bg-blue-50\/90:not(.tet-preserve),
+html.theme-noel-light .bg-blue-100:not(.tet-preserve),
+html.theme-noel-light .bg-blue-500\/15:not(.tet-preserve),
+html.theme-noel-light .bg-indigo-50:not(.tet-preserve),
+html.theme-noel-light .bg-indigo-500\/15:not(.tet-preserve),
+html.theme-noel-light .bg-sky-50:not(.tet-preserve),
+html.theme-noel-light .bg-sky-50\/70:not(.tet-preserve),
+html.theme-noel-light .bg-sky-50\/80:not(.tet-preserve),
+html.theme-noel-light .bg-sky-100:not(.tet-preserve),
+html.theme-noel-light .bg-cyan-50:not(.tet-preserve),
+html.theme-noel-light .bg-cyan-500\/15:not(.tet-preserve) {
+  background-color: #e8f3ec !important;
+}
+
+html.theme-noel-light .border-blue-200:not(.tet-preserve),
+html.theme-noel-light .border-blue-300:not(.tet-preserve),
+html.theme-noel-light .border-blue-400:not(.tet-preserve),
+html.theme-noel-light .border-blue-500:not(.tet-preserve),
+html.theme-noel-light .border-sky-200:not(.tet-preserve),
+html.theme-noel-light .border-sky-400:not(.tet-preserve),
+html.theme-noel-light .border-cyan-400:not(.tet-preserve) {
+  border-color: #bbdbc7 !important;
+}
+
+html.theme-noel-light .text-blue-600:not(.tet-preserve),
+html.theme-noel-light .text-blue-700:not(.tet-preserve),
+html.theme-noel-light .text-blue-500:not(.tet-preserve),
+html.theme-noel-light .text-indigo-600:not(.tet-preserve),
+html.theme-noel-light .text-indigo-700:not(.tet-preserve),
+html.theme-noel-light .text-sky-600:not(.tet-preserve),
+html.theme-noel-light .text-sky-700:not(.tet-preserve),
+html.theme-noel-light .text-sky-800:not(.tet-preserve),
+html.theme-noel-light .text-cyan-700:not(.tet-preserve),
+html.theme-noel-light .hover\:text-blue-600:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:text-blue-700:not(.tet-preserve):hover,
+html.theme-noel-light .group:hover .group-hover\:text-blue-600:not(.tet-preserve) {
+  color: #166534 !important;
+}
+
+html.theme-noel-light .hover\:border-blue-300:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:border-blue-400:not(.tet-preserve):hover,
+html.theme-noel-light .hover\:border-sky-400:not(.tet-preserve):hover,
+html.theme-noel-light .focus\:border-blue-500:focus,
+html.theme-noel-light .focus\:border-sky-500:focus,
+html.theme-noel-light .focus\:border-indigo-500:focus {
+  border-color: #166534 !important;
+}
+
+html.theme-noel-light .ring-blue-200:not(.tet-preserve),
+html.theme-noel-light .ring-blue-200\/80:not(.tet-preserve),
+html.theme-noel-light .ring-blue-400\/50:not(.tet-preserve),
+html.theme-noel-light .ring-blue-500\/30:not(.tet-preserve),
+html.theme-noel-light .ring-blue-500\/40:not(.tet-preserve),
+html.theme-noel-light .ring-sky-400:not(.tet-preserve),
+html.theme-noel-light .ring-cyan-400:not(.tet-preserve),
+html.theme-noel-light .ring-cyan-400\/50:not(.tet-preserve),
+html.theme-noel-light .hover\:ring-blue-500\/40:not(.tet-preserve):hover {
+  --tw-ring-color: rgba(22, 101, 52, 0.35) !important;
+}
+
+html.theme-noel-light .focus\:ring-blue-500\/10:focus,
+html.theme-noel-light .focus\:ring-blue-500\/15:focus,
+html.theme-noel-light .focus-visible\:ring-blue-500:focus-visible,
+html.theme-noel-light .focus-visible\:ring-sky-500:focus-visible {
+  --tw-ring-color: rgba(22, 101, 52, 0.22) !important;
+}
+
+/* Thẻ sản phẩm Giáng Sinh Sáng: trắng tinh, viền ấm, bo góc mềm chuẩn bản sáng */
+html.theme-noel-light .noel-card {
+  background-color: #ffffff;
+  border-color: #e8dfd3;
+  box-shadow: 0 6px 20px -12px rgba(87, 60, 30, 0.14);
+}
+html.theme-noel-light .noel-card:hover {
+  border-color: #d9cbb8;
+  box-shadow: 0 14px 30px -14px rgba(87, 60, 30, 0.2);
+}
+
+html.theme-noel-light .noel-btn-primary,
+html.theme-noel-light .noel-chip-active {
+  background-color: #b91c1c !important;
+  background-image: none !important;
+  border: 1px solid #b91c1c !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -4px rgba(185, 28, 28, 0.42);
+  transition: background-color 0.18s ease;
+}
+html.theme-noel-light .noel-btn-primary:hover {
+  background-color: #991b1b !important;
+}
+
+html.theme-noel-light .noel-btn-zalo {
+  background-color: #166534 !important;
+  border: 1px solid #166534 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -4px rgba(22, 101, 52, 0.42);
+  transition: background-color 0.18s ease;
+}
+html.theme-noel-light .noel-btn-zalo:hover {
+  background-color: #14532d !important;
+}
+
+html.theme-noel-light .noel-btn-secondary,
+html.theme-noel-light .noel-chip {
+  background-color: #f6f1ea !important;
+  border: 1px solid #e2d6c8 !important;
+  color: #292524 !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+html.theme-noel-light .noel-btn-secondary:hover,
+html.theme-noel-light .noel-chip:hover {
+  background-color: #efe7dc !important;
+  border-color: #d3c3b0 !important;
+}
+
+html.theme-noel-light .noel-btn-cart {
+  background-color: #f6f1ea !important;
+  border: 1px dashed #c9dccf !important;
+  color: #166534 !important;
+}
+html.theme-noel-light .noel-btn-cart:hover {
+  background-color: #e8f3ec !important;
+  border-color: #166534 !important;
+}
+
+html.theme-noel-light .noel-badge-ok {
+  background-color: #e8f3ec !important;
+  border-color: #bbdbc7 !important;
+  color: #166534 !important;
+}
+
+html.theme-noel-light .noel-notice-banner {
+  background-color: #fef3c7 !important;
+  border-color: #f3d38c !important;
+  color: #451a03 !important;
+}
+html.theme-noel-light .noel-notice-icon {
+  color: #b45309 !important;
+}
+
+/* CommandSearch (Ctrl K) cho Giáng Sinh Sáng */
+html.theme-noel-light .ktit-cmd-root {
+  --cmd-backdrop: rgba(28, 25, 23, 0.32);
+  --cmd-surface: #fffdfa;
+  --cmd-surface-subtle: #f6f1ea;
+  --cmd-border: rgba(214, 199, 180, 0.8);
+  --cmd-border-subtle: rgba(232, 223, 211, 0.9);
+  --cmd-shadow: 0 22px 46px -16px rgba(87, 60, 30, 0.22), 0 4px 12px -4px rgba(87, 60, 30, 0.08);
+  --cmd-accent: #166534;
+  --cmd-accent-halo: rgba(22, 101, 52, 0.14);
+  --cmd-ink: #1c1917;
+  --cmd-ink-2: #44403c;
+  --cmd-ink-3: #78716c;
+  --cmd-placeholder: #a8a29e;
+  --cmd-pill-bg: rgba(22, 101, 52, 0.08);
+  --cmd-pill-ring: rgba(22, 101, 52, 0.24);
+  --cmd-mark-bg: rgba(185, 28, 28, 0.12);
+  --cmd-mark-ink: #991b1b;
+  --cmd-price: #b91c1c;
+  --cmd-prod-ic-bg: rgba(22, 101, 52, 0.1);
+  --cmd-prod-ic-ink: #166534;
+  --cmd-kbd-bg: #f1ebe2;
+  --cmd-kbd-border: rgba(214, 199, 180, 0.8);
+  --cmd-kbd-ink: #57534e;
+  --cmd-hover-btn: rgba(22, 101, 52, 0.08);
+  --cmd-scroll-thumb: rgba(22, 101, 52, 0.28);
+  --cmd-scroll-thumb-hover: rgba(22, 101, 52, 0.52);
+}
+
+/* ==================== B. GIÁNG SINH TỐI (noel-dark) ==================== */
+html.theme-noel-dark {
+  background-color: #0b1713;
+  color-scheme: dark;
+}
+
+html.theme-noel-dark body {
+  background-color: #0b1713 !important;
+  background-image: none !important;
+  color: #f8fafc;
+}
+
+html.theme-noel-dark * {
+  scrollbar-color: rgba(167, 196, 184, 0.35) transparent;
+}
+html.theme-noel-dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(167, 196, 184, 0.32);
+}
+html.theme-noel-dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(220, 234, 228, 0.6);
+}
+
+html.theme-noel-dark header {
+  background-color: rgba(11, 23, 19, 0.92) !important;
+  border-color: rgba(167, 196, 184, 0.22) !important;
+  backdrop-filter: blur(14px);
+}
+
+html.theme-noel-dark footer {
+  background-color: rgba(11, 23, 19, 0.92) !important;
+  border-color: rgba(167, 196, 184, 0.2) !important;
+  color: #9eb5ac;
+}
+
+html.theme-noel-dark header button[aria-label*='Tìm nhanh'] {
+  background-color: #12241e;
+  border-color: rgba(167, 196, 184, 0.26);
+  color: #9eb5ac;
+}
+html.theme-noel-dark header button[aria-label*='Tìm nhanh']:hover {
+  border-color: rgba(167, 196, 184, 0.55);
+  color: #f8fafc;
+}
+html.theme-noel-dark header button[aria-label*='Tìm nhanh'] kbd {
+  background-color: #162c25;
+  border-color: rgba(167, 196, 184, 0.28);
+  color: #c9dad3;
+}
+html.theme-noel-dark header [role='menu']:not(.ktit-tm-panel) > div {
+  background-color: #12241e;
+  border-color: rgba(167, 196, 184, 0.3);
+  border-top-color: #dc2626;
+}
+html.theme-noel-dark header [role='menu']:not(.ktit-tm-panel) > div > span {
+  background-color: #12241e;
+  border-color: #dc2626;
+}
+html.theme-noel-dark header nav[aria-label='Điều hướng di động'] {
+  background-color: #0f1e19 !important;
+  border-color: rgba(167, 196, 184, 0.25) !important;
+}
+
+html.theme-noel-dark input[type='checkbox'],
+html.theme-noel-dark input[type='radio'],
+html.theme-noel-dark input[type='range'] {
+  accent-color: #10b981;
+}
+
+html.theme-noel-dark .tet-top-banner {
+  background: linear-gradient(90deg, #7f1d1d 0%, #b91c1c 50%, #7f1d1d 100%) !important;
+  border-bottom: 1px solid rgba(167, 196, 184, 0.25);
+}
+
+html.theme-noel-dark .tet-hero-blob-a {
+  background-color: rgba(220, 38, 38, 0.1) !important;
+}
+
+html.theme-noel-dark .tet-hero-blob-b {
+  background-color: rgba(16, 185, 129, 0.1) !important;
+}
+
+html.theme-noel-dark .tet-hero-card {
+  background-color: #12241e !important;
+}
+
+html.theme-noel-dark .tet-featured-section {
+  background: linear-gradient(135deg, #14281f 0%, #10201a 58%, #1a1f1a 100%) !important;
+}
+
+/* Khối nền tối chung (thẻ, panel, drawer...) -> xanh rừng thông #12241E */
+html.theme-noel-dark .cyber-glass,
+html.theme-noel-dark .cyber-panel,
+html.theme-noel-dark .dark\:bg-gray-900:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-900\/90:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-900\/70:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-900\/50:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-900\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-950\/50:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-950\/60:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-900:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-900\/90:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-900\/80:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-900\/60:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-900\/50:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-950:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-zinc-900:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-zinc-900\/95:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-zinc-900\/90:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-zinc-900\/85:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-zinc-900\/80:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-night:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-night\/90:not(.tet-preserve) {
+  background-color: #12241e !important;
+}
+
+html.theme-noel-dark .dark\:bg-gray-800:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/80:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/75:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/70:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/60:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/50:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-gray-800\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-800:not(.tet-preserve) {
+  background-color: #162c25 !important;
+}
+
+html.theme-noel-dark .dark\:bg-gray-700:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-slate-700:not(.tet-preserve),
+html.theme-noel-dark .dark\:hover\:bg-gray-800:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:bg-gray-800\/80:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:bg-gray-700:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:bg-slate-800:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:bg-zinc-800\/90:not(.tet-preserve):hover {
+  background-color: #1d382f !important;
+}
+
+html.theme-noel-dark .dark\:border-gray-800:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-gray-800\/80:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-gray-800\/70:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-gray-700:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-slate-800:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-slate-700:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-white\/10:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-white\/15:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-blue-500\/20:not(.tet-preserve) {
+  border-color: rgba(167, 196, 184, 0.25) !important;
+}
+
+html.theme-noel-dark .dark\:divide-gray-800 > :not([hidden]) ~ :not([hidden]),
+html.theme-noel-dark .dark\:divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(167, 196, 184, 0.18) !important;
+}
+
+html.theme-noel-dark .dark\:text-white:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-slate-100:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-zinc-100:not(.tet-preserve) {
+  color: #f8fafc !important;
+}
+
+html.theme-noel-dark .dark\:text-slate-200:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-slate-300:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-zinc-200:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-zinc-300:not(.tet-preserve) {
+  color: #e2ece8 !important;
+}
+
+html.theme-noel-dark .dark\:text-slate-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-slate-500:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-zinc-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-zinc-500:not(.tet-preserve) {
+  color: #9eb5ac !important;
+}
+
+/* CTA chính: Đỏ Giáng sinh #DC2626 chữ trắng (không neon glow) */
+html.theme-noel-dark .bg-blue-600:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-blue-600:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-blue-500:not(.tet-preserve),
+html.theme-noel-dark .bg-blue-500:not(.tet-preserve),
+html.theme-noel-dark .bg-indigo-600:not(.tet-preserve),
+html.theme-noel-dark .bg-sky-500:not(.tet-preserve),
+html.theme-noel-dark .bg-cyan-500:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-cyan-500:not(.tet-preserve),
+html.theme-noel-dark .from-sky-500.to-cyan-500:not(.tet-preserve),
+html.theme-noel-dark .from-cyan-500.to-teal-500:not(.tet-preserve) {
+  background-color: #dc2626 !important;
+  background-image: none !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6) !important;
+}
+
+html.theme-noel-dark .bg-blue-600:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:bg-blue-600:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:bg-blue-500:not(.tet-preserve):hover,
+html.theme-noel-dark .bg-indigo-600:not(.tet-preserve):hover,
+html.theme-noel-dark .bg-sky-500:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:bg-cyan-500:not(.tet-preserve):hover,
+html.theme-noel-dark .hover\:bg-blue-700:not(.tet-preserve):hover,
+html.theme-noel-dark .from-sky-500.to-cyan-500:not(.tet-preserve):hover,
+html.theme-noel-dark .from-cyan-500.to-teal-500:not(.tet-preserve):hover {
+  background-color: #b91c1c !important;
+}
+
+html.theme-noel-dark .from-blue-600.via-violet-500.to-amber-500,
+html.theme-noel-dark .from-blue-600.via-indigo-500.to-cyan-500 {
+  background-image: linear-gradient(90deg, #dc2626 0%, #10b981 55%, #dceae4 100%) !important;
+}
+
+html.theme-noel-dark .dark\:from-gray-800\/80.dark\:via-gray-800\/60 {
+  background-image: linear-gradient(135deg, #162c25 0%, #10201a 55%, #14261f 100%) !important;
+}
+
+html.theme-noel-dark .dark\:bg-blue-500\/15:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-blue-500\/10:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-blue-500\/20:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-indigo-500\/15:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-sky-500\/15:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-sky-500\/10:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-cyan-500\/15:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-cyan-500\/20:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-cyan-500\/25:not(.tet-preserve),
+html.theme-noel-dark .bg-blue-500\/15:not(.tet-preserve),
+html.theme-noel-dark .bg-cyan-500\/15:not(.tet-preserve) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.theme-noel-dark .dark\:border-blue-500:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-blue-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-blue-500\/30:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-blue-500\/45:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-cyan-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-cyan-400\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-cyan-400\/60:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-indigo-500\/30:not(.tet-preserve) {
+  border-color: rgba(167, 196, 184, 0.55) !important;
+}
+
+html.theme-noel-dark .dark\:text-blue-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-blue-300:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-indigo-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-indigo-300:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-sky-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-sky-300:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-cyan-300:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-cyan-200:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-cyan-100:not(.tet-preserve),
+html.theme-noel-dark .dark\:text-cyan-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:hover\:text-blue-400:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:text-blue-300:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:text-cyan-300:not(.tet-preserve):hover,
+html.theme-noel-dark .group:hover .dark\:group-hover\:text-blue-400:not(.tet-preserve) {
+  color: #6ee7b7 !important;
+}
+
+html.theme-noel-dark .dark\:hover\:border-blue-500\/50:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:border-blue-500\/60:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:border-cyan-400\/50:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:border-gray-600:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:border-gray-700:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:focus\:border-blue-500:focus,
+html.theme-noel-dark .dark\:focus\:border-cyan-400:focus,
+html.theme-noel-dark .focus\:border-blue-500:focus {
+  border-color: rgba(167, 196, 184, 0.65) !important;
+}
+
+html.theme-noel-dark .dark\:ring-cyan-400:not(.tet-preserve),
+html.theme-noel-dark .dark\:ring-cyan-400\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:ring-cyan-400\/30:not(.tet-preserve),
+html.theme-noel-dark .dark\:ring-sky-500\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:ring-blue-500\/20:not(.tet-preserve),
+html.theme-noel-dark .ring-cyan-400:not(.tet-preserve),
+html.theme-noel-dark .ring-cyan-400\/50:not(.tet-preserve),
+html.theme-noel-dark .ring-sky-400:not(.tet-preserve),
+html.theme-noel-dark .ring-blue-500\/30:not(.tet-preserve),
+html.theme-noel-dark .ring-blue-500\/40:not(.tet-preserve),
+html.theme-noel-dark .hover\:ring-blue-500\/40:not(.tet-preserve):hover {
+  --tw-ring-color: rgba(167, 196, 184, 0.5) !important;
+}
+
+html.theme-noel-dark .focus\:ring-blue-500\/10:focus,
+html.theme-noel-dark .focus\:ring-blue-500\/15:focus,
+html.theme-noel-dark .focus-visible\:ring-blue-500:focus-visible,
+html.theme-noel-dark .focus-visible\:ring-sky-500:focus-visible {
+  --tw-ring-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+/* Thẻ sản phẩm Giáng Sinh Tối: nền rừng thông, viền bạc sương (không neon) */
+html.theme-noel-dark .noel-card {
+  background-color: #12241e !important;
+  border-color: rgba(167, 196, 184, 0.45) !important;
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.7);
+}
+html.theme-noel-dark .noel-card:hover {
+  border-color: rgba(220, 234, 228, 0.7) !important;
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.75);
+}
+
+/* =========================================================================
+   KHUNG VIỀN GÓC KHUYẾT CHẤM SAO 4 CÁNH — CHỈ GIÁNG SINH TỐI
+   - Ép cứng border-radius: 2px !important ngay trong rule gắn khung
+   - SVG 20×20 (mảng che #0B1713 + cung lõm bạc sương #A7C4B8 + sao #DCEAE4)
+   - inset: -1px khít đường border 1px, overflow visible để không cắt ngôi sao
+   ========================================================================= */
+html.theme-noel-dark .noel-card-frame,
+html.theme-noel-dark .tet-hero-card,
+html.theme-noel-dark .tet-featured-section {
+  position: relative;
+  overflow: visible !important;
+  border-radius: 2px !important;
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(167, 196, 184, 0.45) !important;
+}
+
+html.theme-noel-dark .noel-card-frame::after,
+html.theme-noel-dark .tet-hero-card::after,
+html.theme-noel-dark .tet-featured-section::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 2;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 H10.5 V0.5 A10 10 0 0 1 0.5 10.5 H0 Z' fill='%230B1713'/%3E%3Cpath d='M10.5 0.5 A10 10 0 0 1 0.5 10.5' fill='none' stroke='%23A7C4B8' stroke-width='1'/%3E%3Cpath d='M4.4 0.9 L5.15 3.65 L7.9 4.4 L5.15 5.15 L4.4 7.9 L3.65 5.15 L0.9 4.4 L3.65 3.65 Z' fill='%23DCEAE4'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg transform='translate(20 0) scale(-1 1)'%3E%3Cpath d='M0 0 H10.5 V0.5 A10 10 0 0 1 0.5 10.5 H0 Z' fill='%230B1713'/%3E%3Cpath d='M10.5 0.5 A10 10 0 0 1 0.5 10.5' fill='none' stroke='%23A7C4B8' stroke-width='1'/%3E%3Cpath d='M4.4 0.9 L5.15 3.65 L7.9 4.4 L5.15 5.15 L4.4 7.9 L3.65 5.15 L0.9 4.4 L3.65 3.65 Z' fill='%23DCEAE4'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg transform='translate(0 20) scale(1 -1)'%3E%3Cpath d='M0 0 H10.5 V0.5 A10 10 0 0 1 0.5 10.5 H0 Z' fill='%230B1713'/%3E%3Cpath d='M10.5 0.5 A10 10 0 0 1 0.5 10.5' fill='none' stroke='%23A7C4B8' stroke-width='1'/%3E%3Cpath d='M4.4 0.9 L5.15 3.65 L7.9 4.4 L5.15 5.15 L4.4 7.9 L3.65 5.15 L0.9 4.4 L3.65 3.65 Z' fill='%23DCEAE4'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg transform='translate(20 20) scale(-1 -1)'%3E%3Cpath d='M0 0 H10.5 V0.5 A10 10 0 0 1 0.5 10.5 H0 Z' fill='%230B1713'/%3E%3Cpath d='M10.5 0.5 A10 10 0 0 1 0.5 10.5' fill='none' stroke='%23A7C4B8' stroke-width='1'/%3E%3Cpath d='M4.4 0.9 L5.15 3.65 L7.9 4.4 L5.15 5.15 L4.4 7.9 L3.65 5.15 L0.9 4.4 L3.65 3.65 Z' fill='%23DCEAE4'/%3E%3C/g%3E%3C/svg%3E");
+  background-position:
+    top left,
+    top right,
+    bottom left,
+    bottom right;
+  background-repeat: no-repeat;
+  background-size: 20px 20px;
+}
+
+/* Thẻ con bên trong khung lớn đã có viền sao: viền mảnh, bo 8px, không lồng sao */
+html.theme-noel-dark .tet-featured-section a.rounded-xl,
+html.theme-noel-dark .tet-featured-section a.rounded-2xl,
+html.theme-noel-dark .tet-hero-card a.rounded-xl:not(.bg-blue-600) {
+  border-radius: 8px !important;
+  border-color: rgba(167, 196, 184, 0.25) !important;
+}
+
+/* Nút / ô nhập bên trong thẻ Giáng Sinh Tối bo gọn 8px (trừ Segmented Control chuẩn 10px/7px) */
+html.theme-noel-dark .noel-card a.rounded-xl,
+html.theme-noel-dark .noel-card button.rounded-xl,
+html.theme-noel-dark .tet-hero-card a.rounded-xl.bg-blue-600,
+html.theme-noel-dark .tet-hero-card input {
+  border-radius: 8px !important;
+}
+
+html.theme-noel-dark .noel-btn-primary,
+html.theme-noel-dark .noel-chip-active {
+  background-color: #dc2626 !important;
+  background-image: none !important;
+  border: 1px solid #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6);
+  transition: background-color 0.18s ease;
+}
+html.theme-noel-dark .noel-btn-primary:hover {
+  background-color: #b91c1c !important;
+}
+
+html.theme-noel-dark .noel-btn-zalo {
+  background-color: #10b981 !important;
+  border: 1px solid #10b981 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6);
+  transition: background-color 0.18s ease;
+}
+html.theme-noel-dark .noel-btn-zalo:hover {
+  background-color: #059669 !important;
+}
+
+html.theme-noel-dark .noel-btn-secondary,
+html.theme-noel-dark .noel-chip {
+  background-color: #162c25 !important;
+  border: 1px solid rgba(167, 196, 184, 0.25) !important;
+  color: #e2ece8 !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+html.theme-noel-dark .noel-btn-secondary:hover,
+html.theme-noel-dark .noel-chip:hover {
+  background-color: #1d382f !important;
+  border-color: rgba(167, 196, 184, 0.5) !important;
+  color: #f8fafc !important;
+}
+
+html.theme-noel-dark .noel-btn-cart {
+  background-color: rgba(16, 185, 129, 0.05) !important;
+  border: 1px dashed rgba(167, 196, 184, 0.35) !important;
+  color: #6ee7b7 !important;
+}
+html.theme-noel-dark .noel-btn-cart:hover {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(52, 211, 153, 0.6) !important;
+}
+
+html.theme-noel-dark .noel-badge-ok {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  color: #34d399 !important;
+}
+
+html.theme-noel-dark .noel-notice-banner {
+  background-color: #10201a !important;
+  color: #e2ece8 !important;
+}
+html.theme-noel-dark .noel-notice-icon {
+  color: #fcd34d !important;
+}
+
+/* CommandSearch (Ctrl K) cho Giáng Sinh Tối */
+html.theme-noel-dark .ktit-cmd-root {
+  --cmd-backdrop: rgba(4, 10, 8, 0.78);
+  --cmd-surface: rgba(18, 36, 30, 0.97);
+  --cmd-surface-subtle: rgba(167, 196, 184, 0.05);
+  --cmd-border: rgba(167, 196, 184, 0.34);
+  --cmd-border-subtle: rgba(167, 196, 184, 0.16);
+  --cmd-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.9);
+  --cmd-accent: #6ee7b7;
+  --cmd-accent-halo: rgba(16, 185, 129, 0.2);
+  --cmd-ink: #f8fafc;
+  --cmd-ink-2: #e2ece8;
+  --cmd-ink-3: #9eb5ac;
+  --cmd-placeholder: #7a948a;
+  --cmd-pill-bg: rgba(167, 196, 184, 0.12);
+  --cmd-pill-ring: rgba(167, 196, 184, 0.4);
+  --cmd-mark-bg: rgba(220, 38, 38, 0.3);
+  --cmd-mark-ink: #fecaca;
+  --cmd-price: #6ee7b7;
+  --cmd-prod-ic-bg: rgba(220, 38, 38, 0.2);
+  --cmd-prod-ic-ink: #fca5a5;
+  --cmd-kbd-bg: rgba(167, 196, 184, 0.1);
+  --cmd-kbd-border: rgba(167, 196, 184, 0.3);
+  --cmd-kbd-ink: #dceae4;
+  --cmd-hover-btn: rgba(167, 196, 184, 0.12);
+  --cmd-scroll-thumb: rgba(167, 196, 184, 0.35);
+  --cmd-scroll-thumb-hover: rgba(220, 234, 228, 0.6);
+}
+
+/* --- Cành thông đung đưa rất nhẹ (FestiveOverlay) --- */
+@keyframes noel-branch-sway {
+  0%,
+  100% {
+    transform: rotate(-0.8deg);
+  }
+  50% {
+    transform: rotate(0.9deg);
+  }
+}
+
+.noel-branch-sway {
+  transform-origin: 100% 0%;
+  animation: noel-branch-sway 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noel-branch-sway {
+    animation: none !important;
+  }
 }

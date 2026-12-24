@@ -46,11 +46,22 @@ type FilterMode = 'all' | 'visible' | 'hidden' | 'featured' | 'missing_price';
 interface Props {
   apiUrl: string;
   token: string;
+  isActive?: boolean;
+  refreshSeq?: number;
+  onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
   onToast: (msg: string) => void;
 }
 
-export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Props) {
+export function PricingEditorSection({
+  apiUrl,
+  token,
+  isActive = true,
+  refreshSeq = 0,
+  onLoadingChange,
+  onApiError,
+  onToast,
+}: Props) {
   const { theme } = useTheme();
   const isCyber = theme === 'cyber';
 
@@ -60,7 +71,6 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [staleNotice, setStaleNotice] = useState(false);
 
   const [drafts, setDrafts] = useState<Record<number, PricingRowPatch>>({});
   const [query, setQuery] = useState('');
@@ -77,6 +87,14 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
   } | null>(null);
 
   const dirtyCountRef = useRef(0);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const hasLoadedRef = useRef(false);
+  const lastRefreshSeqRef = useRef(refreshSeq);
+
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
 
   const fetchPricing = useCallback(
     async (silent = false) => {
@@ -84,11 +102,10 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       if (!silent) setLoading(true);
       setError(null);
       try {
-        const res = await adminPriceList(apiUrl, token);
+        const res = await adminPriceList(apiUrl, tokenRef.current);
         setRows(res.rows);
         setLogs(res.logs);
         setSyncedAt(res.syncedAt);
-        setStaleNotice(false);
       } catch (err) {
         if (!silent) {
           const msg = err instanceof Error ? err.message : 'Không tải được bảng giá từ Sheet.';
@@ -99,12 +116,30 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
         if (!silent) setLoading(false);
       }
     },
-    [apiUrl, token, onApiError],
+    [apiUrl, onApiError],
   );
 
+  // Chỉ tải 1 lần duy nhất khi mở tab Bảng giá lần đầu trong phiên
   useEffect(() => {
+    if (hasLoadedRef.current || !apiUrl) return;
+    hasLoadedRef.current = true;
     void fetchPricing(false);
-  }, [fetchPricing]);
+  }, [apiUrl, fetchPricing]);
+
+  // Tải lại thủ công khi bấm nút Làm mới trên Header của Admin
+  useEffect(() => {
+    if (refreshSeq === lastRefreshSeqRef.current) return;
+    lastRefreshSeqRef.current = refreshSeq;
+    if (
+      dirtyCountRef.current > 0 &&
+      !window.confirm(
+        `Bạn đang có ${dirtyCountRef.current} ô chưa lưu. Tải lại từ Sheet sẽ giữ nguyên các ô chưa lưu trừ khi bạn bấm Hủy. Tiếp tục tải lại?`,
+      )
+    ) {
+      return;
+    }
+    void fetchPricing(false);
+  }, [refreshSeq, fetchPricing]);
 
   const { updates, dirtyRowCount, dirtyFieldCount } = useMemo(
     () => computeDraftUpdates(rows, drafts),
@@ -114,20 +149,6 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
   useEffect(() => {
     dirtyCountRef.current = dirtyFieldCount;
   }, [dirtyFieldCount]);
-
-  // Tự đồng bộ khi quay lại tab trình duyệt (nếu sửa tay trên Google Sheet ở tab khác)
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState !== 'visible') return;
-      if (dirtyCountRef.current === 0) {
-        void fetchPricing(true);
-      } else {
-        setStaleNotice(true);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [fetchPricing]);
 
   // Cảnh báo trình duyệt nếu đóng tab khi còn ô chưa lưu
   useEffect(() => {
@@ -281,7 +302,6 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       setSyncedAt(res.syncedAt);
       setDrafts({});
       setConflictState(null);
-      setStaleNotice(false);
       syncPublicPricingCache();
       onToast(`Đã lưu ${res.updatedCount ?? batchToSend.length} thay đổi lên Google Sheet`);
     } catch (err) {
@@ -305,7 +325,6 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       return next;
     });
     setConflictState(null);
-    setStaleNotice(false);
     onToast('Đã cập nhật theo bản mới nhất trên Google Sheet');
   };
 
@@ -599,23 +618,6 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
         </div>
       </div>
 
-      {/* Thông báo khi quay lại tab mà đang có sửa dở */}
-      {staleNotice && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-2.5 text-xs font-semibold text-sky-800 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-200">
-          <span>
-            Bạn vừa chuyển từ tab khác về — nếu vừa sửa tay trên Google Sheet, hệ thống sẽ tự đối
-            chiếu chống ghi đè khi bạn bấm Lưu.
-          </span>
-          <button
-            type="button"
-            onClick={() => setStaleNotice(false)}
-            className="rounded-lg bg-white/80 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:bg-white/10 dark:text-cyan-100"
-          >
-            Đã hiểu
-          </button>
-        </div>
-      )}
-
       {/* Báo lỗi (nếu Apps Script chưa deploy bản mới hoặc lỗi mạng) */}
       {error && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
@@ -706,8 +708,8 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
         </div>
       )}
 
-      {/* Modal thêm sản phẩm mới */}
-      {addProductOpen && (
+      {/* Modal thêm sản phẩm mới (chỉ kích hoạt khi tab đang hiển thị để tránh bắt nhầm phím Esc) */}
+      {isActive && addProductOpen && (
         <AddProductDialog
           saving={saving}
           onSubmit={(payload) => void handleAddProduct(payload)}
@@ -716,7 +718,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       )}
 
       {/* Modal thêm kỳ hạn */}
-      {addTarget && (
+      {isActive && addTarget && (
         <AddVariantDialog
           group={addTarget}
           saving={saving}
@@ -726,7 +728,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       )}
 
       {/* Modal xác nhận xóa kỳ hạn */}
-      {deleteTarget && (
+      {isActive && deleteTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
           onClick={() => {
@@ -779,7 +781,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       )}
 
       {/* Modal xử lý xung đột khi sửa đồng thời trên Sheet */}
-      {conflictState && (
+      {isActive && conflictState && (
         <ConflictDialog
           conflicts={conflictState.conflicts}
           canForceOverwrite={Boolean(conflictState.pendingUpdates)}
@@ -791,7 +793,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       )}
 
       {/* Modal xem nhật ký Price_Log */}
-      {logModalOpen && <PriceLogModal logs={logs} onClose={() => setLogModalOpen(false)} />}
+      {isActive && logModalOpen && <PriceLogModal logs={logs} onClose={() => setLogModalOpen(false)} />}
     </div>
   );
 }
