@@ -1,5 +1,6 @@
 import { KeyRound, Plus, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import { getTotpRemainingSeconds } from './lib/totp';
 import {
   vaultAddAccount,
@@ -210,7 +211,10 @@ export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
       {/* 3 tab con + Tìm kiếm + Thêm mới + Làm mới */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+          <SlidingTrack
+            activeIndex={VAULT_TABS.indexOf(activeTab)}
+            className="ktit-seg-track inline-flex gap-1"
+          >
             {VAULT_TABS.map((tab) => {
               const active = activeTab === tab;
               const style = VAULT_TAB_STYLES[tab];
@@ -220,25 +224,19 @@ export function VaultSection({ apiUrl, token, onApiError, onToast }: Props) {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                    active ? style.active : style.inactive
+                  className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs${
+                    active ? ' is-active' : ''
                   }`}
                 >
                   <span className={`h-2 w-2 rounded-full ${style.dot}`} />
                   <span>{tab}</span>
-                  <span
-                    className={`num rounded-full px-1.5 py-0.5 text-[10px] ${
-                      active
-                        ? style.badgeActive
-                        : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                    }`}
-                  >
+                  <span className="ktit-seg-badge num rounded-full px-1.5 py-0.5 text-[10px]">
                     {count}
                   </span>
                 </button>
               );
             })}
-          </div>
+          </SlidingTrack>
 
           <div className="flex items-center gap-2">
             <button

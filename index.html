@@ -13,22 +13,31 @@
       rel="stylesheet"
     />
     <script>
-      // Áp dụng theme (light / dark / cyber) trước khi render để tránh nháy trang
+      // Áp dụng theme trước khi render để tránh nháy trang
       (function () {
         try {
+          var valid = ['light', 'dark', 'cyber', 'tet-light', 'tet-dark', 'noel-light', 'noel-dark'];
           var q = new URLSearchParams(location.search).get('theme');
           var saved = localStorage.getItem('tsd:theme');
           var mode =
-            q === 'light' || q === 'dark' || q === 'cyber'
+            valid.indexOf(q) >= 0
               ? q
-              : saved === 'light' || saved === 'dark' || saved === 'cyber'
+              : valid.indexOf(saved) >= 0
                 ? saved
                 : window.matchMedia('(prefers-color-scheme: dark)').matches
                   ? 'dark'
                   : 'light';
           var root = document.documentElement;
-          root.classList.toggle('dark', mode === 'dark' || mode === 'cyber');
+          root.classList.toggle(
+            'dark',
+            mode === 'dark' || mode === 'cyber' || mode === 'tet-dark' || mode === 'noel-dark',
+          );
           root.classList.toggle('theme-cyber', mode === 'cyber');
+          root.classList.toggle('theme-tet-light', mode === 'tet-light');
+          root.classList.toggle('theme-tet-dark', mode === 'tet-dark');
+          root.classList.toggle('theme-noel-light', mode === 'noel-light');
+          root.classList.toggle('theme-noel-dark', mode === 'noel-dark');
+          root.dataset.theme = mode;
         } catch (e) {}
       })();
     </script>

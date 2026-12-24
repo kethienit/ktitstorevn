@@ -153,6 +153,17 @@ export const BRAND_TONE_CLASSES: Record<BrandTone, BrandStyleClasses> = {
   },
 };
 
+export const BRAND_CYBER_ACTIVE_TEXT: Record<BrandTone, string> = {
+  red: 'text-red-200',
+  emerald: 'text-emerald-200',
+  orange: 'text-orange-200',
+  amber: 'text-amber-200',
+  blue: 'text-blue-200',
+  cyan: 'text-cyan-200',
+  violet: 'text-violet-200',
+  slate: 'text-cyan-200',
+};
+
 export function getBrandTone(kind: BrandKind): BrandTone {
   switch (kind) {
     case 'youtube':
@@ -489,7 +500,7 @@ export function BrandLogo({ brand, isCyber }: Props) {
 
   return (
     <span
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${
+      className={`tet-preserve flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${
         isCyber ? style.cyberIconBox : style.lightIconBox
       }`}
     >

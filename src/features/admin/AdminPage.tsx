@@ -15,10 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
+import { SlidingSegmentBar } from '../pricing/components/SlidingSegmentBar';
 import { BulkReminderDialog } from './components/BulkReminderDialog';
 import { CustomerFormDialog } from './components/CustomerFormDialog';
 import { CustomerRow } from './components/CustomerRow';
@@ -534,7 +536,7 @@ export default function AdminPage() {
               <span className="hidden md:inline">Đổi MK</span>
             </button>
 
-            <ThemeToggle theme={theme} onSelectTheme={setTheme} />
+            <ThemeToggle theme={theme} onSelectTheme={setTheme} isAdminMode />
 
             <button
               type="button"
@@ -549,58 +551,53 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-[1280px] space-y-6 px-4 pt-6 sm:px-6">
-        {/* Thanh chuyển phân khu: Khách hàng | Tài khoản gốc | Bảng giá */}
+        {/* Thanh chuyển phân khu: Khách hàng | Tài khoản gốc | Bảng giá | Cấu hình */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-            <button
-              type="button"
-              onClick={() => setAdminSection('customers')}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                adminSection === 'customers'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Khách hàng
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminSection('vault')}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                adminSection === 'vault'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              Tài khoản gốc
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminSection('pricing')}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                adminSection === 'pricing'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-              }`}
-            >
-              <Tags className="h-3.5 w-3.5" />
-              Bảng giá
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdminSection('config')}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                adminSection === 'config'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200 dark:ring-1 dark:ring-cyan-400/40'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-              }`}
-            >
-              <Settings className="h-3.5 w-3.5" />
-              Cấu hình
-            </button>
-          </div>
+          {(() => {
+            const sectionTabs: Array<{
+              id: 'customers' | 'vault' | 'pricing' | 'config';
+              label: string;
+              icon: typeof Users;
+            }> = [
+              { id: 'customers', label: 'Khách hàng', icon: Users },
+              { id: 'vault', label: 'Tài khoản gốc', icon: KeyRound },
+              { id: 'pricing', label: 'Bảng giá', icon: Tags },
+              { id: 'config', label: 'Cấu hình', icon: Settings },
+            ];
+            const activeSectionIdx = Math.max(
+              0,
+              sectionTabs.findIndex((t) => t.id === adminSection),
+            );
+            return (
+              <SlidingSegmentBar
+                ariaLabel="Chuyển phân khu quản trị"
+                selectedIndex={activeSectionIdx}
+                onSelect={(idx) => {
+                  const target = sectionTabs[idx];
+                  if (target) setAdminSection(target.id);
+                }}
+                options={sectionTabs.map((tab) => {
+                  const Icon = tab.icon;
+                  return {
+                    id: tab.id,
+                    label: (
+                      <>
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{tab.label}</span>
+                      </>
+                    ),
+                  };
+                })}
+                containerClassName="ktit-seg-track no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto"
+                thumbClassName="is-themed"
+                getButtonClassName={(isSelected) =>
+                  `ktit-seg-btn inline-flex shrink-0 items-center gap-2 px-4 py-2 text-xs${
+                    isSelected ? ' is-selected-text' : ''
+                  }`
+                }
+              />
+            );
+          })()}
         </div>
 
         {adminSection === 'vault' ? (
@@ -638,7 +635,10 @@ export default function AdminPage() {
         {/* Service Tabs + Search + Filter + View Mode */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+            <SlidingTrack
+              activeIndex={SERVICE_TABS.indexOf(activeTab)}
+              className="ktit-seg-track inline-flex gap-1"
+            >
               {SERVICE_TABS.map((tab) => {
                 const active = activeTab === tab;
                 const style = TAB_BRAND_STYLES[tab];
@@ -648,34 +648,29 @@ export default function AdminPage() {
                     key={tab}
                     type="button"
                     onClick={() => setActiveTab(tab)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                      active ? style.active : style.inactive
+                    className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs${
+                      active ? ' is-active' : ''
                     }`}
                   >
                     <span className={`h-2 w-2 rounded-full ${style.dot}`} />
                     <span>{tab}</span>
-                    <span
-                      className={`num rounded-full px-1.5 py-0.5 text-[10px] ${
-                        active
-                          ? style.badgeActive
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num rounded-full px-1.5 py-0.5 text-[10px]">
                       {count}
                     </span>
                   </button>
                 );
               })}
-            </div>
+            </SlidingTrack>
 
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+            <SlidingTrack
+              activeIndex={viewLayout === 'groups' ? 0 : 1}
+              className="ktit-seg-track inline-flex gap-0.5"
+            >
               <button
                 type="button"
                 onClick={() => setViewLayout('groups')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  viewLayout === 'groups'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                    : 'text-slate-500 dark:text-zinc-400'
+                className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs${
+                  viewLayout === 'groups' ? ' is-active' : ''
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -684,16 +679,14 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={() => setViewLayout('flat')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  viewLayout === 'flat'
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                    : 'text-slate-500 dark:text-zinc-400'
+                className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs${
+                  viewLayout === 'flat' ? ' is-active' : ''
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
                 Danh sách phẳng
               </button>
-            </div>
+            </SlidingTrack>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -22,7 +22,7 @@
     scrollbar-color: rgba(113, 113, 122, 0.5) transparent;
   }
   html.theme-cyber * {
-    scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+    scrollbar-color: rgba(56, 189, 248, 0.38) transparent;
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -47,31 +47,31 @@
     background-color: rgba(161, 161, 170, 0.78);
   }
   html.theme-cyber ::-webkit-scrollbar-thumb {
-    background-color: rgba(34, 211, 238, 0.32);
+    background-color: rgba(56, 189, 248, 0.34);
   }
   html.theme-cyber ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(34, 211, 238, 0.65);
+    background-color: rgba(56, 189, 248, 0.68);
   }
 }
 
 /* =========================================================================
-   CHẾ ĐỘ TỐI KÍNH MỜ CÔNG NGHỆ (CYBER GLASSMORPHISM - MẪU 4)
+   CHẾ ĐỘ TỐI KÍNH MỜ CÔNG NGHỆ (CYBER SAPPHIRE - NGẢ XANH DƯƠNG)
    Kích hoạt độc lập khi <html class="dark theme-cyber">
    Tối ưu GPU: Không dùng background-attachment: fixed hay hàng chục lớp
    backdrop-filter lặp lại gây tràn bộ nhớ tile trên trình duyệt Chromium khi cuộn.
    ========================================================================= */
 html.theme-cyber {
-  background-color: #09090b;
+  background-color: #060b16;
 }
 
 html.theme-cyber body {
   position: relative;
   background-color: transparent;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+    linear-gradient(rgba(96, 165, 250, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 165, 250, 0.055) 1px, transparent 1px);
   background-size: 36px 36px;
-  color: #f4f4f5;
+  color: #f1f5f9;
 }
 
 /* Ánh sáng môi trường (Ambient Glow) cố định mượt mà bằng radial-gradient thuần (0 tốn GPU blur) */
@@ -82,53 +82,53 @@ html.theme-cyber body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(600px circle at 12% 12%, rgba(6, 182, 212, 0.14), transparent 70%),
-    radial-gradient(560px circle at 88% 20%, rgba(16, 185, 129, 0.13), transparent 70%),
-    radial-gradient(620px circle at 45% 92%, rgba(6, 182, 212, 0.09), transparent 72%);
+    radial-gradient(640px circle at 12% 10%, rgba(37, 99, 235, 0.18), transparent 70%),
+    radial-gradient(580px circle at 88% 18%, rgba(14, 165, 233, 0.14), transparent 70%),
+    radial-gradient(660px circle at 48% 94%, rgba(59, 130, 246, 0.12), transparent 72%);
 }
 
 html.theme-cyber header {
-  background-color: rgba(9, 9, 11, 0.78) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
+  background-color: rgba(6, 11, 22, 0.82) !important;
+  border-color: rgba(147, 197, 253, 0.11) !important;
   backdrop-filter: blur(14px);
 }
 
 html.theme-cyber footer {
-  background-color: rgba(9, 9, 11, 0.72) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background-color: rgba(6, 11, 22, 0.76) !important;
+  border-color: rgba(147, 197, 253, 0.1) !important;
 }
 
 /* Các khối thẻ/panel chung trên toàn web (trừ thẻ tùy biến riêng .cyber-pricing-card) */
 html.theme-cyber .cyber-glass:not(.cyber-pricing-card),
 html.theme-cyber .cyber-panel:not(.cyber-pricing-card),
 html.theme-cyber main .dark\:bg-gray-900:not(.cyber-pricing-card) {
-  background-color: rgba(22, 24, 30, 0.82) !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: rgba(14, 23, 44, 0.84) !important;
+  border-color: rgba(147, 197, 253, 0.13) !important;
 }
 
 /* Thẻ sản phẩm bán trong suốt cho /bang-gia ở chế độ Cyber (nhẹ GPU, cuộn mượt 120fps không mất thẻ) */
 html.theme-cyber .cyber-pricing-card {
   background: linear-gradient(
     180deg,
-    rgba(28, 30, 38, 0.78) 0%,
-    rgba(17, 18, 23, 0.84) 100%
+    rgba(16, 26, 48, 0.82) 0%,
+    rgba(10, 16, 32, 0.88) 100%
   );
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(147, 197, 253, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 10px 28px -12px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(191, 219, 254, 0.1),
+    0 12px 30px -12px rgba(2, 6, 23, 0.72);
 }
 
 html.theme-cyber .cyber-pricing-card:hover {
   background: linear-gradient(
     180deg,
-    rgba(34, 37, 46, 0.86) 0%,
-    rgba(20, 22, 29, 0.9) 100%
+    rgba(21, 34, 62, 0.88) 0%,
+    rgba(12, 20, 40, 0.92) 100%
   );
-  border-color: rgba(34, 211, 238, 0.28);
+  border-color: rgba(56, 189, 248, 0.34);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 14px 32px -12px rgba(6, 182, 212, 0.22);
+    inset 0 1px 0 rgba(191, 219, 254, 0.15),
+    0 14px 34px -12px rgba(37, 99, 235, 0.28);
 }
 
 @layer utilities {
@@ -149,7 +149,7 @@ html.theme-cyber .cyber-pricing-card:hover {
     scrollbar-color: rgba(161, 161, 170, 0.45) transparent;
   }
   .theme-cyber .thin-scrollbar-x {
-    scrollbar-color: rgba(34, 211, 238, 0.45) transparent;
+    scrollbar-color: rgba(56, 189, 248, 0.45) transparent;
   }
   .thin-scrollbar-x::-webkit-scrollbar {
     height: 6px;
@@ -171,10 +171,247 @@ html.theme-cyber .cyber-pricing-card:hover {
     background-color: rgba(212, 212, 216, 0.65);
   }
   .theme-cyber .thin-scrollbar-x::-webkit-scrollbar-thumb {
-    background-color: rgba(34, 211, 238, 0.4);
+    background-color: rgba(56, 189, 248, 0.42);
   }
   .theme-cyber .thin-scrollbar-x::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(34, 211, 238, 0.72);
+    background-color: rgba(56, 189, 248, 0.72);
+  }
+}
+
+/* =========================================================================
+   HỘP TÌM KIẾM NHANH CTRL+K (Scoped chặt trong .ktit-cmd-root, 0 rò rỉ CSS)
+   Đồng bộ 100% cơ chế theme thật của web:
+   - Sáng : html (mặc định)
+   - Tối  : html.dark:not(.theme-cyber)
+   - Cyber: html.theme-cyber
+   ========================================================================= */
+.ktit-cmd-root {
+  --cmd-backdrop: rgba(15, 23, 42, 0.34);
+  --cmd-surface: #ffffff;
+  --cmd-surface-subtle: #f8fafc;
+  --cmd-border: rgba(15, 23, 42, 0.12);
+  --cmd-border-subtle: rgba(15, 23, 42, 0.08);
+  --cmd-shadow: 0 20px 44px -16px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  --cmd-accent: #2563eb;
+  --cmd-accent-halo: rgba(37, 99, 235, 0.14);
+  --cmd-ink: #0f172a;
+  --cmd-ink-2: #334155;
+  --cmd-ink-3: #64748b;
+  --cmd-placeholder: #94a3b8;
+  --cmd-pill-bg: rgba(37, 99, 235, 0.085);
+  --cmd-pill-ring: rgba(37, 99, 235, 0.18);
+  --cmd-mark-bg: rgba(37, 99, 235, 0.14);
+  --cmd-mark-ink: #1d4ed8;
+  --cmd-price: #dc2626;
+  --cmd-prod-ic-bg: rgba(37, 99, 235, 0.1);
+  --cmd-prod-ic-ink: #2563eb;
+  --cmd-kbd-bg: #f1f5f9;
+  --cmd-kbd-border: rgba(15, 23, 42, 0.14);
+  --cmd-kbd-ink: #475569;
+  --cmd-hover-btn: rgba(15, 23, 42, 0.06);
+  --cmd-scroll-thumb: rgba(148, 163, 184, 0.55);
+  --cmd-scroll-thumb-hover: rgba(100, 116, 139, 0.8);
+}
+
+html.dark:not(.theme-cyber):not(.theme-tet-dark) .ktit-cmd-root {
+  --cmd-backdrop: rgba(2, 6, 23, 0.72);
+  --cmd-surface: #0f172a;
+  --cmd-surface-subtle: #162033;
+  --cmd-border: rgba(148, 163, 184, 0.22);
+  --cmd-border-subtle: rgba(148, 163, 184, 0.12);
+  --cmd-shadow: 0 24px 52px -16px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(148, 163, 184, 0.08);
+  --cmd-accent: #3b82f6;
+  --cmd-accent-halo: rgba(59, 130, 246, 0.22);
+  --cmd-ink: #f8fafc;
+  --cmd-ink-2: #cbd5e1;
+  --cmd-ink-3: #94a3b8;
+  --cmd-placeholder: #64748b;
+  --cmd-pill-bg: rgba(59, 130, 246, 0.16);
+  --cmd-pill-ring: rgba(96, 165, 250, 0.28);
+  --cmd-mark-bg: rgba(59, 130, 246, 0.28);
+  --cmd-mark-ink: #bfdbfe;
+  --cmd-price: #fb7185;
+  --cmd-prod-ic-bg: rgba(59, 130, 246, 0.18);
+  --cmd-prod-ic-ink: #60a5fa;
+  --cmd-kbd-bg: rgba(255, 255, 255, 0.07);
+  --cmd-kbd-border: rgba(148, 163, 184, 0.24);
+  --cmd-kbd-ink: #cbd5e1;
+  --cmd-hover-btn: rgba(255, 255, 255, 0.1);
+  --cmd-scroll-thumb: rgba(148, 163, 184, 0.38);
+  --cmd-scroll-thumb-hover: rgba(148, 163, 184, 0.65);
+}
+
+html.theme-cyber .ktit-cmd-root {
+  --cmd-backdrop: rgba(3, 7, 18, 0.78);
+  --cmd-surface: rgba(11, 19, 38, 0.96);
+  --cmd-surface-subtle: rgba(147, 197, 253, 0.045);
+  --cmd-border: rgba(96, 165, 250, 0.25);
+  --cmd-border-subtle: rgba(147, 197, 253, 0.1);
+  --cmd-shadow: 0 26px 56px -16px rgba(2, 6, 23, 0.92), 0 0 32px -12px rgba(37, 99, 235, 0.38);
+  --cmd-accent: #38bdf8;
+  --cmd-accent-halo: rgba(56, 189, 248, 0.2);
+  --cmd-ink: #f1f5f9;
+  --cmd-ink-2: #cbd5e1;
+  --cmd-ink-3: #94a3b8;
+  --cmd-placeholder: #64748b;
+  --cmd-pill-bg: rgba(56, 189, 248, 0.14);
+  --cmd-pill-ring: rgba(96, 165, 250, 0.34);
+  --cmd-mark-bg: rgba(56, 189, 248, 0.22);
+  --cmd-mark-ink: #bae6fd;
+  --cmd-price: #7dd3fc;
+  --cmd-prod-ic-bg: rgba(59, 130, 246, 0.18);
+  --cmd-prod-ic-ink: #60a5fa;
+  --cmd-kbd-bg: rgba(56, 189, 248, 0.09);
+  --cmd-kbd-border: rgba(96, 165, 250, 0.32);
+  --cmd-kbd-ink: #bae6fd;
+  --cmd-hover-btn: rgba(56, 189, 248, 0.13);
+  --cmd-scroll-thumb: rgba(56, 189, 248, 0.38);
+  --cmd-scroll-thumb-hover: rgba(56, 189, 248, 0.68);
+}
+
+.ktit-cmd-backdrop {
+  background: var(--cmd-backdrop);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.ktit-cmd-field {
+  background: var(--cmd-surface);
+  color: var(--cmd-ink);
+  box-shadow:
+    0 0 0 1px var(--cmd-border),
+    0 12px 26px -14px rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ktit-cmd-field:focus-within {
+  box-shadow:
+    0 0 0 1.5px var(--cmd-accent),
+    0 0 0 5px var(--cmd-accent-halo),
+    0 14px 30px -14px rgba(0, 0, 0, 0.4);
+}
+
+.ktit-cmd-input {
+  color: var(--cmd-ink);
+  caret-color: var(--cmd-accent);
+}
+
+.ktit-cmd-input::placeholder {
+  color: var(--cmd-placeholder);
+  opacity: 1;
+}
+
+.ktit-cmd-clear {
+  color: var(--cmd-ink-3);
+}
+
+.ktit-cmd-clear:hover {
+  background: var(--cmd-hover-btn);
+  color: var(--cmd-ink);
+}
+
+.ktit-cmd-dd {
+  background: var(--cmd-surface);
+  border: 1px solid var(--cmd-border);
+  box-shadow: var(--cmd-shadow);
+  transform-origin: 50% 0;
+  animation: ktit-cmd-dd 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.ktit-cmd-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cmd-scroll-thumb) transparent;
+}
+
+.ktit-cmd-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ktit-cmd-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ktit-cmd-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: var(--cmd-scroll-thumb);
+}
+
+.ktit-cmd-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cmd-scroll-thumb-hover);
+}
+
+.ktit-cmd-pill {
+  background: var(--cmd-pill-bg);
+  box-shadow: inset 0 0 0 1px var(--cmd-pill-ring);
+}
+
+.ktit-cmd-pill-animate {
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.5, 0.5, 1),
+    height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.15s ease;
+}
+
+.ktit-cmd-row {
+  animation: ktit-cmd-row 0.42s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.ktit-cmd-item {
+  color: var(--cmd-ink-2);
+}
+
+.ktit-cmd-item[aria-selected='true'] {
+  color: var(--cmd-ink);
+}
+
+.ktit-cmd-mark {
+  background: var(--cmd-mark-bg);
+  color: var(--cmd-mark-ink);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 800;
+}
+
+.ktit-cmd-kbd {
+  background: var(--cmd-kbd-bg);
+  border: 1px solid var(--cmd-kbd-border);
+  color: var(--cmd-kbd-ink);
+}
+
+.ktit-cmd-enter {
+  background: var(--cmd-kbd-bg);
+  border: 1px solid var(--cmd-kbd-border);
+  color: var(--cmd-kbd-ink);
+  transition:
+    opacity 0.15s ease,
+    transform 0.35s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+
+.ktit-cmd-footer {
+  background: var(--cmd-surface-subtle);
+  border-top: 1px solid var(--cmd-border-subtle);
+  color: var(--cmd-ink-3);
+}
+
+@keyframes ktit-cmd-dd {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ktit-cmd-row {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -185,4 +422,1154 @@ html.theme-cyber .cyber-pricing-card:hover {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* ============================================================
+   PRICING PREVIEW (/bang-gia-update):
+   Sliding Segmented Duration Thumb + Rolling Odometer Price
+   (Scoped strictly — zero global leaks, 3-theme safe)
+   ============================================================ */
+.ktit-seg-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+  transition:
+    transform 0.52s cubic-bezier(0.3, 1.5, 0.5, 1),
+    width 0.42s cubic-bezier(0.3, 1.4, 0.5, 1),
+    height 0.42s cubic-bezier(0.3, 1.4, 0.5, 1),
+    opacity 0.16s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.ktit-seg-thumb.is-instant {
+  transition: none !important;
+}
+
+.ktit-roll-num {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ktit-roll-col {
+  display: inline-block;
+  height: 1.2em;
+  line-height: 1.2em;
+  overflow: hidden;
+}
+
+.ktit-roll-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  transform: translateY(calc(var(--d, 0) * -1.2em));
+  transition: transform 0.65s cubic-bezier(0.3, 1.25, 0.45, 1);
+  transition-delay: calc(var(--k, 0) * 38ms);
+}
+
+.ktit-roll-track.is-instant {
+  transition: none !important;
+}
+
+.ktit-roll-track > b {
+  display: block;
+  height: 1.2em;
+  line-height: 1.2em;
+  font-weight: inherit;
+  text-align: center;
+}
+
+.ktit-roll-sep {
+  display: inline-block;
+  height: 1.2em;
+  line-height: 1.2em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ktit-seg-thumb,
+  .ktit-roll-track {
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   CHẾ ĐỘ LỄ HỘI TẾT — TẾT SÁNG (html.theme-tet-light) & TẾT TỐI (html.theme-tet-dark)
+   100% scoped trong selector riêng, KHÔNG ảnh hưởng Sáng / Tối / Cyber.
+   ========================================================================= */
+
+/* --- Keyframes đèn lồng đung đưa cực chậm --- */
+@keyframes tet-lantern-sway {
+  0%,
+  100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+.tet-lantern-sway-a {
+  transform-origin: 50% 0%;
+  animation: tet-lantern-sway 5.8s ease-in-out infinite;
+}
+
+.tet-lantern-sway-b {
+  transform-origin: 50% 0%;
+  animation: tet-lantern-sway 7.2s ease-in-out infinite -2.4s;
+}
+
+.tet-lantern-sway-c {
+  transform-origin: 50% 0%;
+  animation: tet-lantern-sway 6.4s ease-in-out infinite -1.2s;
+}
+
+/* ==================== A. TẾT SÁNG (tet-light) ==================== */
+html.theme-tet-light {
+  background-color: #fdf8f2;
+  color-scheme: light;
+}
+
+html.theme-tet-light body {
+  position: relative;
+  background-color: #fdf8f2;
+  color: #1f1414;
+}
+
+/* Họa tiết mây truyền thống chìm cực mờ 2 bên lề (giấy dó ấm, không che chữ) */
+html.theme-tet-light body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #fdf8f2;
+  background-image:
+    radial-gradient(640px circle at 92% 6%, rgba(244, 114, 182, 0.08), transparent 65%),
+    radial-gradient(560px circle at 8% 82%, rgba(217, 119, 6, 0.06), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120' viewBox='0 0 220 120'%3E%3Cg fill='none' stroke='%23DFC9B1' stroke-width='1.2' opacity='0.42'%3E%3Cpath d='M12 72c10-14 28-14 38-2 8-10 24-10 34 0 10-12 28-10 36 2 9-6 22-4 28 6H12z'/%3E%3Cpath d='M26 78c16-6 36-6 52 0 16-6 34-5 50 1'/%3E%3Cpath d='M58 56c4-9 18-11 24-2'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120' viewBox='0 0 220 120'%3E%3Cg fill='none' stroke='%23DFC9B1' stroke-width='1.2' opacity='0.38'%3E%3Cpath d='M28 74c12-13 30-13 40-1 9-11 26-10 35 1 11-12 28-9 36 3 9-6 22-4 28 5H28z'/%3E%3Cpath d='M42 82c18-5 40-5 58 0'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position:
+    top right,
+    bottom left,
+    left -18px bottom 12%,
+    right -18px top 38%;
+  background-size: auto, auto, 240px auto, 240px auto;
+}
+
+/* Scrollbar Tết Sáng */
+html.theme-tet-light * {
+  scrollbar-color: rgba(200, 30, 43, 0.3) transparent;
+}
+html.theme-tet-light ::-webkit-scrollbar-thumb {
+  background-color: rgba(200, 30, 43, 0.28);
+}
+html.theme-tet-light ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(200, 30, 43, 0.55);
+}
+
+/* Navbar & Footer Tết Sáng */
+html.theme-tet-light header {
+  background-color: rgba(253, 248, 242, 0.9) !important;
+  border-color: #efe0d0 !important;
+  backdrop-filter: blur(14px);
+}
+
+html.theme-tet-light .ktit-nav-logo {
+  background: linear-gradient(135deg, #d62834 0%, #b51522 100%) !important;
+  box-shadow: 0 4px 12px -2px rgba(200, 30, 43, 0.34) !important;
+}
+
+html.theme-tet-light .ktit-nav-logo-star {
+  color: #fde047 !important;
+}
+
+html.theme-tet-light footer {
+  background-color: rgba(251, 243, 232, 0.85) !important;
+  border-color: #efe0d0 !important;
+  color: #6b5852;
+}
+
+/* Navbar search pill & menu dropdown cho Tết Sáng */
+html.theme-tet-light header button[aria-label*='Tìm nhanh'] {
+  background-color: #faf2e8;
+  border-color: #ead8c5;
+  color: #6b5852;
+}
+html.theme-tet-light header button[aria-label*='Tìm nhanh']:hover {
+  border-color: rgba(200, 30, 43, 0.45);
+  color: #1f1414;
+}
+html.theme-tet-light header button[aria-label*='Tìm nhanh'] kbd {
+  background-color: #ffffff;
+  border-color: #e6d3be;
+  color: #846a5e;
+}
+html.theme-tet-light header [role='menu']:not(.ktit-tm-panel) > div {
+  background-color: #fffdf9;
+  border-color: #ead8c5;
+  border-top-color: #c81e2b;
+}
+html.theme-tet-light header [role='menu']:not(.ktit-tm-panel) > div > span {
+  background-color: #fffdf9;
+  border-color: #c81e2b;
+}
+
+/* Hài hòa thẻ & khung chung trên Trang chủ, Drive Gallery và các công cụ con */
+html.theme-tet-light input[type='checkbox'],
+html.theme-tet-light input[type='radio'],
+html.theme-tet-light input[type='range'] {
+  accent-color: #c81e2b;
+}
+
+html.theme-tet-light .tet-top-banner {
+  background: linear-gradient(90deg, #c81e2b 0%, #9f1220 50%, #c81e2b 100%) !important;
+}
+
+html.theme-tet-light .tet-hero-blob-a {
+  background-color: rgba(200, 30, 43, 0.08) !important;
+}
+
+html.theme-tet-light .tet-hero-blob-b {
+  background-color: rgba(217, 119, 6, 0.1) !important;
+}
+
+html.theme-tet-light .tet-featured-section {
+  background: linear-gradient(135deg, #fbf1df 0%, #ffffff 55%, #fdf0ee 100%) !important;
+  border-color: #e5c794 !important;
+}
+
+/* Bề mặt kem ấm thay cho nền xám lạnh slate */
+html.theme-tet-light .bg-slate-50:not(.tet-preserve),
+html.theme-tet-light .bg-slate-50\/50:not(.tet-preserve),
+html.theme-tet-light .bg-slate-50\/60:not(.tet-preserve),
+html.theme-tet-light .bg-slate-50\/70:not(.tet-preserve),
+html.theme-tet-light .bg-slate-50\/80:not(.tet-preserve),
+html.theme-tet-light .bg-slate-50\/90:not(.tet-preserve),
+html.theme-tet-light .bg-slate-100:not(.tet-preserve),
+html.theme-tet-light .bg-slate-100\/80:not(.tet-preserve),
+html.theme-tet-light .bg-slate-100\/85:not(.tet-preserve),
+html.theme-tet-light .bg-slate-100\/90:not(.tet-preserve),
+html.theme-tet-light .bg-slate-200\/70:not(.tet-preserve),
+html.theme-tet-light .bg-slate-200\/80:not(.tet-preserve) {
+  background-color: #faf3ea !important;
+}
+
+html.theme-tet-light .hover\:bg-slate-50:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-slate-100:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-slate-100\/80:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-slate-100\/90:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-slate-200:not(.tet-preserve):hover {
+  background-color: #f3e6d6 !important;
+}
+
+/* Viền & đường chia ấm thay cho xám slate */
+html.theme-tet-light .border-slate-100:not(.tet-preserve),
+html.theme-tet-light .border-slate-200:not(.tet-preserve),
+html.theme-tet-light .border-slate-200\/70:not(.tet-preserve),
+html.theme-tet-light .border-slate-200\/80:not(.tet-preserve),
+html.theme-tet-light .border-slate-200\/85:not(.tet-preserve),
+html.theme-tet-light .border-slate-200\/90:not(.tet-preserve) {
+  border-color: #efe0d0 !important;
+}
+
+html.theme-tet-light .border-slate-300:not(.tet-preserve),
+html.theme-tet-light .hover\:border-slate-300:not(.tet-preserve):hover {
+  border-color: #dfcab2 !important;
+}
+
+html.theme-tet-light .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #efe0d0 !important;
+}
+
+/* Chữ mực nâu ấm rõ nét trên nền kem sáng */
+html.theme-tet-light .text-slate-900:not(.tet-preserve),
+html.theme-tet-light .text-slate-950:not(.tet-preserve) {
+  color: #1f1414 !important;
+}
+
+html.theme-tet-light .text-slate-700:not(.tet-preserve),
+html.theme-tet-light .text-slate-800:not(.tet-preserve) {
+  color: #2b1d1a !important;
+}
+
+html.theme-tet-light .text-slate-500:not(.tet-preserve),
+html.theme-tet-light .text-slate-600:not(.tet-preserve) {
+  color: #6b5852 !important;
+}
+
+html.theme-tet-light .text-slate-400:not(.tet-preserve) {
+  color: #937b71 !important;
+}
+
+/* Nút CTA chính & Tab đang chọn: Đỏ son #C81E2B chữ trắng */
+html.theme-tet-light .bg-blue-600:not(.tet-preserve),
+html.theme-tet-light .bg-blue-500:not(.tet-preserve),
+html.theme-tet-light .bg-indigo-600:not(.tet-preserve),
+html.theme-tet-light .bg-sky-500:not(.tet-preserve),
+html.theme-tet-light .bg-cyan-500:not(.tet-preserve),
+html.theme-tet-light .bg-cyan-600:not(.tet-preserve),
+html.theme-tet-light .bg-slate-900:not(.tet-preserve),
+html.theme-tet-light .from-sky-500.to-cyan-500:not(.tet-preserve),
+html.theme-tet-light .from-cyan-500.to-teal-500:not(.tet-preserve) {
+  background-color: #c81e2b !important;
+  background-image: none !important;
+  border-color: #c81e2b !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -3px rgba(200, 30, 43, 0.38) !important;
+}
+
+html.theme-tet-light .bg-blue-600:not(.tet-preserve):hover,
+html.theme-tet-light .bg-blue-500:not(.tet-preserve):hover,
+html.theme-tet-light .bg-indigo-600:not(.tet-preserve):hover,
+html.theme-tet-light .bg-sky-500:not(.tet-preserve):hover,
+html.theme-tet-light .bg-cyan-500:not(.tet-preserve):hover,
+html.theme-tet-light .bg-slate-900:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-blue-700:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-blue-600:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-blue-500:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:bg-slate-800:not(.tet-preserve):hover,
+html.theme-tet-light .from-sky-500.to-cyan-500:not(.tet-preserve):hover,
+html.theme-tet-light .from-cyan-500.to-teal-500:not(.tet-preserve):hover {
+  background-color: #a91622 !important;
+  color: #ffffff !important;
+}
+
+/* Dải màu trang trí trên cùng thẻ kết quả (ResultSummaryCard, Modal...) */
+html.theme-tet-light .from-blue-600.via-violet-500.to-amber-500,
+html.theme-tet-light .from-blue-600.via-indigo-500.to-cyan-500 {
+  background-image: linear-gradient(90deg, #c81e2b 0%, #e11d48 50%, #d97706 100%) !important;
+}
+
+/* Khung nền dịu quanh thẻ VietQR trên Tết Sáng */
+html.theme-tet-light .from-slate-100.via-blue-50\/50 {
+  background-image: linear-gradient(135deg, #fbf2e6 0%, #fffaf2 55%, #fdf3dc 100%) !important;
+}
+
+/* Badge / Pill nền nhấn phụ: Vàng kem #FDF3DC hoặc Đỏ phớt ấm #FDF0EE */
+html.theme-tet-light .bg-blue-50:not(.tet-preserve),
+html.theme-tet-light .bg-blue-50\/60:not(.tet-preserve),
+html.theme-tet-light .bg-blue-50\/70:not(.tet-preserve),
+html.theme-tet-light .bg-blue-50\/90:not(.tet-preserve),
+html.theme-tet-light .bg-blue-100:not(.tet-preserve),
+html.theme-tet-light .bg-blue-500\/15:not(.tet-preserve),
+html.theme-tet-light .bg-indigo-50:not(.tet-preserve),
+html.theme-tet-light .bg-indigo-500\/15:not(.tet-preserve),
+html.theme-tet-light .bg-sky-50:not(.tet-preserve),
+html.theme-tet-light .bg-sky-50\/70:not(.tet-preserve),
+html.theme-tet-light .bg-sky-50\/80:not(.tet-preserve),
+html.theme-tet-light .bg-sky-100:not(.tet-preserve),
+html.theme-tet-light .bg-cyan-50:not(.tet-preserve),
+html.theme-tet-light .bg-cyan-500\/15:not(.tet-preserve) {
+  background-color: #fdf3dc !important;
+}
+
+html.theme-tet-light .border-blue-200:not(.tet-preserve),
+html.theme-tet-light .border-blue-300:not(.tet-preserve),
+html.theme-tet-light .border-blue-400:not(.tet-preserve),
+html.theme-tet-light .border-blue-500:not(.tet-preserve),
+html.theme-tet-light .border-sky-200:not(.tet-preserve),
+html.theme-tet-light .border-sky-400:not(.tet-preserve),
+html.theme-tet-light .border-cyan-400:not(.tet-preserve) {
+  border-color: #e5c794 !important;
+}
+
+/* Chữ nhấn / Link nổi bật: Đỏ son #C81E2B */
+html.theme-tet-light .text-blue-600:not(.tet-preserve),
+html.theme-tet-light .text-blue-700:not(.tet-preserve),
+html.theme-tet-light .text-blue-500:not(.tet-preserve),
+html.theme-tet-light .text-indigo-600:not(.tet-preserve),
+html.theme-tet-light .text-indigo-700:not(.tet-preserve),
+html.theme-tet-light .text-sky-600:not(.tet-preserve),
+html.theme-tet-light .text-sky-700:not(.tet-preserve),
+html.theme-tet-light .text-sky-800:not(.tet-preserve),
+html.theme-tet-light .text-cyan-700:not(.tet-preserve),
+html.theme-tet-light .hover\:text-blue-600:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:text-blue-700:not(.tet-preserve):hover,
+html.theme-tet-light .group:hover .group-hover\:text-blue-600:not(.tet-preserve) {
+  color: #c81e2b !important;
+}
+
+html.theme-tet-light .hover\:border-blue-300:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:border-blue-400:not(.tet-preserve):hover,
+html.theme-tet-light .hover\:border-sky-400:not(.tet-preserve):hover,
+html.theme-tet-light .focus\:border-blue-500:focus,
+html.theme-tet-light .focus\:border-sky-500:focus,
+html.theme-tet-light .focus\:border-indigo-500:focus {
+  border-color: #c81e2b !important;
+}
+
+html.theme-tet-light .ring-blue-200:not(.tet-preserve),
+html.theme-tet-light .ring-blue-200\/80:not(.tet-preserve),
+html.theme-tet-light .ring-blue-400\/50:not(.tet-preserve),
+html.theme-tet-light .ring-blue-500\/30:not(.tet-preserve),
+html.theme-tet-light .ring-blue-500\/40:not(.tet-preserve),
+html.theme-tet-light .ring-sky-400:not(.tet-preserve),
+html.theme-tet-light .ring-cyan-400:not(.tet-preserve),
+html.theme-tet-light .ring-cyan-400\/50:not(.tet-preserve),
+html.theme-tet-light .hover\:ring-blue-500\/40:not(.tet-preserve):hover {
+  --tw-ring-color: rgba(200, 30, 43, 0.35) !important;
+}
+
+html.theme-tet-light .focus\:ring-blue-500\/10:focus,
+html.theme-tet-light .focus\:ring-blue-500\/15:focus,
+html.theme-tet-light .focus-visible\:ring-blue-500:focus-visible,
+html.theme-tet-light .focus-visible\:ring-sky-500:focus-visible {
+  --tw-ring-color: rgba(200, 30, 43, 0.2) !important;
+}
+
+/* Mobile drawer Tết Sáng */
+html.theme-tet-light header nav[aria-label='Điều hướng di động'] {
+  background-color: #fffdf9 !important;
+  border-color: #efe0d0 !important;
+}
+
+/* Hoa văn 4 góc hồi văn chuẩn cho thanh thông báo trên Tết Sáng (ép vuông 2px + bám khít border -1px) */
+html.theme-tet-light .tet-notice-banner {
+  position: relative;
+  overflow: visible;
+  border-radius: 2px !important;
+  background-color: #fbf1df;
+  border: 1px solid #e5c794;
+  color: #6d4c2f;
+}
+
+html.theme-tet-light .tet-notice-banner::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.92;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23C99645' stroke-width='1.35' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(24 0) scale(-1 1)' fill='none' stroke='%23C99645' stroke-width='1.35' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(0 24) scale(1 -1)' fill='none' stroke='%23C99645' stroke-width='1.35' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(24 24) scale(-1 -1)' fill='none' stroke='%23C99645' stroke-width='1.35' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E");
+  background-position:
+    top left,
+    top right,
+    bottom left,
+    bottom right;
+  background-repeat: no-repeat;
+  background-size: 18px 18px;
+}
+
+/* CommandSearch (Ctrl K) cho Tết Sáng */
+html.theme-tet-light .ktit-cmd-root {
+  --cmd-backdrop: rgba(45, 22, 16, 0.34);
+  --cmd-surface: #fffdf9;
+  --cmd-surface-subtle: #faf3ea;
+  --cmd-border: rgba(217, 184, 148, 0.72);
+  --cmd-border-subtle: rgba(235, 214, 190, 0.85);
+  --cmd-shadow: 0 22px 46px -16px rgba(100, 42, 24, 0.22), 0 4px 12px -4px rgba(100, 42, 24, 0.08);
+  --cmd-accent: #c81e2b;
+  --cmd-accent-halo: rgba(200, 30, 43, 0.14);
+  --cmd-ink: #1f1414;
+  --cmd-ink-2: #4b3834;
+  --cmd-ink-3: #7d665f;
+  --cmd-placeholder: #a48d83;
+  --cmd-pill-bg: rgba(200, 30, 43, 0.085);
+  --cmd-pill-ring: rgba(200, 30, 43, 0.22);
+  --cmd-mark-bg: rgba(200, 30, 43, 0.14);
+  --cmd-mark-ink: #a91622;
+  --cmd-price: #c81e2b;
+  --cmd-prod-ic-bg: rgba(200, 30, 43, 0.1);
+  --cmd-prod-ic-ink: #c81e2b;
+  --cmd-kbd-bg: #f6eadb;
+  --cmd-kbd-border: rgba(206, 173, 136, 0.65);
+  --cmd-kbd-ink: #6b5852;
+  --cmd-hover-btn: rgba(200, 30, 43, 0.08);
+  --cmd-scroll-thumb: rgba(200, 30, 43, 0.28);
+  --cmd-scroll-thumb-hover: rgba(200, 30, 43, 0.52);
+}
+
+/* ==================== B. TẾT TỐI (tet-dark) ==================== */
+html.theme-tet-dark {
+  background-color: #15070a;
+  color-scheme: dark;
+}
+
+html.theme-tet-dark body {
+  position: relative;
+  background-color: #15070a !important;
+  background-image: none;
+  color: #faf5f0;
+}
+
+/* Ánh sáng ấm rượu vang & vàng kim tinh tế (không dùng ô lưới Cyber) */
+html.theme-tet-dark body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(640px circle at 14% 8%, rgba(185, 28, 28, 0.18), transparent 68%),
+    radial-gradient(580px circle at 88% 12%, rgba(212, 175, 55, 0.1), transparent 66%),
+    radial-gradient(620px circle at 50% 96%, rgba(136, 19, 55, 0.16), transparent 72%);
+}
+
+/* Scrollbar Tết Tối */
+html.theme-tet-dark * {
+  scrollbar-color: rgba(212, 175, 55, 0.36) transparent;
+}
+html.theme-tet-dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(212, 175, 55, 0.34);
+}
+html.theme-tet-dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(245, 196, 81, 0.65);
+}
+
+/* Navbar & Footer Tết Tối */
+html.theme-tet-dark header {
+  background-color: rgba(21, 7, 10, 0.92) !important;
+  border-color: rgba(212, 175, 55, 0.22) !important;
+  backdrop-filter: blur(14px);
+}
+
+html.theme-tet-dark footer {
+  background-color: rgba(21, 7, 10, 0.9) !important;
+  border-color: rgba(212, 175, 55, 0.2) !important;
+  color: #b5a0a4;
+}
+
+/* Navbar search pill & menu dropdown cho Tết Tối */
+html.theme-tet-dark header button[aria-label*='Tìm nhanh'] {
+  background-color: #210d11;
+  border-color: rgba(212, 175, 55, 0.26);
+  color: #b5a0a4;
+}
+html.theme-tet-dark header button[aria-label*='Tìm nhanh']:hover {
+  border-color: rgba(245, 196, 81, 0.5);
+  color: #faf5f0;
+}
+html.theme-tet-dark header button[aria-label*='Tìm nhanh'] kbd {
+  background-color: #2c1218;
+  border-color: rgba(212, 175, 55, 0.28);
+  color: #d6c3c6;
+}
+html.theme-tet-dark header [role='menu']:not(.ktit-tm-panel) > div {
+  background-color: #210d11;
+  border-color: rgba(212, 175, 55, 0.3);
+  border-top-color: #d4af37;
+}
+html.theme-tet-dark header [role='menu']:not(.ktit-tm-panel) > div > span {
+  background-color: #210d11;
+  border-color: #d4af37;
+}
+
+/* Logo KT trên Tết Tối: đỏ son viền vàng kim tinh tế */
+html.theme-tet-dark .ktit-nav-logo {
+  background: linear-gradient(135deg, #c81e2b 0%, #8f111b 100%) !important;
+  border: 1px solid rgba(245, 196, 81, 0.55) !important;
+  box-shadow: 0 4px 14px -2px rgba(200, 30, 43, 0.45) !important;
+}
+
+html.theme-tet-dark .ktit-nav-logo-star {
+  color: #f5c451 !important;
+}
+
+html.theme-tet-dark input[type='checkbox'],
+html.theme-tet-dark input[type='radio'],
+html.theme-tet-dark input[type='range'] {
+  accent-color: #f5c451;
+}
+
+html.theme-tet-dark .tet-top-banner {
+  background: linear-gradient(90deg, #9f1220 0%, #c81e2b 50%, #9f1220 100%) !important;
+  border-bottom: 1px solid rgba(245, 196, 81, 0.35);
+}
+
+html.theme-tet-dark .tet-hero-blob-a {
+  background-color: rgba(200, 30, 43, 0.16) !important;
+}
+
+html.theme-tet-dark .tet-hero-blob-b {
+  background-color: rgba(212, 175, 55, 0.12) !important;
+}
+
+html.theme-tet-dark .tet-featured-section {
+  background: linear-gradient(135deg, #2b1015 0%, #1e0b0f 58%, #261113 100%) !important;
+  border-color: rgba(212, 175, 55, 0.36) !important;
+}
+
+/* Các khối nền tối chung trên toàn site khi bật Tết Tối (Trang chủ, Gallery, Công cụ, Drawer...) */
+html.theme-tet-dark .cyber-glass:not(.tet-pricing-card),
+html.theme-tet-dark .cyber-panel:not(.tet-pricing-card),
+html.theme-tet-dark .dark\:bg-gray-900:not(.tet-pricing-card):not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-900\/90:not(.tet-pricing-card):not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-900\/70:not(.tet-pricing-card):not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-900\/50:not(.tet-pricing-card):not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-900\/40:not(.tet-pricing-card):not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-950\/50:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-950\/60:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-900:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-900\/90:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-900\/80:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-900\/60:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-900\/50:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-950:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-zinc-900:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-zinc-900\/95:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-zinc-900\/90:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-zinc-900\/85:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-zinc-900\/80:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-night:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-night\/90:not(.tet-preserve) {
+  background-color: #210d11 !important;
+}
+
+/* Input, nút phụ, track segmented control, sub-cards trên Tết Tối (#2A1217) */
+html.theme-tet-dark .dark\:bg-gray-800:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/80:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/75:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/70:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/60:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/50:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-gray-800\/40:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-800:not(.tet-preserve) {
+  background-color: #2a1217 !important;
+}
+
+/* Nút active trong SegmentedControl & hover nền phụ trên Tết Tối */
+html.theme-tet-dark .dark\:bg-gray-700:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-slate-700:not(.tet-preserve),
+html.theme-tet-dark .dark\:hover\:bg-gray-800:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:bg-gray-800\/80:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:bg-gray-700:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:bg-slate-800:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:bg-zinc-800\/90:not(.tet-preserve):hover {
+  background-color: #38181f !important;
+}
+
+/* Viền vàng kim mảnh thay cho viền xám lạnh slate/gray */
+html.theme-tet-dark .dark\:border-gray-800:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-gray-800\/80:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-gray-800\/70:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-gray-700:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-slate-800:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-slate-700:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-white\/10:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-white\/15:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-blue-500\/20:not(.tet-preserve) {
+  border-color: rgba(212, 175, 55, 0.28) !important;
+}
+
+html.theme-tet-dark .dark\:divide-gray-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(212, 175, 55, 0.2) !important;
+}
+
+/* Chữ trắng ngà & chữ phụ hồng-tro ấm áp trên nền sơn mài tối */
+html.theme-tet-dark .dark\:text-white:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-slate-100:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-zinc-100:not(.tet-preserve) {
+  color: #faf5f0 !important;
+}
+
+html.theme-tet-dark .dark\:text-slate-200:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-slate-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-zinc-200:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-zinc-300:not(.tet-preserve) {
+  color: #e7d8db !important;
+}
+
+html.theme-tet-dark .dark\:text-slate-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-slate-500:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-zinc-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-zinc-500:not(.tet-preserve) {
+  color: #b5a0a4 !important;
+}
+
+/* Nút CTA chính: Đỏ son chuyển sắc trầm + viền vàng kim #EAB308 + chữ trắng ngà */
+html.theme-tet-dark .bg-blue-600:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-blue-600:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-blue-500:not(.tet-preserve),
+html.theme-tet-dark .bg-blue-500:not(.tet-preserve),
+html.theme-tet-dark .bg-indigo-600:not(.tet-preserve),
+html.theme-tet-dark .bg-sky-500:not(.tet-preserve),
+html.theme-tet-dark .bg-cyan-500:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-cyan-500:not(.tet-preserve),
+html.theme-tet-dark .from-sky-500.to-cyan-500:not(.tet-preserve),
+html.theme-tet-dark .from-cyan-500.to-teal-500:not(.tet-preserve) {
+  background: linear-gradient(135deg, #c81e2b 0%, #8f111b 100%) !important;
+  border: 1px solid #eab308 !important;
+  color: #faf5f0 !important;
+  box-shadow: 0 4px 16px -4px rgba(200, 30, 43, 0.52) !important;
+}
+
+html.theme-tet-dark .bg-blue-600:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:bg-blue-600:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:bg-blue-500:not(.tet-preserve):hover,
+html.theme-tet-dark .bg-indigo-600:not(.tet-preserve):hover,
+html.theme-tet-dark .bg-sky-500:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:bg-cyan-500:not(.tet-preserve):hover,
+html.theme-tet-dark .from-sky-500.to-cyan-500:not(.tet-preserve):hover,
+html.theme-tet-dark .from-cyan-500.to-teal-500:not(.tet-preserve):hover {
+  filter: brightness(1.1);
+  box-shadow: 0 6px 20px -4px rgba(234, 179, 8, 0.36) !important;
+}
+
+/* Dải màu trang trí trên thẻ kết quả & khung nền thẻ VietQR cho Tết Tối */
+html.theme-tet-dark .from-blue-600.via-violet-500.to-amber-500,
+html.theme-tet-dark .from-blue-600.via-indigo-500.to-cyan-500 {
+  background-image: linear-gradient(90deg, #c81e2b 0%, #eab308 55%, #f5c451 100%) !important;
+}
+
+html.theme-tet-dark .dark\:from-gray-800\/80.dark\:via-gray-800\/60 {
+  background-image: linear-gradient(135deg, #2a1116 0%, #1d0b0f 55%, #251013 100%) !important;
+}
+
+/* Badge / Tab active / Pill phụ màu nhấn: Vàng trầm champagne */
+html.theme-tet-dark .dark\:bg-blue-500\/15:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-blue-500\/10:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-blue-500\/20:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-indigo-500\/15:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-sky-500\/15:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-sky-500\/10:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-cyan-500\/15:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-cyan-500\/20:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-cyan-500\/25:not(.tet-preserve),
+html.theme-tet-dark .bg-blue-500\/15:not(.tet-preserve),
+html.theme-tet-dark .bg-cyan-500\/15:not(.tet-preserve) {
+  background-color: rgba(212, 175, 55, 0.15) !important;
+}
+
+html.theme-tet-dark .dark\:border-blue-500:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-blue-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-blue-500\/30:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-blue-500\/45:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-cyan-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-cyan-400\/40:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-cyan-400\/60:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-indigo-500\/30:not(.tet-preserve) {
+  border-color: rgba(245, 196, 81, 0.5) !important;
+}
+
+/* Chữ nhấn, link, icon nổi bật: Vàng champagne #F5C451 */
+html.theme-tet-dark .dark\:text-blue-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-blue-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-indigo-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-indigo-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-sky-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-sky-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-cyan-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-cyan-200:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-cyan-100:not(.tet-preserve),
+html.theme-tet-dark .dark\:hover\:text-blue-400:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:text-blue-300:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:text-cyan-300:not(.tet-preserve):hover,
+html.theme-tet-dark .group:hover .dark\:group-hover\:text-blue-400:not(.tet-preserve) {
+  color: #f5c451 !important;
+}
+
+html.theme-tet-dark .dark\:hover\:border-blue-500\/50:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:border-blue-500\/60:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:border-cyan-400\/50:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:border-gray-600:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:border-gray-700:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:focus\:border-blue-500:focus,
+html.theme-tet-dark .dark\:focus\:border-cyan-400:focus,
+html.theme-tet-dark .focus\:border-blue-500:focus {
+  border-color: rgba(245, 196, 81, 0.6) !important;
+}
+
+html.theme-tet-dark .dark\:ring-cyan-400:not(.tet-preserve),
+html.theme-tet-dark .dark\:ring-cyan-400\/40:not(.tet-preserve),
+html.theme-tet-dark .dark\:ring-cyan-400\/30:not(.tet-preserve),
+html.theme-tet-dark .dark\:ring-sky-500\/40:not(.tet-preserve),
+html.theme-tet-dark .dark\:ring-blue-500\/20:not(.tet-preserve),
+html.theme-tet-dark .ring-cyan-400:not(.tet-preserve),
+html.theme-tet-dark .ring-cyan-400\/50:not(.tet-preserve),
+html.theme-tet-dark .ring-sky-400:not(.tet-preserve),
+html.theme-tet-dark .ring-blue-500\/30:not(.tet-preserve),
+html.theme-tet-dark .ring-blue-500\/40:not(.tet-preserve),
+html.theme-tet-dark .hover\:ring-blue-500\/40:not(.tet-preserve):hover {
+  --tw-ring-color: rgba(245, 196, 81, 0.5) !important;
+}
+
+html.theme-tet-dark .focus\:ring-blue-500\/10:focus,
+html.theme-tet-dark .focus\:ring-blue-500\/15:focus,
+html.theme-tet-dark .focus-visible\:ring-blue-500:focus-visible,
+html.theme-tet-dark .focus-visible\:ring-sky-500:focus-visible {
+  --tw-ring-color: rgba(212, 175, 55, 0.28) !important;
+}
+
+/* Mobile drawer Tết Tối */
+html.theme-tet-dark header nav[aria-label='Điều hướng di động'] {
+  background-color: #19090c !important;
+  border-color: rgba(212, 175, 55, 0.25) !important;
+}
+
+/* =========================================================================
+   QUY TẮC CHUẨN CHUNG CHO MỌI KHUNG CÓ HOA VĂN 4 GÓC Ở TẾT TỐI
+   - Bắt buộc ép góc vuông border-radius: 2px !important & overflow: visible
+   - 1 mẫu SVG hồi văn vàng kim duy nhất (#E5C158, 24×24px, inset: -1px khít border 1px)
+   ========================================================================= */
+html.theme-tet-dark .tet-card-corners,
+html.theme-tet-dark .tet-notice-banner {
+  position: relative;
+  overflow: visible !important;
+  border-radius: 2px !important;
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(212, 175, 55, 0.38) !important;
+}
+
+html.theme-tet-dark .tet-card-corners::after,
+html.theme-tet-dark .tet-notice-banner::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.92;
+  transition: opacity 0.2s ease;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23E5C158' stroke-width='1.25' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(24 0) scale(-1 1)' fill='none' stroke='%23E5C158' stroke-width='1.25' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(0 24) scale(1 -1)' fill='none' stroke='%23E5C158' stroke-width='1.25' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg transform='translate(24 24) scale(-1 -1)' fill='none' stroke='%23E5C158' stroke-width='1.25' stroke-linecap='square'%3E%3Cpath d='M0.75 24 V0.75 H24'/%3E%3Cpath d='M0.75 17 H7.5 V12.5 H4.5 V4.5 H12.5 V7.5 H17 V0.75'/%3E%3C/g%3E%3C/svg%3E");
+  background-position:
+    top left,
+    top right,
+    bottom left,
+    bottom right;
+  background-repeat: no-repeat;
+  background-size: 24px 24px;
+}
+
+html.theme-tet-dark .tet-notice-banner::after {
+  background-size: 18px 18px;
+}
+
+html.theme-tet-dark .tet-card-corners:hover::after {
+  opacity: 1;
+}
+
+/* Thẻ sản phẩm Tết Tối: nền sơn mài + bóng vàng trầm khi hover */
+html.theme-tet-dark .tet-pricing-card {
+  position: relative;
+  border-radius: 2px !important;
+  background: #210d11;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 196, 81, 0.08),
+    0 10px 26px -14px rgba(0, 0, 0, 0.72);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    transform 0.2s ease;
+}
+
+html.theme-tet-dark .tet-pricing-card:hover {
+  border-color: rgba(245, 196, 81, 0.72) !important;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(245, 196, 81, 0.18);
+}
+
+/* Đồng bộ bo góc gọn 8px cho các nút CTA/thẻ con nằm trong khung vuông Tết Tối (trừ Segmented Control chuẩn 10px/7px) */
+html.theme-tet-dark .tet-pricing-card a.rounded-xl,
+html.theme-tet-dark .tet-pricing-card button.rounded-xl,
+html.theme-tet-dark .tet-pricing-card .tet-dark-cta,
+html.theme-tet-dark .tet-hero-card input,
+html.theme-tet-dark .tet-hero-card a.rounded-xl,
+html.theme-tet-dark .tet-featured-section a.rounded-xl {
+  border-radius: 8px !important;
+}
+
+/* Thanh thông báo vàng trên Tết Tối */
+html.theme-tet-dark .tet-notice-banner {
+  background-color: #241013;
+  color: #f5d68b;
+}
+
+/* Nút CTA đỏ son viền vàng kim cho Tết Tối */
+.tet-dark-cta {
+  background: linear-gradient(135deg, #c81e2b 0%, #8f111b 100%);
+  border: 1px solid #eab308;
+  color: #faf5f0;
+  box-shadow: 0 4px 16px -4px rgba(200, 30, 43, 0.55);
+  transition: filter 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+.tet-dark-cta:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 6px 20px -4px rgba(234, 179, 8, 0.38);
+}
+
+/* CommandSearch (Ctrl K) cho Tết Tối */
+html.theme-tet-dark .ktit-cmd-root {
+  --cmd-backdrop: rgba(12, 3, 5, 0.8);
+  --cmd-surface: rgba(31, 12, 16, 0.97);
+  --cmd-surface-subtle: rgba(212, 175, 55, 0.05);
+  --cmd-border: rgba(212, 175, 55, 0.34);
+  --cmd-border-subtle: rgba(212, 175, 55, 0.16);
+  --cmd-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.92), 0 0 32px -12px rgba(200, 30, 43, 0.35);
+  --cmd-accent: #f5c451;
+  --cmd-accent-halo: rgba(212, 175, 55, 0.2);
+  --cmd-ink: #faf5f0;
+  --cmd-ink-2: #e7d8db;
+  --cmd-ink-3: #b5a0a4;
+  --cmd-placeholder: #8d7479;
+  --cmd-pill-bg: rgba(212, 175, 55, 0.14);
+  --cmd-pill-ring: rgba(245, 196, 81, 0.4);
+  --cmd-mark-bg: rgba(200, 30, 43, 0.32);
+  --cmd-mark-ink: #fde68a;
+  --cmd-price: #f5c451;
+  --cmd-prod-ic-bg: rgba(200, 30, 43, 0.24);
+  --cmd-prod-ic-ink: #f5c451;
+  --cmd-kbd-bg: rgba(212, 175, 55, 0.1);
+  --cmd-kbd-border: rgba(212, 175, 55, 0.34);
+  --cmd-kbd-ink: #f5c451;
+  --cmd-hover-btn: rgba(212, 175, 55, 0.14);
+  --cmd-scroll-thumb: rgba(212, 175, 55, 0.36);
+  --cmd-scroll-thumb-hover: rgba(245, 196, 81, 0.68);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tet-lantern-sway-a,
+  .tet-lantern-sway-b,
+  .tet-lantern-sway-c {
+    animation: none !important;
+  }
+}
+
+/* =========================================================================
+   HIỆU ỨNG CHUYỂN ĐỘNG MENU CHỌN THEME (Cảm hứng Lucian UX/UI #413)
+   100% scoped trong .ktit-tm-*, giữ nguyên màu & thiết kế 5 theme hiện có.
+   ========================================================================= */
+.ktit-tm-trigger {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.ktit-tm-trigger:active {
+  transform: scale(0.96);
+}
+
+.ktit-tm-panel {
+  transform-origin: calc(100% - 20px) -8px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px) scale(0.9);
+  transition:
+    opacity 0.15s ease-in,
+    transform 0.2s ease-in,
+    visibility 0s linear 0.2s;
+}
+
+.ktit-tm-root.is-open .ktit-tm-panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.55s cubic-bezier(0.25, 1.45, 0.45, 1),
+    visibility 0s;
+}
+
+.ktit-tm-hl {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 12px;
+  opacity: 0;
+  transform: translateY(var(--hy, 6px));
+  height: var(--hh, 44px);
+  transition:
+    transform 0.4s cubic-bezier(0.3, 1.35, 0.5, 1),
+    height 0.32s cubic-bezier(0.3, 1.35, 0.5, 1),
+    opacity 0.2s ease;
+}
+
+.ktit-tm-hl.is-instant {
+  transition: opacity 0.2s ease !important;
+}
+
+.ktit-tm-panel.is-hl .ktit-tm-hl {
+  opacity: 1;
+}
+
+.ktit-tm-item {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.ktit-tm-root.is-open .ktit-tm-item {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) calc(60ms + var(--i, 0) * 35ms),
+    transform 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) calc(60ms + var(--i, 0) * 35ms),
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.ktit-tm-ic {
+  transition: transform 0.45s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.ktit-tm-item.is-on .ktit-tm-ic {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ktit-tm-trigger,
+  .ktit-tm-panel,
+  .ktit-tm-hl,
+  .ktit-tm-item,
+  .ktit-tm-ic {
+    transition: none !important;
+  }
+}
+
+/* =========================================================================
+   HỆ BIẾN CHUẨN CHO SEGMENTED CONTROL — TINTED OUTLINED (ĐỒNG BỘ 5 THEME)
+   Track : border-radius 10px, border 1px solid, padding 3px
+   Active: border-radius 7px, nền tint mờ + viền 1px solid + chữ đậm, phẳng
+   (Sẵn sàng mở rộng Noel Sáng / Noel Tối chỉ bằng cách thêm 2 block biến)
+   ========================================================================= */
+:root {
+  --seg-track-bg: #f1f5f9;
+  --seg-track-border: #e2e8f0;
+  --seg-active-bg: rgba(37, 99, 235, 0.1);
+  --seg-active-border: rgba(37, 99, 235, 0.45);
+  --seg-active-text: #1d4ed8;
+  --seg-inactive-text: #475569;
+  --seg-hover-text: #0f172a;
+}
+
+html.dark:not(.theme-cyber):not(.theme-tet-dark) {
+  --seg-track-bg: #0f172a;
+  --seg-track-border: rgba(148, 163, 184, 0.18);
+  --seg-active-bg: rgba(59, 130, 246, 0.16);
+  --seg-active-border: rgba(96, 165, 250, 0.48);
+  --seg-active-text: #60a5fa;
+  --seg-inactive-text: #94a3b8;
+  --seg-hover-text: #f8fafc;
+}
+
+html.theme-cyber {
+  --seg-track-bg: rgba(255, 255, 255, 0.04);
+  --seg-track-border: rgba(147, 197, 253, 0.14);
+  --seg-active-bg: rgba(56, 189, 248, 0.15);
+  --seg-active-border: rgba(56, 189, 248, 0.52);
+  --seg-active-text: #7dd3fc;
+  --seg-inactive-text: #94a3b8;
+  --seg-hover-text: #f1f5f9;
+}
+
+html.theme-tet-light {
+  --seg-track-bg: #faf3ea;
+  --seg-track-border: #ebd9c5;
+  --seg-active-bg: rgba(200, 30, 43, 0.09);
+  --seg-active-border: rgba(200, 30, 43, 0.48);
+  --seg-active-text: #b91c1c;
+  --seg-inactive-text: #6b5852;
+  --seg-hover-text: #1f1414;
+}
+
+html.theme-tet-dark {
+  --seg-track-bg: #18090c;
+  --seg-track-border: rgba(212, 175, 55, 0.28);
+  --seg-active-bg: rgba(212, 175, 55, 0.14);
+  --seg-active-border: rgba(245, 196, 81, 0.55);
+  --seg-active-text: #f5c451;
+  --seg-inactive-text: #b5a0a4;
+  --seg-hover-text: #faf5f0;
+}
+
+.ktit-seg-track {
+  background-color: var(--seg-track-bg) !important;
+  border: 1px solid var(--seg-track-border) !important;
+  border-radius: 10px !important;
+  padding: 3px !important;
+  box-shadow: none !important;
+}
+
+.ktit-seg-btn {
+  border-radius: 7px !important;
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--seg-inactive-text) !important;
+  font-weight: 600;
+  box-shadow: none !important;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.ktit-seg-btn:hover {
+  color: var(--seg-hover-text) !important;
+}
+
+.ktit-seg-btn.is-active {
+  background-color: var(--seg-active-bg) !important;
+  border-color: var(--seg-active-border) !important;
+  color: var(--seg-active-text) !important;
+  box-shadow: none !important;
+}
+
+/* Chữ nút đang chọn khi có cục trượt lò xo (.ktit-seg-thumb) trượt ở lớp dưới */
+.ktit-seg-track[data-sliding='true'] > :not(.ktit-seg-thumb) {
+  position: relative;
+  z-index: 1;
+}
+
+.ktit-seg-btn.is-selected-text,
+.ktit-seg-track[data-sliding='true'] > .ktit-seg-btn.is-active {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--seg-active-text) !important;
+  box-shadow: none !important;
+}
+
+/* Cục trượt lò xo dùng hệ biến 5 theme chuẩn (bo 7px, viền 1px, phẳng sắc nét) */
+.ktit-seg-thumb.is-themed {
+  border-radius: 7px !important;
+  background-color: var(--seg-active-bg) !important;
+  border: 1px solid var(--seg-active-border) !important;
+  box-shadow: none !important;
+}
+
+/* Cục trượt lò xo bản Cyber giữ màu thương hiệu riêng nhưng chuẩn bo góc 7px */
+.ktit-seg-thumb.is-brand {
+  border-radius: 7px !important;
+}
+
+/* Nút tĩnh bản Cyber giữ màu thương hiệu riêng nhưng chuẩn bo góc 7px */
+.ktit-seg-btn-brand {
+  border-radius: 7px !important;
+}
+
+/* Badge đếm số lượng nằm trong nút Segmented Control, tự ăn theo màu chữ của từng theme */
+.ktit-seg-badge {
+  background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
+  color: inherit !important;
 }

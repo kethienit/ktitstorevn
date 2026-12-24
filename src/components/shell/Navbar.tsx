@@ -135,10 +135,10 @@ export function Navbar({ theme, onSelectTheme, onOpenSearch }: Props) {
             setMobileOpen(false);
           }}
         >
-          <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-500 text-white shadow-md shadow-blue-600/20">
+          <div className="ktit-nav-logo relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-500 text-white shadow-md shadow-blue-600/20">
             <span className="text-base font-extrabold tracking-tighter">KT</span>
             <Sparkles
-              className="absolute -right-1 -top-1 h-3.5 w-3.5 text-amber-300"
+              className="ktit-nav-logo-star absolute -right-1 -top-1 h-3.5 w-3.5 text-amber-300"
               fill="currentColor"
             />
           </div>

@@ -12,7 +12,14 @@ import {
 } from '../../vietqr/lib/vietqrPayload';
 import { buildSingleVietQrMemo } from '../lib/orderTemplate';
 import { computePlanSavings, detectBrandVisual, formatDurationPill } from '../lib/pricingGroups';
-import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './BrandLogo';
+import {
+  BRAND_CYBER_ACTIVE_TEXT,
+  BRAND_TONE_CLASSES,
+  BrandLogo,
+  getBrandTone,
+} from './BrandLogo';
+import { RollingPrice } from './RollingPrice';
+import { SlidingSegmentBar } from './SlidingSegmentBar';
 
 interface Props {
   product: DigitalProduct;
@@ -21,6 +28,7 @@ interface Props {
   memoTemplate?: string;
   isCyber: boolean;
   showSavings?: boolean;
+  animatePricing?: boolean;
   onCopyOrder: (p: DigitalProduct) => void;
   onClose: () => void;
 }
@@ -32,6 +40,7 @@ export function PricingQrModal({
   memoTemplate,
   isCyber,
   showSavings = false,
+  animatePricing = true,
   onCopyOrder,
   onClose,
 }: Props) {
@@ -50,7 +59,8 @@ export function PricingQrModal({
     () => detectBrandVisual(activeProduct.name, activeProduct.category),
     [activeProduct.category, activeProduct.name],
   );
-  const tone = BRAND_TONE_CLASSES[getBrandTone(brand.kind)];
+  const brandTone = getBrandTone(brand.kind);
+  const tone = BRAND_TONE_CLASSES[brandTone];
   const savings = useMemo(
     () => (showSavings && activeProduct.showSavings ? computePlanSavings(activeProduct, variants) : null),
     [activeProduct, showSavings, variants],
@@ -192,7 +202,18 @@ export function PricingQrModal({
                   </span>
                 )}
                 <span className="num font-extrabold text-red-600 dark:text-rose-400">
-                  {activeProduct.price !== null ? `${formatInt(activeProduct.price)} đ` : 'Liên hệ'}
+                  {animatePricing ? (
+                    <RollingPrice
+                      price={activeProduct.price}
+                      fallbackText={
+                        activeProduct.price !== null ? `${formatInt(activeProduct.price)} đ` : 'Liên hệ'
+                      }
+                    />
+                  ) : activeProduct.price !== null ? (
+                    `${formatInt(activeProduct.price)} đ`
+                  ) : (
+                    'Liên hệ'
+                  )}
                 </span>
                 {savings && (
                   <>
@@ -223,28 +244,36 @@ export function PricingQrModal({
         {/* Nội dung giữa: Đổi nhanh kỳ hạn (nếu có nhiều gói) + Ảnh thẻ VietQR + Thông tin CK */}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {planOptions.length > 1 && (
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-              {planOptions.map((item) => {
-                const selected = item.stt === activeProduct.stt;
-                const shortLabel = formatDurationPill(item.duration) || item.type || `#${item.stt}`;
-                return (
-                  <button
-                    key={item.stt}
-                    type="button"
-                    onClick={() => setActiveProduct(item)}
-                    className={`inline-flex flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-2.5 py-2 text-xs font-extrabold transition ${
+            <SlidingSegmentBar
+              ariaLabel={`Đổi nhanh kỳ hạn ${activeProduct.name}`}
+              selectedIndex={Math.max(
+                0,
+                planOptions.findIndex((item) => item.stt === activeProduct.stt),
+              )}
+              onSelect={(idx) => {
+                const chosen = planOptions[idx];
+                if (chosen) setActiveProduct(chosen);
+              }}
+              options={planOptions.map((item) => ({
+                id: item.stt,
+                label: formatDurationPill(item.duration) || item.type || `#${item.stt}`,
+              }))}
+              containerClassName="ktit-seg-track no-scrollbar flex gap-1 overflow-x-auto"
+              thumbClassName={
+                isCyber ? `is-brand border ${tone.cyberActivePill}` : 'is-themed'
+              }
+              getButtonClassName={(selected) =>
+                isCyber
+                  ? `inline-flex flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-[7px] border border-transparent px-2.5 py-2 text-xs font-semibold transition-colors ${
                       selected
-                        ? isCyber
-                          ? tone.cyberActivePill
-                          : tone.lightLifetimePill
-                        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
-                    }`}
-                  >
-                    {shortLabel}
-                  </button>
-                );
-              })}
-            </div>
+                        ? BRAND_CYBER_ACTIVE_TEXT[brandTone]
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`
+                  : `ktit-seg-btn inline-flex flex-1 shrink-0 items-center justify-center whitespace-nowrap px-2.5 py-2 text-xs${
+                      selected ? ' is-selected-text' : ''
+                    }`
+              }
+            />
           )}
           {/* Khung ảnh thẻ VietQR */}
           <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100/80 p-3 dark:border-white/10 dark:bg-black/40">

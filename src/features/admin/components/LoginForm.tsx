@@ -26,7 +26,7 @@ export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
       <div className="fixed right-4 top-4">
-        <ThemeToggle theme={theme} onSelectTheme={setTheme} />
+        <ThemeToggle theme={theme} onSelectTheme={setTheme} isAdminMode />
       </div>
 
       <div className="cyber-pricing-card w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl dark:border-gray-800 dark:bg-gray-900">

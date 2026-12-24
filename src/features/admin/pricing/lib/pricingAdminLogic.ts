@@ -115,6 +115,7 @@ export function resolveDraftRow(
     note: draft.note !== undefined ? draft.note : row.note,
     visible: draft.visible !== undefined ? draft.visible : row.visible,
     showSavings: draft.showSavings !== undefined ? draft.showSavings : row.showSavings,
+    featured: draft.featured !== undefined ? draft.featured : row.featured,
   };
 }
 
@@ -172,6 +173,10 @@ export function computeDraftUpdates(
     }
     if (rawDraft.showSavings !== undefined && rawDraft.showSavings !== row.showSavings) {
       cleanPatch.showSavings = rawDraft.showSavings;
+      dirtyFieldCount++;
+    }
+    if (rawDraft.featured !== undefined && rawDraft.featured !== row.featured) {
+      cleanPatch.featured = rawDraft.featured;
       dirtyFieldCount++;
     }
 

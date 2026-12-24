@@ -175,9 +175,14 @@ export default function HomePage({ isPinned, onTogglePin }: Props) {
       <SeoHead />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-10">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/15" />
-        <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl dark:bg-amber-400/10" />
+      <section className="tet-hero-card tet-card-corners relative rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:p-10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+        >
+          <div className="tet-hero-blob-a absolute -right-24 -top-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl dark:bg-blue-500/15" />
+          <div className="tet-hero-blob-b absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-amber-400/10 blur-3xl dark:bg-amber-400/10" />
+        </div>
 
         <div className="relative mx-auto max-w-3xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-1 text-xs font-bold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
@@ -252,7 +257,7 @@ export default function HomePage({ isPinned, onTogglePin }: Props) {
       </section>
 
       {/* Khối điểm nhấn Sản phẩm số KTIT Store (cập nhật tự động từ Google Sheet) */}
-      <section className="rounded-2xl border border-blue-200/70 bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/60 p-5 dark:border-blue-500/20 dark:from-blue-950/30 dark:via-gray-900 dark:to-indigo-950/20 sm:p-6">
+      <section className="tet-featured-section tet-card-corners relative rounded-2xl border border-blue-200/70 bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/60 p-5 dark:border-blue-500/20 dark:from-blue-950/30 dark:via-gray-900 dark:to-indigo-950/20 sm:p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">

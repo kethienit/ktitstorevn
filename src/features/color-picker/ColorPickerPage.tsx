@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/ui/Card';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import {
   BRAND_COLORS,
   PASTEL_COLORS,
@@ -384,7 +385,12 @@ export default function ColorPickerPage() {
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                 Kho bảng màu chọn nhanh
               </h2>
-              <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold dark:bg-gray-800">
+              <SlidingTrack
+                activeIndex={(['popular', 'tailwind', 'pastel', 'brand'] as const).indexOf(
+                  paletteTab,
+                )}
+                className="ktit-seg-track flex flex-wrap gap-1 text-xs"
+              >
                 {(
                   [
                     { id: 'popular', label: 'Phổ biến' },
@@ -397,16 +403,14 @@ export default function ColorPickerPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setPaletteTab(t.id)}
-                    className={`rounded-lg px-2.5 py-1 transition ${
-                      paletteTab === t.id
-                        ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-900 dark:text-blue-400'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    className={`ktit-seg-btn px-2.5 py-1${
+                      paletteTab === t.id ? ' is-active' : ''
                     }`}
                   >
                     {t.label}
                   </button>
                 ))}
-              </div>
+              </SlidingTrack>
             </div>
 
             {paletteTab === 'tailwind' ? (

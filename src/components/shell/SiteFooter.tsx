@@ -12,7 +12,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-[1200px] gap-8 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div className="sm:col-span-2">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-600 to-amber-500 text-xs font-extrabold text-white">
+            <span className="ktit-nav-logo grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-600 to-amber-500 text-xs font-extrabold text-white">
               KT
             </span>
             <span className="text-base font-bold text-slate-900 dark:text-white">{SITE_CONFIG.name}</span>

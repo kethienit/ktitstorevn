@@ -13,6 +13,7 @@ import { CurrencyInput } from '../../components/input/CurrencyInput';
 import { QuickAmountChips } from '../../components/input/QuickAmountChips';
 import { Card, FieldLabel } from '../../components/ui/Card';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { onlyDigits } from '../../lib/format';
 import { SavingsResultView } from './components/SavingsResultView';
 import {
@@ -314,7 +315,12 @@ export default function CompoundInterestCalculator() {
               {/* Chu kỳ ghép lãi */}
               <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-gray-800">
                 <FieldLabel>Chu kỳ ghép lãi vào gốc</FieldLabel>
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+                <SlidingTrack
+                  activeIndex={(['monthly', 'quarterly', 'semiannual', 'yearly'] as const).indexOf(
+                    compounding,
+                  )}
+                  className="ktit-seg-track grid grid-cols-2 gap-1"
+                >
                   {(
                     [
                       { value: 'monthly', label: 'Hàng tháng' },
@@ -327,16 +333,14 @@ export default function CompoundInterestCalculator() {
                       key={opt.value}
                       type="button"
                       onClick={() => setCompounding(opt.value)}
-                      className={`rounded-lg py-2 text-xs font-semibold transition-all ${
-                        compounding === opt.value
-                          ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                      className={`ktit-seg-btn py-2 text-xs${
+                        compounding === opt.value ? ' is-active' : ''
                       }`}
                     >
                       {opt.label}
                     </button>
                   ))}
-                </div>
+                </SlidingTrack>
               </div>
 
               {/* Tùy chọn mở rộng: Tỷ lệ lạm phát */}

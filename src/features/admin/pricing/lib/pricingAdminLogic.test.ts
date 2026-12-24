@@ -21,6 +21,7 @@ function makeRow(overrides: Partial<PricingSheetRow>): PricingSheetRow {
     note: overrides.note ?? 'Gửi Gmail',
     visible: overrides.visible ?? true,
     showSavings: overrides.showSavings ?? false,
+    featured: overrides.featured ?? false,
     merges: overrides.merges ?? {
       name: [rowNum, rowNum],
       type: [rowNum, rowNum],

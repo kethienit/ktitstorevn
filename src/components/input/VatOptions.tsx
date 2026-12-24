@@ -1,6 +1,7 @@
 import type { Mode, VatPreset } from '../../types';
 import { FieldLabel } from '../ui/Card';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { SlidingTrack } from '../ui/SlidingTrack';
 
 interface Props {
   mode: Mode;
@@ -12,10 +13,8 @@ interface Props {
 }
 
 const presetBtn = (active: boolean) =>
-  `num min-h-[40px] flex-1 rounded-lg px-3 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-    active
-      ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+  `ktit-seg-btn num min-h-[38px] flex-1 px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500${
+    active ? ' is-active' : ''
   }`;
 
 export function VatOptions({ mode, vatIncluded, vatPreset, customVat, error, onChange }: Props) {
@@ -39,15 +38,20 @@ export function VatOptions({ mode, vatIncluded, vatPreset, customVat, error, onC
 
       <div>
         <FieldLabel htmlFor="custom-vat">Thuế VAT</FieldLabel>
-        <div role="radiogroup" aria-label="Mức thuế VAT" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+        <SlidingTrack
+          activeIndex={vatPreset === '8' ? 0 : vatPreset === '10' ? 1 : 2}
+          role="radiogroup"
+          ariaLabel="Mức thuế VAT"
+          className="ktit-seg-track flex gap-1"
+        >
           {(['8', '10'] as const).map((p) => (
             <button key={p} type="button" role="radio" aria-checked={vatPreset === p} onClick={() => onChange({ vatPreset: p })} className={presetBtn(vatPreset === p)}>
               {p}%
             </button>
           ))}
           <div
-            className={`relative flex min-h-[40px] flex-[1.4] items-center rounded-lg transition-all ${
-              vatPreset === 'custom' ? 'bg-white shadow-sm ring-1 ring-blue-500/40 dark:bg-gray-700' : ''
+            className={`ktit-seg-btn relative flex min-h-[38px] flex-[1.4] items-center${
+              vatPreset === 'custom' ? ' is-active' : ''
             }`}
           >
             <input
@@ -59,11 +63,11 @@ export function VatOptions({ mode, vatIncluded, vatPreset, customVat, error, onC
               onFocus={() => onChange({ vatPreset: 'custom' })}
               onChange={(e) => onChange({ vatPreset: 'custom', customVat: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) })}
               aria-invalid={!!error}
-              className="num w-full bg-transparent px-3 pr-7 text-center text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none dark:text-slate-200 dark:placeholder:text-slate-500"
+              className="num w-full bg-transparent px-3 pr-7 text-center text-sm font-semibold text-current placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500"
             />
-            <span className="pointer-events-none absolute right-3 text-sm text-slate-400">%</span>
+            <span className="pointer-events-none absolute right-3 text-sm opacity-70">%</span>
           </div>
-        </div>
+        </SlidingTrack>
         {error && vatPreset === 'custom' && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
       </div>
     </div>

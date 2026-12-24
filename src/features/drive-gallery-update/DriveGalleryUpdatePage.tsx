@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
@@ -1029,20 +1030,21 @@ export default function DriveGalleryUpdatePage({
             <div className="space-y-2 sm:hidden">
               {/* Hàng 1: Lọc Tất cả | Dọc | Ngang + Đã chọn */}
               <div className="flex items-center justify-between gap-1.5">
-                <div
+                <SlidingTrack
+                  activeIndex={
+                    orientationFilter === 'all' ? 0 : orientationFilter === 'portrait' ? 1 : 2
+                  }
                   role="group"
-                  aria-label="Lọc hướng ảnh"
-                  className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+                  ariaLabel="Lọc hướng ảnh"
+                  className="ktit-seg-track no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
                 >
                   <button
                     type="button"
                     onClick={() => setOrientationFilter('all')}
                     aria-label={`Tất cả (${baseFilteredMedia.length})`}
                     title={`Tất cả (${baseFilteredMedia.length})`}
-                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
-                      orientationFilter === 'all'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2 py-1 text-[11px]${
+                      orientationFilter === 'all' ? ' is-active' : ''
                     }`}
                   >
                     <svg
@@ -1061,13 +1063,7 @@ export default function DriveGalleryUpdatePage({
                       <path d="m10 20 5.5-5.5a1.5 1.5 0 0 1 2.1 0L22 18.8" />
                     </svg>
                     <span className="hidden min-[420px]:inline">Tất cả</span>
-                    <span
-                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
-                        orientationFilter === 'all'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block">
                       {baseFilteredMedia.length}
                     </span>
                   </button>
@@ -1076,10 +1072,8 @@ export default function DriveGalleryUpdatePage({
                     onClick={() => setOrientationFilter('portrait')}
                     aria-label={`Ảnh dọc (${orientationCounts.portrait})`}
                     title={`Ảnh dọc (${orientationCounts.portrait})`}
-                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
-                      orientationFilter === 'portrait'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2 py-1 text-[11px]${
+                      orientationFilter === 'portrait' ? ' is-active' : ''
                     }`}
                   >
                     <span
@@ -1087,13 +1081,7 @@ export default function DriveGalleryUpdatePage({
                       className="inline-block h-3 w-2 shrink-0 rounded-[2px] border-[1.5px] border-current"
                     />
                     <span className="hidden min-[420px]:inline">Dọc</span>
-                    <span
-                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
-                        orientationFilter === 'portrait'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block">
                       {orientationCounts.portrait}
                     </span>
                   </button>
@@ -1102,10 +1090,8 @@ export default function DriveGalleryUpdatePage({
                     onClick={() => setOrientationFilter('landscape')}
                     aria-label={`Ảnh ngang (${orientationCounts.landscape})`}
                     title={`Ảnh ngang (${orientationCounts.landscape})`}
-                    className={`inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
-                      orientationFilter === 'landscape'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap px-2 py-1 text-[11px]${
+                      orientationFilter === 'landscape' ? ' is-active' : ''
                     }`}
                   >
                     <span
@@ -1113,17 +1099,11 @@ export default function DriveGalleryUpdatePage({
                       className="inline-block h-2 w-3 shrink-0 rounded-[2px] border-[1.5px] border-current"
                     />
                     <span className="hidden min-[420px]:inline">Ngang</span>
-                    <span
-                      className={`num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block ${
-                        orientationFilter === 'landscape'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-[350px]:inline-block">
                       {orientationCounts.landscape}
                     </span>
                   </button>
-                </div>
+                </SlidingTrack>
 
                 <button
                   type="button"
@@ -1198,14 +1178,15 @@ export default function DriveGalleryUpdatePage({
                 <div className="space-y-3 border-t border-slate-200/80 pt-3 dark:border-white/10">
                   {/* Bố cục + Số cột */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    <SlidingTrack
+                      activeIndex={layoutMode === 'masonry' ? 0 : 1}
+                      className="ktit-seg-track inline-flex gap-0.5"
+                    >
                       <button
                         type="button"
                         onClick={() => setLayoutMode('masonry')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                          layoutMode === 'masonry'
-                            ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                            : 'text-slate-500 dark:text-zinc-400'
+                        className={`ktit-seg-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs${
+                          layoutMode === 'masonry' ? ' is-active' : ''
                         }`}
                       >
                         <Columns className="h-3.5 w-3.5" />
@@ -1214,33 +1195,33 @@ export default function DriveGalleryUpdatePage({
                       <button
                         type="button"
                         onClick={() => setLayoutMode('grid')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                          layoutMode === 'grid'
-                            ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                            : 'text-slate-500 dark:text-zinc-400'
+                        className={`ktit-seg-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs${
+                          layoutMode === 'grid' ? ' is-active' : ''
                         }`}
                       >
                         <LayoutGrid className="h-3.5 w-3.5" />
                         Lưới đều
                       </button>
-                    </div>
+                    </SlidingTrack>
 
-                    <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    <SlidingTrack
+                      activeIndex={availableColumnOptions.indexOf(effectiveColumns)}
+                      measureKey={availableColumnOptions.join(',')}
+                      className="ktit-seg-track inline-flex items-center gap-0.5"
+                    >
                       {availableColumnOptions.map((col) => (
                         <button
                           key={col}
                           type="button"
                           onClick={() => handleSelectColumns(col)}
-                          className={`num rounded-lg px-2 py-1 text-xs font-bold transition ${
-                            effectiveColumns === col
-                              ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                              : 'text-slate-500 dark:text-zinc-400'
+                          className={`ktit-seg-btn num px-2 py-1 text-xs${
+                            effectiveColumns === col ? ' is-active' : ''
                           }`}
                         >
                           {col} cột
                         </button>
                       ))}
-                    </div>
+                    </SlidingTrack>
                   </div>
 
                   {/* Sắp xếp */}
@@ -1249,22 +1230,23 @@ export default function DriveGalleryUpdatePage({
                       <ArrowUpDown className="h-3.5 w-3.5" />
                       Sắp xếp
                     </span>
-                    <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                    <SlidingTrack
+                      activeIndex={SORT_OPTIONS.findIndex((o) => o.value === sortMode)}
+                      className="ktit-seg-track inline-flex items-center gap-0.5"
+                    >
                       {SORT_OPTIONS.map((opt) => (
                         <button
                           key={opt.value}
                           type="button"
                           onClick={() => setSortMode(opt.value)}
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                            sortMode === opt.value
-                              ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                              : 'text-slate-500 dark:text-zinc-400'
+                          className={`ktit-seg-btn px-2.5 py-1 text-[11px]${
+                            sortMode === opt.value ? ' is-active' : ''
                           }`}
                         >
                           {opt.label}
                         </button>
                       ))}
-                    </div>
+                    </SlidingTrack>
                   </div>
 
                   {/* So sánh + Làm mới */}
@@ -1363,16 +1345,17 @@ export default function DriveGalleryUpdatePage({
             <div className="hidden sm:flex sm:flex-col sm:gap-2 xl:flex-row xl:flex-nowrap xl:items-center xl:justify-between xl:gap-1.5">
               {/* Hàng 1 (sm..lg) / Nhóm trái (xl+): Bố cục + Số cột + Yêu thích */}
               <div className="flex flex-wrap items-center gap-1.5 xl:flex-nowrap">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <SlidingTrack
+                  activeIndex={layoutMode === 'masonry' ? 0 : 1}
+                  className="ktit-seg-track inline-flex gap-0.5"
+                >
                   <button
                     type="button"
                     onClick={() => setLayoutMode('masonry')}
                     title="Chế độ Masonry (xếp gạch tự nhiên)"
                     aria-label="Chế độ Masonry"
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition xl:px-2 ${
-                      layoutMode === 'masonry'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 text-xs xl:px-2${
+                      layoutMode === 'masonry' ? ' is-active' : ''
                     }`}
                   >
                     <Columns className="h-3.5 w-3.5" />
@@ -1383,34 +1366,34 @@ export default function DriveGalleryUpdatePage({
                     onClick={() => setLayoutMode('grid')}
                     title="Chế độ Lưới đều (ô vuông)"
                     aria-label="Chế độ Lưới đều"
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition xl:px-2 ${
-                      layoutMode === 'grid'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 text-xs xl:px-2${
+                      layoutMode === 'grid' ? ' is-active' : ''
                     }`}
                   >
                     <LayoutGrid className="h-3.5 w-3.5" />
                     <span className="xl:hidden">Lưới đều</span>
                   </button>
-                </div>
+                </SlidingTrack>
 
-                <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <SlidingTrack
+                  activeIndex={availableColumnOptions.indexOf(effectiveColumns)}
+                  measureKey={availableColumnOptions.join(',')}
+                  className="ktit-seg-track inline-flex items-center gap-0.5"
+                >
                   {availableColumnOptions.map((col) => (
                     <button
                       key={col}
                       type="button"
                       onClick={() => handleSelectColumns(col)}
                       title={`Hiển thị ${col} cột`}
-                      className={`num min-w-[26px] rounded-lg px-1.5 py-1 text-xs font-bold transition ${
-                        effectiveColumns === col
-                          ? 'bg-white text-slate-900 shadow-sm dark:bg-white/15 dark:text-white'
-                          : 'text-slate-500 dark:text-zinc-400'
+                      className={`ktit-seg-btn num min-w-[26px] px-1.5 py-1 text-xs${
+                        effectiveColumns === col ? ' is-active' : ''
                       }`}
                     >
                       {col}
                     </button>
                   ))}
-                </div>
+                </SlidingTrack>
 
                 <button
                   type="button"
@@ -1516,19 +1499,20 @@ export default function DriveGalleryUpdatePage({
 
               {/* Hàng 3 (640–899px): Trái = Tất cả | Dọc | Ngang, Phải = So sánh + Chia sẻ + Làm mới */}
               <div className="flex items-center justify-between gap-1.5 min-[900px]:flex-1">
-                {/* Bộ lọc hướng ảnh Ngang / Dọc (đồng bộ kiểu pill với Masonry | Lưới đều) */}
-                <div
+                {/* Bộ lọc hướng ảnh Ngang / Dọc (đồng bộ Tinted Outlined với Masonry | Lưới đều) */}
+                <SlidingTrack
+                  activeIndex={
+                    orientationFilter === 'all' ? 0 : orientationFilter === 'portrait' ? 1 : 2
+                  }
                   role="group"
-                  aria-label="Lọc hướng ảnh"
-                  className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+                  ariaLabel="Lọc hướng ảnh"
+                  className="ktit-seg-track inline-flex items-center gap-0.5"
                 >
                   <button
                     type="button"
                     onClick={() => setOrientationFilter('all')}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                      orientationFilter === 'all'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs${
+                      orientationFilter === 'all' ? ' is-active' : ''
                     }`}
                   >
                     <svg
@@ -1547,13 +1531,7 @@ export default function DriveGalleryUpdatePage({
                       <path d="m10 20 5.5-5.5a1.5 1.5 0 0 1 2.1 0L22 18.8" />
                     </svg>
                     <span>Tất cả</span>
-                    <span
-                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                        orientationFilter === 'all'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none">
                       {baseFilteredMedia.length}
                     </span>
                   </button>
@@ -1561,10 +1539,8 @@ export default function DriveGalleryUpdatePage({
                     type="button"
                     onClick={() => setOrientationFilter('portrait')}
                     title={`Lọc ảnh dọc (${orientationCounts.portrait})`}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                      orientationFilter === 'portrait'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs${
+                      orientationFilter === 'portrait' ? ' is-active' : ''
                     }`}
                   >
                     <span
@@ -1572,13 +1548,7 @@ export default function DriveGalleryUpdatePage({
                       className="inline-block h-3.5 w-2.5 shrink-0 rounded-[2px] border-[1.5px] border-current"
                     />
                     <span>Dọc</span>
-                    <span
-                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                        orientationFilter === 'portrait'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none">
                       {orientationCounts.portrait}
                     </span>
                   </button>
@@ -1586,10 +1556,8 @@ export default function DriveGalleryUpdatePage({
                     type="button"
                     onClick={() => setOrientationFilter('landscape')}
                     title={`Lọc ảnh ngang (${orientationCounts.landscape})`}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                      orientationFilter === 'landscape'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-xs${
+                      orientationFilter === 'landscape' ? ' is-active' : ''
                     }`}
                   >
                     <span
@@ -1597,17 +1565,11 @@ export default function DriveGalleryUpdatePage({
                       className="inline-block h-2.5 w-3.5 shrink-0 rounded-[2px] border-[1.5px] border-current"
                     />
                     <span>Ngang</span>
-                    <span
-                      className={`num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                        orientationFilter === 'landscape'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-cyan-500/25 dark:text-cyan-200'
-                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-zinc-300'
-                      }`}
-                    >
+                    <span className="ktit-seg-badge num rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none">
                       {orientationCounts.landscape}
                     </span>
                   </button>
-                </div>
+                </SlidingTrack>
 
                 {/* Nhóm phải: So sánh + Dropdown Copy link chia sẻ + Làm mới */}
                 <div className="flex items-center gap-1.5">

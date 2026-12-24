@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Card, CardTitle } from '../../components/ui/Card';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { timeAgo } from '../../lib/format';
 import { WpmChart, type WpmSample } from './components/WpmChart';
 import { generateTestWords, type CorpusMode } from './data/wordBanks';
@@ -285,7 +286,10 @@ export default function TypingTestPage() {
       {/* Thanh cấu hình gọn 1 hàng (Toolbar kiểu Monkeytype) */}
       <Card className="flex flex-wrap items-center justify-between gap-2.5 !p-3">
         {/* Kho văn bản */}
-        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+        <SlidingTrack
+          activeIndex={(['vi-words', 'vi-paragraphs', 'en-words', 'code'] as const).indexOf(corpus)}
+          className="ktit-seg-track flex flex-wrap items-center gap-1"
+        >
           {(['vi-words', 'vi-paragraphs', 'en-words', 'code'] as const).map((c) => (
             <button
               key={c}
@@ -294,28 +298,29 @@ export default function TypingTestPage() {
                 setCorpus(c);
                 resetTest({ nextCorpus: c });
               }}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
-                corpus === c
-                  ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              className={`ktit-seg-btn px-2.5 py-1.5 text-xs${
+                corpus === c ? ' is-active' : ''
               }`}
             >
               {CORPUS_LABELS[c]}
             </button>
           ))}
-        </div>
+        </SlidingTrack>
 
         {/* Chế độ Thời gian / Số từ */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-0.5 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+          <SlidingTrack
+            activeIndex={measureMode === 'time' ? 0 : 1}
+            className="ktit-seg-track flex items-center gap-0.5"
+          >
             <button
               type="button"
               onClick={() => {
                 setMeasureMode('time');
                 resetTest({ nextMeasure: 'time' });
               }}
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${
-                measureMode === 'time' ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400' : 'text-slate-500'
+              className={`ktit-seg-btn inline-flex items-center gap-1 px-2 py-1 text-xs${
+                measureMode === 'time' ? ' is-active' : ''
               }`}
             >
               <Clock className="h-3.5 w-3.5" /> Giây
@@ -326,15 +331,21 @@ export default function TypingTestPage() {
                 setMeasureMode('words');
                 resetTest({ nextMeasure: 'words' });
               }}
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${
-                measureMode === 'words' ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400' : 'text-slate-500'
+              className={`ktit-seg-btn inline-flex items-center gap-1 px-2 py-1 text-xs${
+                measureMode === 'words' ? ' is-active' : ''
               }`}
             >
               <Hash className="h-3.5 w-3.5" /> Từ
             </button>
-          </div>
+          </SlidingTrack>
 
-          <div className="num flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+          <SlidingTrack
+            activeIndex={(
+              (measureMode === 'time' ? TIME_OPTIONS : WORD_OPTIONS) as readonly number[]
+            ).indexOf(measureMode === 'time' ? timeLimit : wordLimit)}
+            measureKey={measureMode}
+            className="ktit-seg-track num flex items-center gap-1"
+          >
             {(measureMode === 'time' ? TIME_OPTIONS : WORD_OPTIONS).map((v) => {
               const active = measureMode === 'time' ? timeLimit === v : wordLimit === v;
               return (
@@ -350,15 +361,15 @@ export default function TypingTestPage() {
                       resetTest({ nextWords: v });
                     }
                   }}
-                  className={`rounded-lg px-2 py-1 text-xs font-bold ${
-                    active ? 'bg-blue-600 text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  className={`ktit-seg-btn px-2 py-1 text-xs${
+                    active ? ' is-active' : ''
                   }`}
                 >
                   {measureMode === 'time' ? `${v}s` : v}
                 </button>
               );
             })}
-          </div>
+          </SlidingTrack>
         </div>
 
         {/* Tùy chọn Dấu câu, Số & Âm thanh */}

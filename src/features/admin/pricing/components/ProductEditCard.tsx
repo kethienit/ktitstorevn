@@ -6,6 +6,7 @@ import {
   Link2,
   Percent,
   Plus,
+  Star,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -71,6 +72,7 @@ export function ProductEditCard({
       if (d.duration !== undefined && d.duration.trim() !== v.duration.trim()) return true;
       if (d.warranty !== undefined && d.warranty.trim() !== v.warranty.trim()) return true;
       if (d.showSavings !== undefined && d.showSavings !== v.showSavings) return true;
+      if (d.featured !== undefined && d.featured !== v.featured) return true;
       if (d.priceText !== undefined) {
         const oldComp = v.price !== null ? String(v.price) : v.priceText.trim();
         const newComp = parseEditablePrice(d.priceText).comparable;
@@ -248,6 +250,7 @@ export function ProductEditCard({
           const priceVal = d?.priceText !== undefined ? d.priceText : row.priceText;
           const warVal = d?.warranty !== undefined ? d.warranty : row.warranty;
           const savVal = d?.showSavings !== undefined ? d.showSavings : row.showSavings;
+          const featVal = d?.featured !== undefined ? d.featured : row.featured;
 
           const durDirty = d?.duration !== undefined && d.duration.trim() !== row.duration.trim();
           const oldPriceComp = row.price !== null ? String(row.price) : row.priceText.trim();
@@ -255,6 +258,7 @@ export function ProductEditCard({
           const priceDirty = d?.priceText !== undefined && parsedPrice.comparable !== oldPriceComp;
           const warDirty = d?.warranty !== undefined && d.warranty.trim() !== row.warranty.trim();
           const savDirty = d?.showSavings !== undefined && d.showSavings !== row.showSavings;
+          const featDirty = d?.featured !== undefined && d.featured !== row.featured;
 
           const savingsPreview = savVal
             ? computeDraftSavingsPreview(resolved, resolvedVariants)
@@ -352,7 +356,7 @@ export function ProductEditCard({
                 />
               </div>
 
-              {/* Cột I (Giá/tháng & Tiết kiệm) + Nút xóa kỳ hạn */}
+              {/* Cột I (Tiết kiệm) + Cột J (Gói tiêu biểu) + Nút xóa kỳ hạn */}
               <div className="flex items-center justify-end gap-1.5">
                 <button
                   type="button"
@@ -369,7 +373,25 @@ export function ProductEditCard({
                   }`}
                 >
                   <Percent className="h-3.5 w-3.5" />
-                  <span className="sm:hidden lg:inline">{savVal ? 'Tiết kiệm' : 'Cột I'}</span>
+                  <span className="sm:hidden xl:inline">{savVal ? 'Tiết kiệm' : 'Cột I'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onPatchRow(row.stt, { featured: !featVal })}
+                  aria-pressed={featVal}
+                  title="Bật/tắt Gói sản phẩm tiêu biểu trong hộp tìm kiếm Ctrl K (cột J)"
+                  className={`inline-flex h-10 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${
+                    featDirty ? 'ring-2 ring-amber-400/70 ' : ''
+                  }${
+                    featVal
+                      ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-400/50 dark:bg-amber-500/15 dark:text-amber-300'
+                      : 'border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-white'
+                  }`}
+                >
+                  <Star className={`h-3.5 w-3.5 ${featVal ? 'fill-current' : ''}`} />
+                  <span className="sm:hidden xl:inline">{featVal ? 'Tiêu biểu' : 'Cột J'}</span>
                 </button>
 
                 <button

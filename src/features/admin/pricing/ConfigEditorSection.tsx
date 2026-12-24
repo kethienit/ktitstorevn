@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Megaphone,
   MessageSquareText,
+  Palette,
   PhoneCall,
   RefreshCw,
   RotateCcw,
@@ -11,7 +12,14 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTheme } from '../../../hooks/useTheme';
+import {
+  isThemeEnabled,
+  isValidDefaultThemeSetting,
+  useTheme,
+  type DefaultThemeSetting,
+  type ThemePolicyConfig,
+} from '../../../hooks/useTheme';
+import { DefaultThemePicker } from './DefaultThemePicker';
 import { adminConfigBatchUpdate, adminConfigList } from './lib/pricingAdminApi';
 import type { ConfigSheetItem } from './types';
 
@@ -26,6 +34,12 @@ interface Props {
 const KEY_LABELS: Record<string, string> = {
   top_banner_text: 'Thông báo nổi bật đầu trang (Banner)',
   enable_pricing_cart: 'Tính năng Giỏ hàng gộp đơn trên /bang-gia',
+  theme_enable_light: 'Ẩn/Hiện Theme Sáng',
+  theme_enable_dark: 'Ẩn/Hiện Theme Tối',
+  theme_enable_cyber: 'Ẩn/Hiện Theme Cyber',
+  theme_enable_tet_2027: 'Ẩn/Hiện Bộ Theme Tết 2027 (Tết Sáng & Tết Tối)',
+  theme_enable_noel_2026: 'Ẩn/Hiện Bộ Theme Giáng Sinh 2026 (Noel Sáng & Noel Tối)',
+  theme_default: 'Theme mặc định khi truy cập web',
   vietqr_memo_template: 'Mẫu nội dung CK VietQR (đơn lẻ)',
   combo_vietqr_memo_template: 'Mẫu nội dung CK VietQR (Giỏ hàng / Combo)',
   order_copy_template: 'Mẫu tin nhắn Copy đơn lẻ',
@@ -51,7 +65,24 @@ const MULTILINE_KEYS = new Set([
   'combo_order_copy_template',
   'renewal_reminder_template',
 ]);
-const BOOLEAN_KEYS = new Set(['enable_pricing_cart']);
+const BOOLEAN_KEYS = new Set([
+  'enable_pricing_cart',
+  'theme_enable_light',
+  'theme_enable_dark',
+  'theme_enable_cyber',
+  'theme_enable_tet_2027',
+  'theme_enable_noel_2026',
+]);
+
+function isDefaultSettingHidden(
+  setting: DefaultThemeSetting,
+  policy: ThemePolicyConfig,
+): boolean {
+  if (setting === 'system') return false;
+  if (setting === 'tet-auto') return !policy.enableTet2027;
+  if (setting === 'noel-auto') return !policy.enableNoel2026;
+  return !isThemeEnabled(setting, policy);
+}
 
 const TEMPLATE_VARIABLES: Record<string, Array<{ token: string; hint: string }>> = {
   vietqr_memo_template: [
@@ -102,6 +133,19 @@ const GROUP_DEFS = [
     title: 'Thông báo & Giỏ hàng',
     icon: Megaphone,
     keys: ['enable_pricing_cart', 'top_banner_text'],
+  },
+  {
+    id: 'themes',
+    title: 'Giao diện & Bộ Theme',
+    icon: Palette,
+    keys: [
+      'theme_enable_light',
+      'theme_enable_dark',
+      'theme_enable_cyber',
+      'theme_enable_tet_2027',
+      'theme_enable_noel_2026',
+      'theme_default',
+    ],
   },
   {
     id: 'templates',
@@ -204,6 +248,39 @@ export function ConfigEditorSection({
     return map;
   }, [items]);
 
+  const draftThemePolicy = useMemo<ThemePolicyConfig>(() => {
+    const readBool = (key: string, fallback: boolean) => {
+      const raw = drafts[key] !== undefined ? drafts[key] : byKey.get(key)?.value;
+      if (raw === undefined || raw === '') return fallback;
+      return raw.trim().toUpperCase() === 'TRUE';
+    };
+    const rawDefault = (
+      drafts.theme_default !== undefined
+        ? drafts.theme_default
+        : byKey.get('theme_default')?.value ?? 'system'
+    )
+      .trim()
+      .toLowerCase();
+    const defaultTheme: DefaultThemeSetting = isValidDefaultThemeSetting(rawDefault)
+      ? rawDefault
+      : 'system';
+    return {
+      enableLight: readBool('theme_enable_light', true),
+      enableDark: readBool('theme_enable_dark', true),
+      enableCyber: readBool('theme_enable_cyber', true),
+      enableTet2027: readBool('theme_enable_tet_2027', true),
+      enableNoel2026: readBool('theme_enable_noel_2026', false),
+      defaultTheme,
+    };
+  }, [byKey, drafts]);
+
+  const allThemesDisabled =
+    !draftThemePolicy.enableLight &&
+    !draftThemePolicy.enableDark &&
+    !draftThemePolicy.enableCyber &&
+    !draftThemePolicy.enableTet2027 &&
+    !draftThemePolicy.enableNoel2026;
+
   const advancedItems = useMemo(
     () => items.filter((item) => !KNOWN_KEYS.has(item.key)),
     [items],
@@ -304,6 +381,46 @@ export function ConfigEditorSection({
               }`}
             />
           </button>
+        </div>
+      );
+    }
+
+    if (item.key === 'theme_default') {
+      const normalized = (curVal || 'system').trim().toLowerCase();
+      const selectedDefault: DefaultThemeSetting = isValidDefaultThemeSetting(normalized)
+        ? normalized
+        : 'system';
+      const defaultIsHidden = isDefaultSettingHidden(selectedDefault, draftThemePolicy);
+
+      return (
+        <div key={item.key} className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-bold text-slate-800 dark:text-zinc-100">{label}</label>
+            <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 dark:bg-white/[0.06] dark:text-zinc-400">
+              {item.key} · hàng {item.row}
+            </code>
+          </div>
+          <DefaultThemePicker
+            value={selectedDefault}
+            onChange={(nextVal) => setDrafts((prev) => ({ ...prev, [item.key]: nextVal }))}
+            theme={theme}
+            policy={draftThemePolicy}
+            isDirty={isDirty}
+            dirtyClassName={DIRTY_CLS}
+          />
+          {defaultIsHidden && (
+            <p className="rounded-lg border border-amber-300/70 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-300">
+              Lưu ý: Theme mặc định đang chọn hiện bị tắt ẩn ở trên — trang khách sẽ tạm dùng theme đang bật gần nhất cho đến khi bạn bật lại bộ theme này.
+            </p>
+          )}
+          {allThemesDisabled && (
+            <p className="rounded-lg border border-rose-300/70 bg-rose-50/80 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300">
+              Cảnh báo: Bạn đang tắt tất cả các theme — trang khách sẽ tự giữ lại Theme Sáng làm dự phòng.
+            </p>
+          )}
+          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
+            Khi bạn đổi Theme mặc định và bấm Lưu, cả khách mới lẫn khách cũ sẽ tự chuyển 1 lần sang theme mặc định mới (sau đó nếu khách tự đổi lại vẫn lưu lựa chọn của khách).
+          </p>
         </div>
       );
     }

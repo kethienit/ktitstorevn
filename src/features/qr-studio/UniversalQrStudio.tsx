@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { Link } from 'react-router-dom';
 import { Card, FieldLabel } from '../../components/ui/Card';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
@@ -341,7 +342,10 @@ export default function UniversalQrStudio() {
             </div>
 
             {/* 4 Tab loại mã QR */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-gray-800 sm:grid-cols-4">
+            <SlidingTrack
+              activeIndex={(['wifi', 'url', 'vcard', 'contact'] as const).indexOf(tab)}
+              className="ktit-seg-track grid grid-cols-2 gap-1 sm:grid-cols-4"
+            >
               {(
                 [
                   { id: 'wifi', label: 'Wi-Fi', icon: Wifi, defCaption: 'Quét để kết nối Wi-Fi', defLogo: 'wifi' as PresetLogoId },
@@ -361,10 +365,8 @@ export default function UniversalQrStudio() {
                       setCaption(item.defCaption);
                       if (!customLogoDataUrl) setPresetLogo(item.defLogo);
                     }}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-all ${
-                      active
-                        ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                    className={`ktit-seg-btn flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs${
+                      active ? ' is-active' : ''
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -372,7 +374,7 @@ export default function UniversalQrStudio() {
                   </button>
                 );
               })}
-            </div>
+            </SlidingTrack>
 
             {/* Nội dung từng Tab */}
             {tab === 'wifi' && (

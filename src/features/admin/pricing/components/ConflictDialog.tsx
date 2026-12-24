@@ -22,6 +22,7 @@ const FIELD_LABELS: Record<keyof PricingRowPatch, string> = {
   note: 'Ghi chú',
   visible: 'Ẩn / Hiện',
   showSavings: 'Giá/tháng & Tiết kiệm',
+  featured: 'Gói tiêu biểu (Ctrl K)',
 };
 
 function formatSheetField(row: PricingSheetRow, key: keyof PricingRowPatch): string {
@@ -32,6 +33,8 @@ function formatSheetField(row: PricingSheetRow, key: keyof PricingRowPatch): str
       return row.visible ? 'Hiện' : 'Ẩn';
     case 'showSavings':
       return row.showSavings ? 'Bật' : 'Tắt';
+    case 'featured':
+      return row.featured ? 'Bật' : 'Tắt';
     default:
       return String(row[key] ?? '') || '(trống)';
   }
@@ -47,7 +50,7 @@ function formatPatchField(patch: PricingRowPatch, key: keyof PricingRowPatch): s
       : parsed.comparable || '(trống)';
   }
   if (key === 'visible') return val ? 'Hiện' : 'Ẩn';
-  if (key === 'showSavings') return val ? 'Bật' : 'Tắt';
+  if (key === 'showSavings' || key === 'featured') return val ? 'Bật' : 'Tắt';
   return String(val) || '(trống)';
 }
 

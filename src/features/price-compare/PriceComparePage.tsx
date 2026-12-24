@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Card } from '../../components/ui/Card';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { formatNum, formatVnd } from '../../lib/format';
 import {
   parseQuickText,
@@ -191,22 +192,24 @@ export default function PriceComparePage() {
 
           <div className="flex items-center gap-2">
             {group.displayUnits.length > 1 && (
-              <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-xs dark:bg-gray-800">
+              <SlidingTrack
+                activeIndex={group.displayUnits.findIndex((du) => du.id === displayUnit.id)}
+                measureKey={group.id}
+                className="ktit-seg-track flex items-center gap-1 text-xs"
+              >
                 {group.displayUnits.map((du) => (
                   <button
                     key={du.id}
                     type="button"
                     onClick={() => setDisplayUnitId(du.id)}
-                    className={`rounded-lg px-2.5 py-1 font-semibold transition-all ${
-                      displayUnit.id === du.id
-                        ? 'bg-white text-teal-700 shadow-sm dark:bg-gray-700 dark:text-teal-300'
-                        : 'text-slate-500 dark:text-slate-400'
+                    className={`ktit-seg-btn px-2.5 py-1${
+                      displayUnit.id === du.id ? ' is-active' : ''
                     }`}
                   >
                     {du.label}
                   </button>
                 ))}
-              </div>
+              </SlidingTrack>
             )}
 
             <button

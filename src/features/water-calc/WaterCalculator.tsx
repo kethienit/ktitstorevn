@@ -15,6 +15,7 @@ import { CurrencyInput } from '../../components/input/CurrencyInput';
 import { QuickAmountChips } from '../../components/input/QuickAmountChips';
 import { Card, CardTitle, FieldLabel } from '../../components/ui/Card';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { useDebounce } from '../../hooks/useDebounce';
 import { formatInt, formatVnd, onlyDigits, timeAgo } from '../../lib/format';
 import { WaterResultView } from './components/WaterResultView';
@@ -172,22 +173,23 @@ export default function WaterCalculator() {
           {/* Khu vực biểu giá */}
           <div>
             <FieldLabel>Biểu giá nước sinh hoạt (2026)</FieldLabel>
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+            <SlidingTrack
+              activeIndex={region === 'hcm' ? 0 : region === 'hanoi' ? 1 : 2}
+              className="ktit-seg-track grid grid-cols-3 gap-1"
+            >
               {(['hcm', 'hanoi', 'custom'] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => handleRegionChange(r)}
-                  className={`rounded-lg px-2 py-2 text-xs font-semibold transition-all ${
-                    region === r
-                      ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  className={`ktit-seg-btn px-2 py-2 text-xs${
+                    region === r ? ' is-active' : ''
                   }`}
                 >
                   {r === 'hcm' ? 'TP.HCM' : r === 'hanoi' ? 'Hà Nội' : 'Tỉnh / Trọ'}
                 </button>
               ))}
-            </div>
+            </SlidingTrack>
           </div>
 
           {/* Khối nhập liệu chính */}

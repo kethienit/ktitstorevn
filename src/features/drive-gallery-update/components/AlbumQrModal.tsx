@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import { buildLightboxImageUrl, buildThumbUrl } from '../../drive-gallery/lib/driveUrl';
 import {
   buildShortAlbumUrl,
@@ -498,14 +499,15 @@ export function AlbumQrModal({
                 <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-zinc-200">
                   2. Chế độ xem khi quét QR
                 </label>
-                <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                <SlidingTrack
+                  activeIndex={linkMode === 'clean' ? 0 : 1}
+                  className="ktit-seg-track grid grid-cols-2 gap-1"
+                >
                   <button
                     type="button"
                     onClick={() => setLinkMode('clean')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      linkMode === 'clean'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn px-3 py-1.5 text-xs${
+                      linkMode === 'clean' ? ' is-active' : ''
                     }`}
                   >
                     Chỉ xem album
@@ -513,15 +515,13 @@ export function AlbumQrModal({
                   <button
                     type="button"
                     onClick={() => setLinkMode('full')}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      linkMode === 'full'
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-cyan-500/20 dark:text-cyan-200'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white'
+                    className={`ktit-seg-btn px-3 py-1.5 text-xs${
+                      linkMode === 'full' ? ' is-active' : ''
                     }`}
                   >
                     Đầy đủ công cụ
                   </button>
-                </div>
+                </SlidingTrack>
                 <p className="mt-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
                   {linkMode === 'clean'
                     ? 'Ẩn thanh menu & ô dán link, mở ra là xem thẳng bộ ảnh.'

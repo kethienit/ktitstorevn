@@ -5,6 +5,7 @@ import { CurrencyInput } from '../../../components/input/CurrencyInput';
 import { QuickAmountChips } from '../../../components/input/QuickAmountChips';
 import { Card, FieldLabel } from '../../../components/ui/Card';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
+import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import {
   readEnglishNumber,
   readVietnameseNumber,
@@ -100,7 +101,10 @@ export function NumberToWordsPanel({ digits, onChangeDigits, onSendToConverter }
 
             <div>
               <FieldLabel>Đơn vị hiển thị</FieldLabel>
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-gray-800">
+              <SlidingTrack
+                activeIndex={(['dong', 'dong_chan', 'vnd', 'none'] as const).indexOf(unit)}
+                className="ktit-seg-track grid grid-cols-2 gap-1"
+              >
                 {(
                   [
                     { value: 'dong', label: 'đồng' },
@@ -115,17 +119,15 @@ export function NumberToWordsPanel({ digits, onChangeDigits, onSendToConverter }
                       key={opt.value}
                       type="button"
                       onClick={() => setUnit(opt.value)}
-                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
-                        active
-                          ? 'bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400'
-                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                      className={`ktit-seg-btn px-3 py-2 text-xs${
+                        active ? ' is-active' : ''
                       }`}
                     >
                       {opt.label}
                     </button>
                   );
                 })}
-              </div>
+              </SlidingTrack>
             </div>
 
             <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">

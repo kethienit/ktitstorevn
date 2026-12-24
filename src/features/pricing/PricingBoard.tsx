@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import {
   CATEGORY_ORDER,
   PRODUCT_CATEGORIES,
@@ -29,12 +30,19 @@ import {
 import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useSheetProducts } from '../../hooks/useSheetProducts';
-import { useTheme } from '../../hooks/useTheme';
+import { useTheme, type ThemeMode } from '../../hooks/useTheme';
 import { formatInt } from '../../lib/format';
 import { removeVietnameseTones } from '../vietqr/lib/vietqrPayload';
-import { BRAND_TONE_CLASSES, BrandLogo, getBrandTone } from './components/BrandLogo';
+import {
+  BRAND_CYBER_ACTIVE_TEXT,
+  BRAND_TONE_CLASSES,
+  BrandLogo,
+  getBrandTone,
+} from './components/BrandLogo';
 import { ComboQrModal } from './components/ComboQrModal';
 import { PricingQrModal } from './components/PricingQrModal';
+import { RollingPrice } from './components/RollingPrice';
+import { SlidingSegmentBar } from './components/SlidingSegmentBar';
 import { buildSingleVietQrMemo, formatOrderCopyText } from './lib/orderTemplate';
 import {
   computePlanSavings,
@@ -165,8 +173,9 @@ function SmartServiceCard({
   copiedStt,
   copiedLinkKey,
   comboSttSet,
-  isCyber,
+  theme,
   cartEnabled,
+  animatePricing,
   onCopyOrder,
   onCopyProductLink,
   onToggleCombo,
@@ -177,13 +186,17 @@ function SmartServiceCard({
   copiedStt: number | null;
   copiedLinkKey: string | null;
   comboSttSet: Set<number>;
-  isCyber: boolean;
+  theme: ThemeMode;
   cartEnabled: boolean;
+  animatePricing: boolean;
   onCopyOrder: (p: DigitalProduct) => void;
   onCopyProductLink: (name: string, key: string) => void;
   onToggleCombo: (p: DigitalProduct) => void;
   onOpenQr: (p: DigitalProduct) => void;
 }) {
+  const isCyber = theme === 'cyber';
+  const isTetLight = theme === 'tet-light';
+  const isTetDark = theme === 'tet-dark';
   const [selectedIdx, setSelectedIdx] = useState(0);
   const safeIdx = selectedIdx < group.variants.length ? selectedIdx : 0;
   const active = group.variants[safeIdx];
@@ -202,26 +215,44 @@ function SmartServiceCard({
           ? `cyber-pricing-card group flex h-full flex-col justify-between rounded-2xl border p-5 transition-colors duration-200 ${
               activeLifetime ? toneClasses.cyberLifetimeCard : 'border-white/10'
             }`
-          : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
-              activeLifetime
-                ? toneClasses.lightLifetimeCard
-                : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
-            }`
+          : isTetLight
+            ? 'group flex h-full flex-col justify-between rounded-2xl border border-[#EFE0D0] bg-white p-5 shadow-[0_6px_20px_-10px_rgba(120,62,32,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#DFC4A6] hover:shadow-[0_12px_28px_-12px_rgba(160,50,35,0.14)]'
+            : isTetDark
+              ? 'tet-pricing-card tet-card-corners group flex h-full flex-col justify-between rounded-2xl border p-5 transition-all duration-200 hover:-translate-y-0.5'
+              : `group flex h-full flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900 ${
+                  activeLifetime
+                    ? toneClasses.lightLifetimeCard
+                    : 'border-slate-200/90 hover:border-slate-300 dark:border-gray-800 dark:hover:border-gray-700'
+                }`
       }
     >
       <div>
         {/* Header: BrandLogo SVG + Tên sản phẩm + Hình thức */}
         <div className="flex items-start gap-3">
-          <BrandLogo brand={group.brand} isCyber={isCyber} />
+          <BrandLogo brand={group.brand} isCyber={isCyber || isTetDark} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 dark:text-white">
+              <h3
+                className={`line-clamp-2 text-[15px] font-bold leading-snug ${
+                  isTetLight
+                    ? 'text-[#1F1414]'
+                    : isTetDark
+                      ? 'text-[#FAF5F0]'
+                      : 'text-slate-900 dark:text-white'
+                }`}
+              >
                 {group.name}
               </h3>
               <div className="flex shrink-0 items-center gap-1.5">
                 {activeLifetime && (
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${toneClasses.lifetimeBadge}`}
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                      isTetLight
+                        ? 'border-[#EED8A6] bg-[#FDF3DC] text-[#A16207]'
+                        : isTetDark
+                          ? 'border-[#F5C451]/50 bg-[#D4AF37]/[0.14] text-[#F5C451]'
+                          : toneClasses.lifetimeBadge
+                    }`}
                   >
                     <Sparkles className="h-2.5 w-2.5" />
                     Vĩnh viễn
@@ -237,7 +268,11 @@ function SmartServiceCard({
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
                       : isCyber
                         ? 'border-white/10 bg-white/[0.04] text-zinc-400 hover:border-cyan-400/50 hover:bg-white/[0.1] hover:text-cyan-300'
-                        : 'border-slate-200/80 bg-slate-50 text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800/80 dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-400'
+                        : isTetLight
+                          ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#6B5852] hover:border-[#C81E2B]/50 hover:bg-[#F5E8D8] hover:text-[#C81E2B]'
+                          : isTetDark
+                            ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#B5A0A4] hover:border-[#F5C451]/55 hover:bg-[#35161D] hover:text-[#F5C451]'
+                            : 'border-slate-200/80 bg-slate-50 text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800/80 dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-400'
                   }`}
                 >
                   {copiedLinkKey === group.id ? (
@@ -248,78 +283,97 @@ function SmartServiceCard({
                 </button>
               </div>
             </div>
-            <p className="mt-0.5 truncate text-xs font-medium text-slate-500 dark:text-zinc-400">
+            <p
+              className={`mt-0.5 truncate text-xs font-medium ${
+                isTetLight
+                  ? 'text-[#6B5852]'
+                  : isTetDark
+                    ? 'text-[#B5A0A4]'
+                    : 'text-slate-500 dark:text-zinc-400'
+              }`}
+            >
               {group.type}
             </p>
           </div>
         </div>
 
-        {/* Bộ chọn kỳ hạn: Segmented Bar có viền sáng theo thương hiệu ở chế độ Cyber */}
-        {isCyber ? (
-          <div
-            className={`mt-4 grid gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 ${segmentGridCols}`}
-            role="group"
-            aria-label={`Chọn thời hạn ${group.name}`}
-          >
-            {group.variants.map((variant, idx) => {
-              const isSelected = idx === safeIdx;
+        {/* Bộ chọn kỳ hạn: Tinted Outlined chuẩn 5 theme + thanh trượt lò xo */}
+        {group.variants.length > 1 ? (
+          <SlidingSegmentBar
+            ariaLabel={`Chọn thời hạn ${group.name}`}
+            selectedIndex={safeIdx}
+            onSelect={setSelectedIdx}
+            options={group.variants.map((variant) => {
               const isLt = isLifetimeDuration(variant.duration);
-              return (
-                <button
-                  key={variant.stt}
-                  type="button"
-                  onClick={() => setSelectedIdx(idx)}
-                  aria-pressed={isSelected}
-                  className={`inline-flex items-center justify-center gap-1 truncate rounded-lg border px-2 py-1.5 text-center text-xs font-semibold transition-all ${
-                    isSelected
-                      ? toneClasses.cyberActivePill
-                      : 'border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200'
-                  }`}
-                >
-                  {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
-                  {isLt ? '∞ Vĩnh viễn' : formatDurationPill(variant.duration)}
-                </button>
-              );
+              return {
+                id: variant.stt,
+                label: (
+                  <>
+                    {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
+                    <span className="truncate">
+                      {isLt ? '∞ Vĩnh viễn' : formatDurationPill(variant.duration)}
+                    </span>
+                  </>
+                ),
+              };
             })}
-          </div>
+            containerClassName={`ktit-seg-track mt-4 grid gap-1 ${segmentGridCols}`}
+            thumbClassName={
+              isCyber ? `is-brand border ${toneClasses.cyberActivePill}` : 'is-themed'
+            }
+            getButtonClassName={(isSelected) => {
+              if (isCyber) {
+                return `inline-flex min-w-0 items-center justify-center gap-1 truncate rounded-[7px] border border-transparent px-2 py-1.5 text-center text-xs font-semibold transition-colors ${
+                  isSelected
+                    ? BRAND_CYBER_ACTIVE_TEXT[brandTone]
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`;
+              }
+              return `ktit-seg-btn inline-flex min-w-0 items-center justify-center gap-1 truncate px-2 py-1.5 text-center text-xs${
+                isSelected ? ' is-selected-text' : ''
+              }`;
+            }}
+          />
         ) : (
           <div
-            className="mt-4 flex flex-wrap gap-1.5"
+            className="ktit-seg-track mt-4 grid grid-cols-1 gap-1"
             role="group"
-            aria-label={`Chọn thời hạn ${group.name}`}
+            aria-label={`Thời hạn ${group.name}`}
           >
-            {group.variants.map((variant, idx) => {
-              const isSelected = idx === safeIdx;
-              const isLt = isLifetimeDuration(variant.duration);
-              return (
-                <button
-                  key={variant.stt}
-                  type="button"
-                  onClick={() => setSelectedIdx(idx)}
-                  aria-pressed={isSelected}
-                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
-                    isSelected
-                      ? isLt
-                        ? toneClasses.lightLifetimePill
-                        : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
-                      : isLt
-                        ? toneClasses.lifetimeBadge
-                        : 'border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-slate-300 dark:hover:border-gray-600'
-                  }`}
-                >
-                  {isLt && <Sparkles className="h-3 w-3 shrink-0" />}
-                  {isLt ? '∞ Vĩnh viễn' : formatDurationPill(variant.duration)}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-pressed="true"
+              className={
+                isCyber
+                  ? `ktit-seg-btn-brand inline-flex min-w-0 items-center justify-center gap-1 truncate border px-2 py-1.5 text-center text-xs font-semibold ${toneClasses.cyberActivePill}`
+                  : 'ktit-seg-btn is-active inline-flex min-w-0 items-center justify-center gap-1 truncate px-2 py-1.5 text-center text-xs'
+              }
+            >
+              {activeLifetime && <Sparkles className="h-3 w-3 shrink-0" />}
+              <span className="truncate">
+                {activeLifetime ? '∞ Vĩnh viễn' : formatDurationPill(active.duration)}
+              </span>
+            </button>
           </div>
         )}
 
         {/* Giá tiền nổi bật + Cam kết bảo hành */}
         <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <div className="num text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-              {formatPriceText(active)}
+            <div
+              className={`num text-2xl font-extrabold tracking-tight ${
+                isTetLight
+                  ? 'text-[#1F1414]'
+                  : isTetDark
+                    ? 'text-[#FAF5F0]'
+                    : 'text-slate-950 dark:text-white'
+              }`}
+            >
+              {animatePricing ? (
+                <RollingPrice price={active.price} fallbackText={formatPriceText(active)} />
+              ) : (
+                formatPriceText(active)
+              )}
             </div>
             {active.showSavings &&
               (() => {
@@ -327,11 +381,38 @@ function SmartServiceCard({
                 if (!savings) return null;
                 return (
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="num text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-                      ~{formatInt(savings.perMonth)}đ/tháng
+                    <span
+                      className={`num inline-flex items-center text-[11px] font-semibold ${
+                        isTetLight
+                          ? 'text-[#6B5852]'
+                          : isTetDark
+                            ? 'text-[#B5A0A4]'
+                            : 'text-slate-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {animatePricing ? (
+                        <>
+                          ~
+                          <RollingPrice
+                            price={savings.perMonth}
+                            fallbackText={`${formatInt(savings.perMonth)}đ/tháng`}
+                            suffix="đ/tháng"
+                          />
+                        </>
+                      ) : (
+                        `~${formatInt(savings.perMonth)}đ/tháng`
+                      )}
                     </span>
                     {savings.savedPct >= 2 && (
-                      <span className="num inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <span
+                        className={`num inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                          isTetLight
+                            ? 'border-[#F2C9C4] bg-[#FDF0EE] text-[#C81E2B]'
+                            : isTetDark
+                              ? 'border-[#F5C451]/45 bg-[#D4AF37]/[0.16] text-[#F5C451]'
+                              : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        }`}
+                      >
                         Tiết kiệm {savings.savedPct}%
                       </span>
                     )}
@@ -353,7 +434,11 @@ function SmartServiceCard({
                 className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                   noBh
                     ? 'border-red-200/80 bg-red-50 text-red-700 dark:border-red-500/35 dark:bg-red-500/15 dark:text-red-300'
-                    : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : isTetLight
+                      ? 'border-[#EED8A6] bg-[#FDF3DC] text-[#A16207]'
+                      : isTetDark
+                        ? 'border-[#F5C451]/45 bg-[#D4AF37]/[0.14] text-[#F5C451]'
+                        : 'border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
                 }`}
               >
                 {noBh ? (
@@ -369,7 +454,15 @@ function SmartServiceCard({
 
         {/* Ghi chú bàn giao gọn gàng */}
         {active.note && (
-          <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+          <p
+            className={`mt-2.5 line-clamp-2 text-xs leading-relaxed ${
+              isTetLight
+                ? 'text-[#6B5852]'
+                : isTetDark
+                  ? 'text-[#B5A0A4]'
+                  : 'text-slate-500 dark:text-zinc-400'
+            }`}
+          >
             {active.note}
           </p>
         )}
@@ -378,7 +471,13 @@ function SmartServiceCard({
       {/* Hàng nút hành động: Mua qua Zalo | Tạo QR | Copy đơn (+ Gộp đơn trên Preview) */}
       <div
         className={`mt-5 space-y-2 border-t pt-4 ${
-          isCyber ? 'border-white/10' : 'border-slate-100 dark:border-gray-800'
+          isCyber
+            ? 'border-white/10'
+            : isTetLight
+              ? 'border-[#EFE0D0]'
+              : isTetDark
+                ? 'border-[#D4AF37]/20'
+                : 'border-slate-100 dark:border-gray-800'
         }`}
       >
         <div className="flex items-center gap-2">
@@ -390,7 +489,11 @@ function SmartServiceCard({
             className={
               isCyber
                 ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12]'
-                : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
+                : isTetLight
+                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] px-3 text-xs font-bold text-[#2B1D1A] transition-colors hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
+                  : isTetDark
+                    ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#2A1217] px-3 text-xs font-semibold text-[#E7D8DB] transition-colors hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#FAF5F0]'
+                    : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
             }
           >
             <MessageCircle className="h-3.5 w-3.5 shrink-0" />
@@ -402,8 +505,12 @@ function SmartServiceCard({
             onClick={() => onOpenQr(active)}
             className={
               isCyber
-                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-[0_0_18px_rgba(6,182,212,0.35)] transition-all hover:from-cyan-400 hover:to-teal-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.52)]'
-                : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_20px_rgba(37,99,235,0.42)] transition-all hover:from-sky-400 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(56,189,248,0.52)]'
+                : isTetLight
+                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81E2B] px-3 text-xs font-bold text-white shadow-[0_4px_14px_-3px_rgba(200,30,43,0.45)] transition-colors hover:bg-[#A91622]'
+                  : isTetDark
+                    ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
+                    : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
             }
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
@@ -420,7 +527,11 @@ function SmartServiceCard({
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
                 : isCyber
                   ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:border-white/20 hover:bg-white/[0.12]'
-                  : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
+                  : isTetLight
+                    ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
+                    : isTetDark
+                      ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#E7D8DB] hover:border-[#F5C451]/45 hover:bg-[#35161D]'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-300 dark:hover:border-gray-600'
             }`}
           >
             {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -436,8 +547,12 @@ function SmartServiceCard({
               isInCombo
                 ? 'border-emerald-400/70 bg-emerald-50 text-emerald-700 dark:border-emerald-500/45 dark:bg-emerald-500/15 dark:text-emerald-300'
                 : isCyber
-                  ? 'border-dashed border-white/15 bg-white/[0.02] text-zinc-400 hover:border-cyan-400/45 hover:bg-cyan-500/10 hover:text-cyan-200'
-                  : 'border-dashed border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-300'
+                  ? 'border-dashed border-sky-300/15 bg-sky-400/[0.03] text-slate-300/80 hover:border-sky-400/45 hover:bg-sky-500/10 hover:text-sky-200'
+                  : isTetLight
+                    ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#C81E2B]/45 hover:bg-[#F4E7D7] hover:text-[#C81E2B]'
+                    : isTetDark
+                      ? 'border-[#D4AF37]/25 bg-[#2A1217] text-[#E7D8DB] hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#F5C451]'
+                      : 'border-dashed border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-blue-500/50 dark:hover:text-blue-300'
             }`}
           >
             {isInCombo ? (
@@ -467,6 +582,8 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
   const { siteConfig } = useRemoteConfig();
   const { theme } = useTheme();
   const isCyber = theme === 'cyber';
+  const isTetLight = theme === 'tet-light';
+  const isTetDark = theme === 'tet-dark';
   const navigate = useNavigate();
   const { productSlug } = useParams<{ productSlug?: string }>();
   const [searchParams] = useSearchParams();
@@ -675,13 +792,29 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           {isPreview && (
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+            <div
+              className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                isTetLight
+                  ? 'border border-[#F4C7CE] bg-[#FDECEF] text-[#B81D27]'
+                  : isTetDark
+                    ? 'border border-[#D4AF37]/35 bg-[#2A1217] text-[#F5C451]'
+                    : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+              }`}
+            >
               <Sparkles className="h-3 w-3" />
               Bản duyệt trước (Preview) · Tách biệt với /bang-gia
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl">
+            <h1
+              className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${
+                isTetLight
+                  ? 'text-[#1F1414]'
+                  : isTetDark
+                    ? 'text-[#FAF5F0]'
+                    : 'text-slate-950 dark:text-white'
+              }`}
+            >
               {isPreview ? 'Bảng giá (Preview)' : 'Bảng Giá Sản Phẩm Số'}
             </h1>
             <button
@@ -689,15 +822,31 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
               onClick={refresh}
               disabled={syncing}
               title="Bấm để cập nhật lại giá mới nhất từ Google Sheet"
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-60 ${
+                isTetLight
+                  ? 'border-[#F2C9C4] bg-[#FDF0EE] text-[#B81D27] hover:bg-[#FBE4E0]'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+              }`}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isTetLight ? 'bg-[#C81E2B]' : 'bg-emerald-500'
+                }`}
+              />
               {source === 'live' ? 'Live Google Sheet' : 'Đang đồng bộ'}
               <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
-          <p className="mt-1.5 text-sm text-slate-500 dark:text-zinc-400">
+          <p
+            className={`mt-1.5 text-sm ${
+              isTetLight
+                ? 'text-[#6B5852]'
+                : isTetDark
+                  ? 'text-[#B5A0A4]'
+                  : 'text-slate-500 dark:text-zinc-400'
+            }`}
+          >
             {SITE_CONFIG.warrantyBadge} · Hỗ trợ {siteConfig.contacts.supportHours}
             {lastSyncedAt ? ` · Cập nhật ${formatSyncTime(lastSyncedAt)}` : ''}
           </p>
@@ -709,8 +858,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           rel="noreferrer"
           className={
             isCyber
-              ? 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_18px_rgba(6,182,212,0.35)] transition hover:from-cyan-400 hover:to-teal-400 hover:shadow-[0_0_24px_rgba(6,182,212,0.5)]'
-              : 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700'
+              ? 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(37,99,235,0.42)] transition hover:from-sky-400 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(56,189,248,0.52)]'
+              : isTetLight
+                ? 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C81E2B] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_18px_-4px_rgba(200,30,43,0.45)] transition hover:bg-[#A91622]'
+                : isTetDark
+                  ? 'tet-dark-cta inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold'
+                  : 'inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700'
           }
         >
           <MessageCircle className="h-4 w-4" />
@@ -722,12 +875,22 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
       {notice && (
         <div
           className={
-            isCyber
-              ? 'flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs font-medium leading-relaxed text-amber-200 backdrop-blur-md'
-              : 'flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs font-medium leading-relaxed text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200'
+            isTetLight || isTetDark
+              ? 'tet-notice-banner flex items-start gap-2.5 rounded-2xl border px-5 py-3 text-xs font-medium leading-relaxed'
+              : isCyber
+                ? 'flex items-start gap-2.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-xs font-medium leading-relaxed text-amber-200 backdrop-blur-md'
+                : 'flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-xs font-medium leading-relaxed text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200'
           }
         >
-          <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <Megaphone
+            className={`mt-0.5 h-4 w-4 shrink-0 ${
+              isTetLight
+                ? 'text-[#B45309]'
+                : isTetDark
+                  ? 'text-[#F5C451]'
+                  : 'text-amber-600 dark:text-amber-400'
+            }`}
+          />
           <span>{notice}</span>
         </div>
       )}
@@ -762,8 +925,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
               placeholder="Tìm kiếm sản phẩm, dịch vụ... (VD: YouTube, Netflix, ChatGPT)"
               className={
                 isCyber
-                  ? 'w-full rounded-xl border border-white/10 bg-zinc-900/80 py-2.5 pl-10 pr-9 text-sm text-zinc-100 transition placeholder:text-zinc-500 focus:border-cyan-400/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/20'
-                  : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white'
+                  ? 'w-full rounded-xl border border-sky-300/15 bg-slate-900/75 py-2.5 pl-10 pr-9 text-sm text-slate-100 transition placeholder:text-slate-400 focus:border-sky-400/60 focus:outline-none focus:ring-2 focus:ring-sky-500/25'
+                  : isTetLight
+                    ? 'w-full rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] py-2.5 pl-10 pr-9 text-sm text-[#1F1414] transition placeholder:text-[#9A8073] focus:border-[#C81E2B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/15'
+                    : isTetDark
+                      ? 'w-full rounded-xl border border-[#D4AF37]/25 bg-[#210D11] py-2.5 pl-10 pr-9 text-sm text-[#FAF5F0] transition placeholder:text-[#9A8085] focus:border-[#F5C451]/60 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/20'
+                      : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white'
               }
             />
             {query && (
@@ -782,22 +949,17 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           </div>
 
           {/* Chuyển đổi: Thẻ dịch vụ | Xem dạng bảng */}
-          <div
-            className={
-              isCyber
-                ? 'inline-flex self-start rounded-xl border border-white/10 bg-zinc-900/80 p-1 sm:self-auto'
-                : 'inline-flex self-start rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-gray-800 dark:bg-gray-900 sm:self-auto'
-            }
+          <SlidingTrack
+            activeIndex={viewMode === 'cards' ? 0 : 1}
+            role="radiogroup"
+            ariaLabel="Chế độ hiển thị bảng giá"
+            className="ktit-seg-track inline-flex gap-1 self-start sm:self-auto"
           >
             <button
               type="button"
               onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                viewMode === 'cards'
-                  ? isCyber
-                    ? 'border border-cyan-400/40 bg-cyan-500/15 text-cyan-200 shadow-sm'
-                    : 'bg-white text-slate-900 shadow-sm dark:bg-gray-800 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs${
+                viewMode === 'cards' ? ' is-active' : ''
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -806,18 +968,14 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                viewMode === 'table'
-                  ? isCyber
-                    ? 'border border-cyan-400/40 bg-cyan-500/15 text-cyan-200 shadow-sm'
-                    : 'bg-white text-slate-900 shadow-sm dark:bg-gray-800 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+              className={`ktit-seg-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs${
+                viewMode === 'table' ? ' is-active' : ''
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
               Xem dạng bảng
             </button>
-          </div>
+          </SlidingTrack>
         </div>
 
         {/* Hàng nút lọc danh mục bo tròn */}
@@ -832,23 +990,33 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   active
                     ? isCyber
-                      ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200 shadow-[0_0_14px_-4px_rgba(6,182,212,0.5)]'
-                      : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
+                      ? 'border-sky-400/60 bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-[0_0_16px_-3px_rgba(37,99,235,0.65)]'
+                      : isTetLight
+                        ? 'border-[#C81E2B] bg-[#C81E2B] text-white shadow-sm'
+                        : isTetDark
+                          ? 'tet-dark-cta'
+                          : 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
                     : isCyber
-                      ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:bg-white/[0.08] hover:text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-gray-700'
+                      ? 'border-sky-300/15 bg-slate-900/60 text-slate-300 hover:border-sky-400/35 hover:bg-slate-800/75 hover:text-white'
+                      : isTetLight
+                        ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#2B1D1A] hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
+                        : isTetDark
+                          ? 'border-[#D4AF37]/22 bg-[#210D11] text-[#D8C7CA] hover:border-[#F5C451]/45 hover:text-[#FAF5F0]'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-gray-800 dark:bg-gray-900 dark:text-slate-300 dark:hover:border-gray-700'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`num rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                     active
-                      ? isCyber
-                        ? 'bg-cyan-400/25 text-cyan-100'
-                        : 'bg-white/20 text-white'
+                      ? 'bg-white/20 text-white'
                       : isCyber
-                        ? 'bg-white/10 text-zinc-400'
-                        : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-400'
+                        ? 'bg-sky-400/10 text-slate-400'
+                        : isTetLight
+                          ? 'bg-[#EFE2D1] text-[#7B6256]'
+                          : isTetDark
+                            ? 'bg-white/10 text-[#B5A0A4]'
+                            : 'bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-slate-400'
                   }`}
                 >
                   {counts[tab.id] ?? 0}
@@ -898,7 +1066,7 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
             }}
             className={
               isCyber
-                ? 'mt-3 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-xs font-semibold text-white'
+                ? 'mt-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
                 : 'mt-3 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-blue-600'
             }
           >
@@ -915,8 +1083,9 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
               copiedStt={copiedStt}
               copiedLinkKey={copiedLinkKey}
               comboSttSet={comboSttSet}
-              isCyber={isCyber}
+              theme={theme}
               cartEnabled={cartEnabled}
+              animatePricing
               onCopyOrder={handleCopyOrder}
               onCopyProductLink={handleCopyProductLink}
               onToggleCombo={handleToggleCombo}
@@ -930,7 +1099,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           className={
             isCyber
               ? 'cyber-pricing-card overflow-hidden rounded-2xl border border-white/10'
-              : 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900'
+              : isTetLight
+                ? 'overflow-hidden rounded-2xl border border-[#EFE0D0] bg-white shadow-sm'
+                : isTetDark
+                  ? 'tet-pricing-card overflow-hidden rounded-2xl border'
+                  : 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900'
           }
         >
           <div className="overflow-x-auto">
@@ -1038,8 +1211,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                             aria-label={`Tạo mã VietQR cho ${p.name}`}
                             className={
                               isCyber
-                                ? 'grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-r from-cyan-500 to-teal-500 text-white shadow-[0_0_10px_rgba(6,182,212,0.35)] transition hover:from-cyan-400 hover:to-teal-400'
-                                : 'grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-blue-400 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200'
+                                ? 'grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-[0_0_12px_rgba(37,99,235,0.42)] transition hover:from-sky-400 hover:to-blue-500'
+                                : isTetLight
+                                  ? 'grid h-7 w-7 place-items-center rounded-lg bg-[#C81E2B] text-white transition hover:bg-[#A91622]'
+                                  : isTetDark
+                                    ? 'tet-dark-cta grid h-7 w-7 place-items-center rounded-lg'
+                                    : 'grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:border-blue-400 hover:text-blue-600 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200'
                             }
                           >
                             <QrCode className="h-3.5 w-3.5" />
@@ -1112,8 +1289,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           <div
             className={`pointer-events-auto mx-auto max-w-4xl rounded-2xl border p-3 shadow-2xl backdrop-blur-xl ${
               isCyber
-                ? 'border-cyan-400/35 bg-zinc-950/90 text-white shadow-[0_12px_40px_-10px_rgba(6,182,212,0.45)]'
-                : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-zinc-900/95 dark:text-white'
+                ? 'border-sky-400/35 bg-[#081022]/92 text-white shadow-[0_12px_40px_-10px_rgba(37,99,235,0.45)]'
+                : isTetLight
+                  ? 'border-[#E6CEB2] bg-[#FFFDF9]/95 text-[#1F1414] shadow-[0_12px_36px_-10px_rgba(120,50,30,0.22)]'
+                  : isTetDark
+                    ? 'border-[#D4AF37]/40 bg-[#210D11]/95 text-[#FAF5F0] shadow-[0_12px_40px_-10px_rgba(0,0,0,0.85)]'
+                    : 'border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_12px_36px_-10px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-zinc-900/95 dark:text-white'
             }`}
           >
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1123,8 +1304,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
                       isCyber
-                        ? 'bg-cyan-500/20 text-cyan-200'
-                        : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
+                        ? 'bg-sky-500/20 text-sky-200'
+                        : isTetLight
+                          ? 'bg-[#FDF0EE] text-[#C81E2B]'
+                          : isTetDark
+                            ? 'bg-[#D4AF37]/20 text-[#F5C451]'
+                            : 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300'
                     }`}
                   >
                     <ShoppingBag className="h-3 w-3" />
@@ -1189,8 +1374,12 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
                   onClick={() => setComboModalOpen(true)}
                   className={
                     isCyber
-                      ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 text-xs font-bold text-white shadow-[0_0_18px_rgba(6,182,212,0.4)] transition hover:from-cyan-400 hover:to-teal-400 sm:flex-none'
-                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 sm:flex-none'
+                      ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 text-xs font-bold text-white shadow-[0_0_20px_rgba(37,99,235,0.45)] transition hover:from-sky-400 hover:to-blue-500 sm:flex-none'
+                      : isTetLight
+                        ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81E2B] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#A91622] sm:flex-none'
+                        : isTetDark
+                          ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold sm:flex-none'
+                          : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 sm:flex-none'
                   }
                 >
                   <QrCode className="h-4 w-4 shrink-0" />
@@ -1210,6 +1399,7 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
           memoTemplate={siteConfig.vietqrMemoTemplate}
           isCyber={isCyber}
           showSavings
+          animatePricing
           onCopyOrder={handleCopyOrder}
           onClose={() => setQrState(null)}
         />

@@ -174,7 +174,7 @@ export function ComboQrModal({
       <div
         className={`cyber-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl dark:bg-zinc-900 ${
           isCyber
-            ? 'border-cyan-400/40 shadow-[0_0_36px_-8px_rgba(6,182,212,0.45)]'
+            ? 'border-sky-400/40 shadow-[0_0_36px_-8px_rgba(37,99,235,0.48)]'
             : 'border-slate-200 dark:border-white/15'
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -182,7 +182,7 @@ export function ComboQrModal({
         {/* Dải màu thương hiệu KTIT trên cùng */}
         <div
           className={`h-1 w-full shrink-0 bg-gradient-to-r ${
-            isCyber ? 'from-cyan-400 via-teal-400 to-emerald-400' : 'from-blue-600 via-indigo-500 to-cyan-500'
+            isCyber ? 'from-sky-400 via-blue-500 to-indigo-500' : 'from-blue-600 via-indigo-500 to-cyan-500'
           }`}
         />
 
@@ -192,7 +192,7 @@ export function ComboQrModal({
             <div
               className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                 isCyber
-                  ? 'border border-cyan-400/35 bg-cyan-500/15 text-cyan-300'
+                  ? 'border border-sky-400/35 bg-sky-500/15 text-sky-300'
                   : 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'
               }`}
             >
@@ -384,7 +384,7 @@ export function ComboQrModal({
             onClick={() => void handleCopy(comboOrderText, 'order')}
             className={
               isCyber
-                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3 text-xs font-semibold text-white shadow-[0_0_16px_rgba(6,182,212,0.35)] transition hover:from-cyan-400 hover:to-teal-400'
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_18px_rgba(37,99,235,0.42)] transition hover:from-sky-400 hover:to-blue-500'
                 : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700'
             }
           >

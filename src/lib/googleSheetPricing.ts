@@ -126,6 +126,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
   let lastVisible = true;
   let lastHighlight: string | undefined;
   let lastShowSavings = false;
+  let lastFeatured = false;
 
   let nameGroup = 0;
   let typeGroup = 0;
@@ -144,6 +145,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
     const rawNote = cellText(c[6]);
     const visibility = parseVisibilityCell(c[7]); // Cột H: T/TRUE hiện, F/FALSE ẩn, kế thừa theo ô gộp dọc
     const savingsToggle = parseVisibilityCell(c[8]); // Cột I: T/TRUE bật giá/tháng & tiết kiệm X%, F/FALSE tắt
+    const featuredToggle = parseVisibilityCell(c[9]); // Cột J: T/TRUE hiện ở mục Gói sản phẩm tiêu biểu (Ctrl K)
 
     // Bỏ qua dòng tiêu đề nếu lọt xuống rows
     if (
@@ -186,6 +188,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       lastVisible = true;
       lastHighlight = undefined;
       lastShowSavings = false;
+      lastFeatured = false;
     }
     if (rawType) {
       lastType = rawType;
@@ -216,6 +219,12 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       lastShowSavings = false;
     }
 
+    if (featuredToggle.kind === 'visible' || featuredToggle.kind === 'highlight') {
+      lastFeatured = true;
+    } else if (featuredToggle.kind === 'hidden') {
+      lastFeatured = false;
+    }
+
     // Ẩn sản phẩm khi cột H là F / FALSE / Ẩn (bao gồm các dòng con trong khối ô gộp dọc)
     if (!lastVisible) {
       continue;
@@ -240,6 +249,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
       note: lastNote,
       highlight,
       showSavings: lastShowSavings,
+      featured: lastFeatured,
       nameGroup,
       typeGroup,
       noteGroup,

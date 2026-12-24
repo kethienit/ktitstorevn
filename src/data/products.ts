@@ -37,6 +37,8 @@ export interface DigitalProduct {
   highlight?: string;
   /** Cột I trên Sheet: bật/tắt hiển thị giá chia theo tháng & nhãn Tiết kiệm X% */
   showSavings?: boolean;
+  /** Cột J trên Sheet: bật/tắt hiển thị trong mục "Gói sản phẩm tiêu biểu" ở hộp tìm kiếm Ctrl K */
+  featured?: boolean;
   /**
    * Mã khối gộp ô gốc trên Google Sheet:
    * Chỉ những dòng liên tiếp có cùng groupId mới gộp rowSpan với nhau (tái hiện 1:1 bảng Sheet).

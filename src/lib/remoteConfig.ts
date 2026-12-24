@@ -1,4 +1,9 @@
 import type { SITE_CONFIG } from '../data/siteConfig';
+import {
+  isValidDefaultThemeSetting,
+  type DefaultThemeSetting,
+  type ThemePolicyConfig,
+} from '../hooks/useTheme';
 import type { ToolDefinition } from '../registry/tools';
 
 export type RemoteFeatureStatus = 'active' | 'hidden' | 'maintenance' | 'coming_soon';
@@ -37,6 +42,8 @@ export interface ResolvedSiteConfig {
   renewalReminderTemplate: string;
   /** Bật/tắt tính năng Giỏ hàng (gộp nhiều gói) trên /bang-gia (mặc định true) */
   enablePricingCart: boolean;
+  /** Cấu hình Ẩn/Hiện các bộ Theme và Theme mặc định khi truy cập web */
+  themes: ThemePolicyConfig;
   adminPath: string;
   adminUser: string;
   adminApiUrl: string;
@@ -343,6 +350,14 @@ export function parseDriveAllowedFolders(raw: string | undefined): string[] {
     .filter((s) => s.length >= 10);
 }
 
+function parseConfigBool(raw: string | undefined, defaultValue: boolean): boolean {
+  const cleaned = (raw ?? '').trim().toLowerCase();
+  if (!cleaned) return defaultValue;
+  if (['false', '0', 'off', 'no', 'tat', 'tắt'].includes(cleaned)) return false;
+  if (['true', '1', 'on', 'yes', 'bat', 'bật'].includes(cleaned)) return true;
+  return defaultValue;
+}
+
 /**
  * Hợp nhất cấu hình chung SITE_CONFIG với tab `Config` từ Google Sheet.
  */
@@ -364,11 +379,21 @@ export function mergeSiteConfig(
   const orderCopyTemplate = remoteConfig.order_copy_template?.trim() ?? '';
   const comboOrderCopyTemplate = remoteConfig.combo_order_copy_template?.trim() ?? '';
   const renewalReminderTemplate = remoteConfig.renewal_reminder_template?.trim() ?? '';
-  const rawEnableCart = (remoteConfig.enable_pricing_cart ?? '').trim().toLowerCase();
-  const enablePricingCart =
-    rawEnableCart === ''
-      ? true
-      : !['false', '0', 'off', 'no', 'tat', 'tắt'].includes(rawEnableCart);
+  const enablePricingCart = parseConfigBool(remoteConfig.enable_pricing_cart, true);
+
+  const rawDefaultTheme = (remoteConfig.theme_default ?? '').trim().toLowerCase();
+  const defaultTheme: DefaultThemeSetting = isValidDefaultThemeSetting(rawDefaultTheme)
+    ? rawDefaultTheme
+    : 'system';
+
+  const themes: ThemePolicyConfig = {
+    enableLight: parseConfigBool(remoteConfig.theme_enable_light, true),
+    enableDark: parseConfigBool(remoteConfig.theme_enable_dark, true),
+    enableCyber: parseConfigBool(remoteConfig.theme_enable_cyber, true),
+    enableTet2027: parseConfigBool(remoteConfig.theme_enable_tet_2027, true),
+    enableNoel2026: parseConfigBool(remoteConfig.theme_enable_noel_2026, false),
+    defaultTheme,
+  };
   const adminPath = normalizeAdminPath(remoteConfig.admin_path, base.admin.path);
   const adminUser = remoteConfig.admin_user?.trim() || base.admin.user;
   const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
@@ -392,6 +417,7 @@ export function mergeSiteConfig(
     comboOrderCopyTemplate,
     renewalReminderTemplate,
     enablePricingCart,
+    themes,
     adminPath,
     adminUser,
     adminApiUrl,

@@ -1339,12 +1339,13 @@ function handleGetAlbumLink(body) {
 // G (7): GHI CHÚ             (có thể gộp dọc cho 1 hoặc nhiều sản phẩm liền kề)
 // H (8): ẨN/HIỆN SẢN PHẨM    (checkbox TRUE/FALSE, có thể gộp dọc theo sản phẩm)
 // I (9): GIÁ/THÁNG & TIẾT KIỆM (checkbox TRUE/FALSE, từng dòng)
+// J (10): GÓI TIÊU BIỂU        (checkbox TRUE/FALSE, từng dòng — hiện ở Ctrl K)
 
 var PRICING_TAB_NAME = 'Bảng Giá';
 var PRICING_LOG_TAB_NAME = 'Price_Log';
 var PRICING_HEADER_ROW = 7;
 var PRICING_START_ROW = 8;
-var PRICING_COL_COUNT = 9;
+var PRICING_COL_COUNT = 10;
 
 function getPricingSpreadsheet_() {
   var props = PropertiesService.getScriptProperties();
@@ -1413,6 +1414,7 @@ function computePricingRowHash_(rowObj) {
     String(rowObj.note || '').trim(),
     rowObj.visible ? '1' : '0',
     rowObj.showSavings ? '1' : '0',
+    rowObj.featured ? '1' : '0',
   ].join('\x1f');
   return sha256Hex(canonical).slice(0, 16);
 }
@@ -1534,6 +1536,7 @@ function readPricingSheetState_(sheet) {
         ? lastVisible
         : parseSheetBool_(visAnchorRaw, visAnchorDisp, lastVisible);
     var showSavings = parseSheetBool_(rv[8], dv[8], false);
+    var featured = parseSheetBool_(rv[9], dv[9], false);
 
     if (name) lastName = name;
     if (type) lastType = type;
@@ -1553,6 +1556,7 @@ function readPricingSheetState_(sheet) {
       note: note,
       visible: visible,
       showSavings: showSavings,
+      featured: featured,
       merges: {
         name: nameSpan,
         type: typeSpan,
@@ -1873,6 +1877,25 @@ function handlePriceBatchUpdate(body, currentUser) {
         ]);
       }
     }
+
+    // 9. Gói tiêu biểu (Col 10 - từng dòng)
+    if (p.featured !== undefined) {
+      var nextFeat = Boolean(p.featured);
+      if (nextFeat !== cur.featured) {
+        sheet.getRange(cur.row, 10).setValue(nextFeat);
+        changedFieldCount++;
+        logEntries.push([
+          timestamp,
+          currentUser,
+          actionLabel,
+          cur.stt,
+          productLabel + (cur.duration ? ' (' + cur.duration + ')' : ''),
+          'Gói tiêu biểu',
+          cur.featured ? 'Bật' : 'Tắt',
+          nextFeat ? 'Bật' : 'Tắt',
+        ]);
+      }
+    }
   }
 
   SpreadsheetApp.flush();
@@ -1905,6 +1928,7 @@ function handlePriceAddVariant(body, currentUser) {
   var priceText = String(body.priceText === null || body.priceText === undefined ? '' : body.priceText).trim();
   var warranty = String(body.warranty || 'FULL-TIME').trim() || 'FULL-TIME';
   var showSavings = Boolean(body.showSavings);
+  var featured = Boolean(body.featured);
 
   if (!duration) {
     return { ok: false, error: 'Vui lòng nhập thời hạn cho kỳ hạn mới (VD: 6 THÁNG).' };
@@ -1960,15 +1984,16 @@ function handlePriceAddVariant(body, currentUser) {
     .copyTo(sheet.getRange(newRow, 1, 1, PRICING_COL_COUNT), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
   sheet.getRange(newRow, 1, 1, PRICING_COL_COUNT).setBackground(null);
 
-  // Gắn ô tick checkbox cho cột H & I
+  // Gắn ô tick checkbox cho cột H, I, J
   var checkboxRule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
-  sheet.getRange(newRow, 8, 1, 2).setDataValidation(checkboxRule);
+  sheet.getRange(newRow, 8, 1, 3).setDataValidation(checkboxRule);
 
-  // Ghi dữ liệu kỳ hạn mới (Cột D, E, F, I)
+  // Ghi dữ liệu kỳ hạn mới (Cột D, E, F, I, J)
   sheet.getRange(newRow, 4).setValue(duration);
   writePriceCell_(sheet, newRow, priceText);
   sheet.getRange(newRow, 6).setValue(warranty);
   sheet.getRange(newRow, 9).setValue(showSavings);
+  sheet.getRange(newRow, 10).setValue(featured);
 
   // Nới vùng ô gộp cho B (Tên), C (Loại), G (Ghi chú), H (Ẩn/Hiện)
   var colsToExpand = [
@@ -2152,6 +2177,7 @@ function handlePriceAddProduct(body, currentUser) {
       priceText: String(v.priceText === null || v.priceText === undefined ? '' : v.priceText).trim(),
       warranty: String(v.warranty || 'FULL-TIME').trim() || 'FULL-TIME',
       showSavings: Boolean(v.showSavings),
+      featured: Boolean(v.featured),
     });
   }
 
@@ -2203,7 +2229,7 @@ function handlePriceAddProduct(body, currentUser) {
   targetBlock.setBackground(null);
 
   var checkboxRule = SpreadsheetApp.newDataValidation().requireCheckbox().build();
-  sheet.getRange(startRow, 8, needed, 2).setDataValidation(checkboxRule);
+  sheet.getRange(startRow, 8, needed, 3).setDataValidation(checkboxRule);
 
   // Ghi thông tin từng kỳ hạn
   for (var idx = 0; idx < cleanVariants.length; idx++) {
@@ -2213,6 +2239,7 @@ function handlePriceAddProduct(body, currentUser) {
     writePriceCell_(sheet, rowNum, item.priceText);
     sheet.getRange(rowNum, 6).setValue(item.warranty);
     sheet.getRange(rowNum, 9).setValue(item.showSavings);
+    sheet.getRange(rowNum, 10).setValue(item.featured);
   }
 
   // Ghi thông tin chung vào dòng đầu & gộp dọc nếu có >= 2 kỳ hạn
@@ -2336,7 +2363,14 @@ function handleConfigBatchUpdate(body, currentUser) {
     var cur = byKey[key];
     var nextVal = u.value === null || u.value === undefined ? '' : String(u.value);
 
-    if (cur.isBoolean || key === 'enable_pricing_cart') {
+    var isThemeBoolKey =
+      key === 'theme_enable_light' ||
+      key === 'theme_enable_dark' ||
+      key === 'theme_enable_cyber' ||
+      key === 'theme_enable_tet_2027' ||
+      key === 'theme_enable_noel_2026';
+
+    if (cur.isBoolean || key === 'enable_pricing_cart' || isThemeBoolKey) {
       var boolVal = /^(true|1|on|yes)$/i.test(nextVal.trim());
       var oldBoolStr = cur.value.toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
       var newBoolStr = boolVal ? 'TRUE' : 'FALSE';

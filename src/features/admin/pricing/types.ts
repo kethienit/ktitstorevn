@@ -20,6 +20,7 @@ export interface PricingSheetRow {
   note: string;
   visible: boolean;
   showSavings: boolean;
+  featured: boolean;
   merges: PricingMergeSpans;
   rowHash: string;
 }
@@ -33,6 +34,7 @@ export interface PricingRowPatch {
   note?: string;
   visible?: boolean;
   showSavings?: boolean;
+  featured?: boolean;
 }
 
 export interface PricingBatchUpdateItem {
@@ -86,6 +88,7 @@ export interface NewProductVariantInput {
   priceText: string;
   warranty: string;
   showSavings: boolean;
+  featured?: boolean;
 }
 
 export interface ConfigSheetItem {

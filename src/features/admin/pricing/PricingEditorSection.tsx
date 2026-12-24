@@ -41,7 +41,7 @@ import type {
   PricingSheetRow,
 } from './types';
 
-type FilterMode = 'all' | 'visible' | 'hidden' | 'missing_price';
+type FilterMode = 'all' | 'visible' | 'hidden' | 'featured' | 'missing_price';
 
 interface Props {
   apiUrl: string;
@@ -145,6 +145,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
   const stats = useMemo(() => {
     let visibleProducts = 0;
     let hiddenProducts = 0;
+    let featuredRows = 0;
     let missingPriceRows = 0;
     for (const g of groups) {
       const firstDraft = drafts[g.variants[0].stt];
@@ -156,11 +157,14 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
       const d = drafts[r.stt];
       const pt = d?.priceText !== undefined ? d.priceText : r.priceText;
       if (parseEditablePrice(pt).kind === 'empty') missingPriceRows++;
+      const feat = d?.featured !== undefined ? d.featured : r.featured;
+      if (feat) featuredRows++;
     }
     return {
       totalProducts: groups.length,
       visibleProducts,
       hiddenProducts,
+      featuredRows,
       totalRows: rows.length,
       missingPriceRows,
     };
@@ -176,6 +180,13 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
 
       if (filterMode === 'visible' && !vis) return false;
       if (filterMode === 'hidden' && vis) return false;
+      if (filterMode === 'featured') {
+        const hasFeatured = g.variants.some((v) => {
+          const d = drafts[v.stt];
+          return d?.featured !== undefined ? d.featured : v.featured;
+        });
+        if (!hasFeatured) return false;
+      }
       if (filterMode === 'missing_price') {
         const hasMissing = g.variants.some((v) => {
           const d = drafts[v.stt];
@@ -406,7 +417,7 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
   return (
     <div className={`space-y-4 ${dirtyFieldCount > 0 ? 'pb-24' : ''}`}>
       {/* Thẻ thống kê nhanh */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <button
           type="button"
           onClick={() => setFilterMode('all')}
@@ -454,6 +465,23 @@ export function PricingEditorSection({ apiUrl, token, onApiError, onToast }: Pro
           <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">Đang ẩn</p>
           <p className="num mt-1 text-xl font-extrabold text-slate-600 dark:text-zinc-300">
             {stats.hiddenProducts}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilterMode('featured')}
+          className={`rounded-2xl border p-3.5 text-left transition ${
+            filterMode === 'featured'
+              ? 'border-amber-400 bg-amber-50/70 dark:border-amber-400/50 dark:bg-amber-500/10'
+              : 'border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.03]'
+          }`}
+        >
+          <p className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+            Gói tiêu biểu (Ctrl K)
+          </p>
+          <p className="num mt-1 text-xl font-extrabold text-amber-600 dark:text-amber-400">
+            {stats.featuredRows}
           </p>
         </button>
 
