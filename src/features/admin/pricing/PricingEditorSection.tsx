@@ -14,8 +14,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearSheetProductsCache, refreshSheetPricing } from '../../../hooks/useSheetProducts';
 import { useTheme } from '../../../hooks/useTheme';
 import { removeVietnameseTones } from '../../vietqr/lib/vietqrPayload';
-import { AddProductDialog } from './components/AddProductDialog';
-import { AddVariantDialog } from './components/AddVariantDialog';
+import { useBackdropClose } from '../hooks/useBackdropClose';
+import {
+  AddProductDialog,
+  hasAddProductDraftContent,
+  type AddProductDraft,
+} from './components/AddProductDialog';
+import {
+  AddVariantDialog,
+  type AddVariantDraft,
+} from './components/AddVariantDialog';
 import { ConflictDialog } from './components/ConflictDialog';
 import { PriceLogModal } from './components/PriceLogModal';
 import { ProductEditCard } from './components/ProductEditCard';
@@ -78,13 +86,27 @@ export function PricingEditorSection({
 
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [addProductOpen, setAddProductOpen] = useState(false);
+  const [addProductDraft, setAddProductDraft] = useState<AddProductDraft | null>(null);
   const [addTarget, setAddTarget] = useState<PricingProductGroup | null>(null);
+  const [addVariantDrafts, setAddVariantDrafts] = useState<Record<string, AddVariantDraft>>({});
   const [deleteTarget, setDeleteTarget] = useState<PricingSheetRow | null>(null);
   const [conflictState, setConflictState] = useState<{
     conflicts: PricingConflictItem[];
     freshRows: PricingSheetRow[];
     pendingUpdates: PricingBatchUpdateItem[] | null;
   } | null>(null);
+
+  const deleteBackdrop = useBackdropClose(() => setDeleteTarget(null), saving);
+  const hasSavedProductDraft = hasAddProductDraftContent(addProductDraft);
+
+  const clearVariantDraft = useCallback((groupKey: string) => {
+    setAddVariantDrafts((prev) => {
+      if (!(groupKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[groupKey];
+      return next;
+    });
+  }, []);
 
   const dirtyCountRef = useRef(0);
   const tokenRef = useRef(token);
@@ -358,6 +380,7 @@ export function PricingEditorSection({
       setLogs(res.logs);
       setSyncedAt(res.syncedAt);
       setDrafts({});
+      clearVariantDraft(addTarget.id);
       setAddTarget(null);
       syncPublicPricingCache();
       onToast(`Đã thêm kỳ hạn "${payload.duration}" cho ${addTarget.name}`);
@@ -385,6 +408,7 @@ export function PricingEditorSection({
       setLogs(res.logs);
       setSyncedAt(res.syncedAt);
       setDrafts({});
+      setAddProductDraft(null);
       setAddProductOpen(false);
       syncPublicPricingCache();
       onToast(`Đã thêm sản phẩm "${payload.name}" (${payload.variants.length} kỳ hạn)`);
@@ -570,6 +594,11 @@ export function PricingEditorSection({
           >
             <PackagePlus className="h-3.5 w-3.5" />
             <span>Thêm sản phẩm</span>
+            {hasSavedProductDraft && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
+                nháp
+              </span>
+            )}
           </button>
 
           <button
@@ -656,6 +685,7 @@ export function PricingEditorSection({
               onPatchGroup={handlePatchGroup}
               onRequestAddVariant={setAddTarget}
               onRequestDeleteVariant={setDeleteTarget}
+              onToast={onToast}
             />
           ))}
         </div>
@@ -712,8 +742,14 @@ export function PricingEditorSection({
       {isActive && addProductOpen && (
         <AddProductDialog
           saving={saving}
+          initialDraft={addProductDraft}
+          onDraftChange={setAddProductDraft}
           onSubmit={(payload) => void handleAddProduct(payload)}
           onClose={() => setAddProductOpen(false)}
+          onCancel={() => {
+            setAddProductDraft(null);
+            setAddProductOpen(false);
+          }}
         />
       )}
 
@@ -722,8 +758,16 @@ export function PricingEditorSection({
         <AddVariantDialog
           group={addTarget}
           saving={saving}
+          initialDraft={addVariantDrafts[addTarget.id] ?? null}
+          onDraftChange={(draft) =>
+            setAddVariantDrafts((prev) => ({ ...prev, [addTarget.id]: draft }))
+          }
           onSubmit={(payload) => void handleAddVariant(payload)}
           onClose={() => setAddTarget(null)}
+          onCancel={() => {
+            clearVariantDraft(addTarget.id);
+            setAddTarget(null);
+          }}
         />
       )}
 
@@ -731,17 +775,13 @@ export function PricingEditorSection({
       {isActive && deleteTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm"
-          onClick={() => {
-            if (!saving) setDeleteTarget(null);
-          }}
+          onMouseDown={deleteBackdrop.onMouseDown}
+          onClick={deleteBackdrop.onClick}
           role="dialog"
           aria-modal="true"
           aria-label="Xác nhận xóa kỳ hạn"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-500/35 dark:bg-zinc-900"
-          >
+          <div className="w-full max-w-sm rounded-2xl border border-rose-200 bg-white p-5 shadow-2xl dark:border-rose-500/35 dark:bg-zinc-900">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
                 <Trash2 className="h-5 w-5" />

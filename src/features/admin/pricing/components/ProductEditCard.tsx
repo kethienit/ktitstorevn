@@ -28,6 +28,7 @@ interface Props {
   onPatchGroup: (group: PricingProductGroup, patch: Partial<PricingRowPatch>) => void;
   onRequestAddVariant: (group: PricingProductGroup) => void;
   onRequestDeleteVariant: (row: PricingSheetRow) => void;
+  onToast: (msg: string) => void;
 }
 
 const DIRTY_INPUT_CLS =
@@ -42,6 +43,7 @@ export function ProductEditCard({
   onPatchGroup,
   onRequestAddVariant,
   onRequestDeleteVariant,
+  onToast,
 }: Props) {
   const [metaExpanded, setMetaExpanded] = useState(false);
 
@@ -361,10 +363,17 @@ export function ProductEditCard({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => onPatchRow(row.stt, { showSavings: !savVal })}
+                  onClick={() => {
+                    const next = !savVal;
+                    onPatchRow(row.stt, { showSavings: next });
+                    onToast(
+                      `${next ? 'Đã bật' : 'Đã tắt'} Giá/tháng & Tiết kiệm (cột I) · ${group.name} (${durVal || row.duration})`,
+                    );
+                  }}
                   aria-pressed={savVal}
+                  aria-label="Bật/tắt hiển thị Giá/tháng & Tiết kiệm X% (cột I)"
                   title="Bật/tắt hiển thị Giá/tháng & Tiết kiệm X% (cột I)"
-                  className={`inline-flex h-10 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition ${
                     savDirty ? 'ring-2 ring-amber-400/70 ' : ''
                   }${
                     savVal
@@ -372,17 +381,23 @@ export function ProductEditCard({
                       : 'border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-white'
                   }`}
                 >
-                  <Percent className="h-3.5 w-3.5" />
-                  <span className="sm:hidden xl:inline">{savVal ? 'Tiết kiệm' : 'Cột I'}</span>
+                  <Percent className="h-4 w-4" />
                 </button>
 
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => onPatchRow(row.stt, { featured: !featVal })}
+                  onClick={() => {
+                    const next = !featVal;
+                    onPatchRow(row.stt, { featured: next });
+                    onToast(
+                      `${next ? 'Đã bật' : 'Đã tắt'} Gói tiêu biểu Ctrl K (cột J) · ${group.name} (${durVal || row.duration})`,
+                    );
+                  }}
                   aria-pressed={featVal}
+                  aria-label="Bật/tắt Gói sản phẩm tiêu biểu trong hộp tìm kiếm Ctrl K (cột J)"
                   title="Bật/tắt Gói sản phẩm tiêu biểu trong hộp tìm kiếm Ctrl K (cột J)"
-                  className={`inline-flex h-10 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition ${
                     featDirty ? 'ring-2 ring-amber-400/70 ' : ''
                   }${
                     featVal
@@ -390,8 +405,7 @@ export function ProductEditCard({
                       : 'border-slate-200 bg-slate-50 text-slate-400 hover:border-slate-300 hover:text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400 dark:hover:text-white'
                   }`}
                 >
-                  <Star className={`h-3.5 w-3.5 ${featVal ? 'fill-current' : ''}`} />
-                  <span className="sm:hidden xl:inline">{featVal ? 'Tiêu biểu' : 'Cột J'}</span>
+                  <Star className={`h-4 w-4 ${featVal ? 'fill-current' : ''}`} />
                 </button>
 
                 <button

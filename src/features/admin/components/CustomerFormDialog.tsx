@@ -1,5 +1,6 @@
 import { Sparkles, UserPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 import {
   computeExpireDateFromBuyDate,
   computeRenewalDates,
@@ -77,7 +78,7 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!customer.trim()) return;
+    if (saving || !customer.trim()) return;
     const cleaned = priceStr.trim().replace(/[^\d.]/g, '');
     const price = cleaned === '' ? null : Number(cleaned);
     onSave({
@@ -93,10 +94,13 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
     });
   };
 
+  const backdrop = useBackdropClose(onClose, saving);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
     >
       <div
         className="cyber-pricing-card w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900"

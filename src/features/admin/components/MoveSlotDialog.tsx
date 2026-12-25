@@ -1,6 +1,7 @@
 import { ArrowRightLeft, Check, Search, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { removeVietnameseTones } from '../../vietqr/lib/vietqrPayload';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 import { groupByFamily } from '../lib/customerLogic';
 import type { CustomerRecord } from '../types';
 
@@ -64,20 +65,18 @@ export function MoveSlotDialog({
     };
   }, [onClose, saving]);
 
+  const backdrop = useBackdropClose(onClose, saving);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label={`Chuyển nhóm Family cho ${source.customer}`}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900"
-      >
+      <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 dark:border-white/10">
           <div className="flex items-center gap-2.5">

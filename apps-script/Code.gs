@@ -2216,9 +2216,11 @@ function handlePriceAddProduct(body, currentUser) {
   }
 
   var endRow = startRow + needed - 1;
-  var templateRow = state.lastProductRow >= PRICING_START_ROW ? state.lastProductRow : PRICING_START_ROW;
+  // Luôn chép định dạng từ dòng sản phẩm đầu tiên (PRICING_START_ROW = hàng 8) vì đây luôn là
+  // ô trên cùng của mọi cột gộp (B, C, G, H) — tránh lỗi lấy phải ô con bị gộp ở dòng cuối không có format.
+  var templateRow = PRICING_START_ROW;
 
-  // Chép định dạng từ dòng sản phẩm liền trên, gỡ nền tường minh để giữ zebra striping, gắn checkbox H & I
+  // Chép định dạng chuẩn từ dòng mẫu, gỡ nền tường minh để giữ zebra striping, gắn checkbox H, I, J
   var targetBlock = sheet.getRange(startRow, 1, needed, PRICING_COL_COUNT);
   targetBlock.breakApart();
   if (templateRow !== startRow) {

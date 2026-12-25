@@ -1,5 +1,6 @@
 import { ArrowRight, History, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { useBackdropClose } from '../../hooks/useBackdropClose';
 import type { PricingLogEntry } from '../types';
 
 interface Props {
@@ -21,6 +22,8 @@ function actionBadgeClass(action: string): string {
 }
 
 export function PriceLogModal({ logs, onClose }: Props) {
+  const backdrop = useBackdropClose(onClose);
+
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -37,15 +40,13 @@ export function PriceLogModal({ logs, onClose }: Props) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label="Lịch sử thay đổi bảng giá (Price_Log)"
     >
-      <div
-        className="flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 dark:border-white/10">
           <div className="flex items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-300">

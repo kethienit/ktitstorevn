@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, RefreshCw, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { formatInt } from '../../../../lib/format';
+import { useBackdropClose } from '../../hooks/useBackdropClose';
 import { parseEditablePrice } from '../lib/pricingAdminLogic';
 import type { PricingConflictItem, PricingRowPatch, PricingSheetRow } from '../types';
 
@@ -62,6 +63,8 @@ export function ConflictDialog({
   onForceOverwrite,
   onClose,
 }: Props) {
+  const backdrop = useBackdropClose(onClose, saving);
+
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -78,17 +81,13 @@ export function ConflictDialog({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label="Phát hiện thay đổi song song trên Google Sheet"
     >
-      <div
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl dark:border-amber-500/40 dark:bg-zinc-900"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-2xl dark:border-amber-500/40 dark:bg-zinc-900">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-200/80 bg-amber-50/90 px-4 py-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
           <div className="flex items-center gap-2.5">

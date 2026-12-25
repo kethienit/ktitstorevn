@@ -1,5 +1,6 @@
 import { CalendarPlus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useBackdropClose } from '../hooks/useBackdropClose';
 import {
   computeRenewalDates,
   formatPlanFromMonths,
@@ -55,6 +56,7 @@ export function RenewDialog({ record, initialMonths, saving, onClose, onConfirm 
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const cleaned = priceStr.trim().replace(/[^\d.]/g, '');
     const price = cleaned === '' ? null : Number(cleaned);
     onConfirm({
@@ -65,15 +67,15 @@ export function RenewDialog({ record, initialMonths, saving, onClose, onConfirm 
     });
   };
 
+  const backdrop = useBackdropClose(onClose, saving);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
     >
-      <div
-        className="cyber-pricing-card w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="cyber-pricing-card w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarPlus className="h-5 w-5 text-blue-600 dark:text-cyan-400" />

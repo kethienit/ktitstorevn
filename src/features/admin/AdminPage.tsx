@@ -30,6 +30,7 @@ import { MoveSlotDialog } from './components/MoveSlotDialog';
 import { RenewDialog } from './components/RenewDialog';
 import { useAdminIdleLogout } from './hooks/useAdminIdleLogout';
 import { useAdminSession } from './hooks/useAdminSession';
+import { useBackdropClose } from './hooks/useBackdropClose';
 import { ConfigEditorSection } from './pricing/ConfigEditorSection';
 import { PricingEditorSection } from './pricing/PricingEditorSection';
 import { VaultSection } from './vault/VaultSection';
@@ -54,7 +55,13 @@ import {
 } from './lib/customerLogic';
 import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types';
 
-type StatusFilter = 'all' | 'expiring_0_10' | 'expiring_10_20' | 'expired' | 'empty';
+type StatusFilter =
+  | 'all'
+  | 'expiring_0_10'
+  | 'expiring_10_20'
+  | 'expiring_20_30'
+  | 'expired'
+  | 'empty';
 type ViewLayout = 'groups' | 'flat';
 type AdminSection = 'customers' | 'vault' | 'pricing' | 'config';
 
@@ -156,6 +163,7 @@ export default function AdminPage() {
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [passSaving, setPassSaving] = useState(false);
+  const passBackdrop = useBackdropClose(() => setPassModalOpen(false), passSaving);
 
   const selectAdminSection = useCallback(
     (next: AdminSection) => {
@@ -308,6 +316,7 @@ export default function AdminPage() {
       if (filter === 'all') return true;
       if (filter === 'expiring_0_10') return matchesRemainingDaysRange(r, 0, 10);
       if (filter === 'expiring_10_20') return matchesRemainingDaysRange(r, 10, 20);
+      if (filter === 'expiring_20_30') return matchesRemainingDaysRange(r, 20, 30);
       const bucket = classifyCustomerBucket(r);
       if (filter === 'expired') return bucket === 'expired';
       if (filter === 'empty') return bucket === 'empty';
@@ -322,6 +331,7 @@ export default function AdminPage() {
       all: tabRows.length,
       expiring_0_10: tabRows.filter((r) => matchesRemainingDaysRange(r, 0, 10)).length,
       expiring_10_20: tabRows.filter((r) => matchesRemainingDaysRange(r, 10, 20)).length,
+      expiring_20_30: tabRows.filter((r) => matchesRemainingDaysRange(r, 20, 30)).length,
       expired: tabRows.filter((r) => classifyCustomerBucket(r) === 'expired').length,
       empty: tabRows.filter((r) => classifyCustomerBucket(r) === 'empty').length,
     };
@@ -353,9 +363,11 @@ export default function AdminPage() {
   const bulkFilterLabel =
     statusFilter === 'expiring_10_20'
       ? 'Hạn còn 10–20 ngày'
-      : statusFilter === 'expired'
-        ? 'Đã quá hạn'
-        : 'Hạn còn 0–10 ngày';
+      : statusFilter === 'expiring_20_30'
+        ? 'Hạn còn 20–30 ngày'
+        : statusFilter === 'expired'
+          ? 'Đã quá hạn'
+          : 'Hạn còn 0–10 ngày';
 
   const familyGroups = useMemo(() => groupByFamily(filteredTabRecords), [filteredTabRecords]);
 
@@ -851,6 +863,7 @@ export default function AdminPage() {
                   { id: 'all', label: 'Tất cả', count: tabFilterCounts.all },
                   { id: 'expiring_0_10', label: 'Còn 0–10 ngày', count: tabFilterCounts.expiring_0_10 },
                   { id: 'expiring_10_20', label: 'Còn 10–20 ngày', count: tabFilterCounts.expiring_10_20 },
+                  { id: 'expiring_20_30', label: 'Còn 20–30 ngày', count: tabFilterCounts.expiring_20_30 },
                   { id: 'expired', label: 'Đã quá hạn', count: tabFilterCounts.expired },
                   { id: 'empty', label: 'Slot trống', count: tabFilterCounts.empty },
                 ] as const
@@ -1018,12 +1031,10 @@ export default function AdminPage() {
       {passModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setPassModalOpen(false)}
+          onMouseDown={passBackdrop.onMouseDown}
+          onClick={passBackdrop.onClick}
         >
-          <div
-            className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Đổi mật khẩu Admin

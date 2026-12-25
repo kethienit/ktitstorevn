@@ -1,27 +1,66 @@
 import { Plus, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useBackdropClose } from '../../hooks/useBackdropClose';
 import { parseEditablePrice } from '../lib/pricingAdminLogic';
 import type { PricingProductGroup } from '../types';
+
+export interface AddVariantDraft {
+  duration: string;
+  priceText: string;
+  warranty: string;
+  showSavings: boolean;
+}
 
 interface Props {
   group: PricingProductGroup;
   saving: boolean;
+  initialDraft?: AddVariantDraft | null;
+  onDraftChange?: (draft: AddVariantDraft) => void;
   onSubmit: (payload: {
     duration: string;
     priceText: string;
     warranty: string;
     showSavings: boolean;
   }) => void;
+  /** Đóng tạm (click nền tối / Esc): giữ lại bản nháp */
   onClose: () => void;
+  /** Hủy bỏ hoàn toàn (bấm × / Hủy): xóa bản nháp và đóng */
+  onCancel: () => void;
 }
 
-export function AddVariantDialog({ group, saving, onSubmit, onClose }: Props) {
-  const [duration, setDuration] = useState('6 THÁNG');
-  const [priceText, setPriceText] = useState('');
-  const [warranty, setWarranty] = useState('FULL-TIME');
-  const [showSavings, setShowSavings] = useState(false);
+export function hasAddVariantDraftContent(draft: AddVariantDraft | null | undefined): boolean {
+  if (!draft) return false;
+  return (
+    draft.duration.trim() !== '6 THÁNG' ||
+    Boolean(draft.priceText.trim()) ||
+    draft.warranty.trim() !== 'FULL-TIME' ||
+    draft.showSavings
+  );
+}
+
+export function AddVariantDialog({
+  group,
+  saving,
+  initialDraft,
+  onDraftChange,
+  onSubmit,
+  onClose,
+  onCancel,
+}: Props) {
+  const [duration, setDuration] = useState(initialDraft?.duration ?? '6 THÁNG');
+  const [priceText, setPriceText] = useState(initialDraft?.priceText ?? '');
+  const [warranty, setWarranty] = useState(initialDraft?.warranty ?? 'FULL-TIME');
+  const [showSavings, setShowSavings] = useState(initialDraft?.showSavings ?? false);
+  const restoredFromDraft = hasAddVariantDraftContent(initialDraft);
+  const backdrop = useBackdropClose(onClose, saving);
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
 
   const parsedPrice = parseEditablePrice(priceText);
+
+  useEffect(() => {
+    onDraftChangeRef.current?.({ duration, priceText, warranty, showSavings });
+  }, [duration, priceText, warranty, showSavings]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -38,7 +77,7 @@ export function AddVariantDialog({ group, saving, onSubmit, onClose }: Props) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!duration.trim()) return;
+    if (saving || !duration.trim()) return;
     onSubmit({
       duration: duration.trim(),
       priceText: priceText.trim(),
@@ -50,23 +89,28 @@ export function AddVariantDialog({ group, saving, onSubmit, onClose }: Props) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label={`Thêm kỳ hạn cho ${group.name}`}
     >
       <form
         onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900"
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-white/10">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-              Thêm kỳ hạn mới
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                Thêm kỳ hạn mới
+              </h3>
+              {restoredFromDraft && (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300">
+                  Đang giữ bản nháp
+                </span>
+              )}
+            </div>
             <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
               {group.name} · {group.type}
             </p>
@@ -74,8 +118,9 @@ export function AddVariantDialog({ group, saving, onSubmit, onClose }: Props) {
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
-            aria-label="Đóng"
+            onClick={onCancel}
+            aria-label="Đóng và xóa bản nháp"
+            title="Đóng và xóa bản nháp"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -156,7 +201,7 @@ export function AddVariantDialog({ group, saving, onSubmit, onClose }: Props) {
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
+            onClick={onCancel}
             className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
           >
             Hủy

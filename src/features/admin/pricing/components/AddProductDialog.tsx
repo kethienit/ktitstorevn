@@ -1,10 +1,21 @@
 import { Eye, EyeOff, PackagePlus, Plus, Trash2, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useBackdropClose } from '../../hooks/useBackdropClose';
 import { parseEditablePrice } from '../lib/pricingAdminLogic';
 import type { NewProductVariantInput } from '../types';
 
+export interface AddProductDraft {
+  name: string;
+  type: string;
+  note: string;
+  visible: boolean;
+  variants: NewProductVariantInput[];
+}
+
 interface Props {
   saving: boolean;
+  initialDraft?: AddProductDraft | null;
+  onDraftChange?: (draft: AddProductDraft) => void;
   onSubmit: (payload: {
     name: string;
     type: string;
@@ -12,20 +23,55 @@ interface Props {
     visible: boolean;
     variants: NewProductVariantInput[];
   }) => void;
+  /** Đóng tạm (click nền tối / Esc): giữ lại bản nháp */
   onClose: () => void;
+  /** Hủy bỏ hoàn toàn (bấm × / Hủy): xóa bản nháp và đóng */
+  onCancel: () => void;
 }
 
 const TYPE_PRESETS = ['Nâng Cấp Chính Chủ', 'Cấp Tài Khoản', 'Family', 'Cá nhân Chính Chủ'];
 const DURATION_PRESETS = ['1 THÁNG', '3 THÁNG', '6 THÁNG', '12 THÁNG', 'Vĩnh viễn'];
 
-export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
-  const [name, setName] = useState('');
-  const [type, setType] = useState('Nâng Cấp Chính Chủ');
-  const [note, setNote] = useState('');
-  const [visible, setVisible] = useState(true);
-  const [variants, setVariants] = useState<NewProductVariantInput[]>([
-    { duration: '1 THÁNG', priceText: '', warranty: 'FULL-TIME', showSavings: false },
-  ]);
+export function hasAddProductDraftContent(draft: AddProductDraft | null): boolean {
+  if (!draft) return false;
+  if (draft.name.trim() || draft.note.trim()) return true;
+  if (draft.type.trim() !== 'Nâng Cấp Chính Chủ' || !draft.visible) return true;
+  if (draft.variants.length > 1) return true;
+  const first = draft.variants[0];
+  if (!first) return false;
+  return (
+    first.duration.trim() !== '1 THÁNG' ||
+    Boolean(first.priceText.trim()) ||
+    first.warranty.trim() !== 'FULL-TIME' ||
+    first.showSavings
+  );
+}
+
+export function AddProductDialog({
+  saving,
+  initialDraft,
+  onDraftChange,
+  onSubmit,
+  onClose,
+  onCancel,
+}: Props) {
+  const [name, setName] = useState(initialDraft?.name ?? '');
+  const [type, setType] = useState(initialDraft?.type ?? 'Nâng Cấp Chính Chủ');
+  const [note, setNote] = useState(initialDraft?.note ?? '');
+  const [visible, setVisible] = useState(initialDraft?.visible ?? true);
+  const [variants, setVariants] = useState<NewProductVariantInput[]>(
+    initialDraft?.variants?.length
+      ? initialDraft.variants
+      : [{ duration: '1 THÁNG', priceText: '', warranty: 'FULL-TIME', showSavings: false }],
+  );
+  const restoredFromDraft = hasAddProductDraftContent(initialDraft ?? null);
+  const backdrop = useBackdropClose(onClose, saving);
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+
+  useEffect(() => {
+    onDraftChangeRef.current?.({ name, type, note, visible, variants });
+  }, [name, type, note, visible, variants]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -66,7 +112,7 @@ export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (saving || !canSubmit) return;
     onSubmit({
       name: name.trim(),
       type: type.trim(),
@@ -84,16 +130,14 @@ export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-5"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label="Thêm sản phẩm mới vào bảng giá"
     >
       <form
         onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
         className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/15 dark:bg-zinc-900"
       >
         {/* Header */}
@@ -103,9 +147,16 @@ export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
               <PackagePlus className="h-5 w-5" />
             </span>
             <div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Thêm sản phẩm mới
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Thêm sản phẩm mới
+                </h3>
+                {restoredFromDraft && (
+                  <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300">
+                    Đang giữ bản nháp
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
                 Tự điền vào dòng trống tiếp theo trên tab Bảng Giá &amp; tự gộp ô khi có nhiều kỳ hạn
               </p>
@@ -114,8 +165,9 @@ export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
-            aria-label="Đóng"
+            onClick={onCancel}
+            aria-label="Đóng và xóa bản nháp"
+            title="Đóng và xóa bản nháp"
             className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -305,7 +357,7 @@ export function AddProductDialog({ saving, onSubmit, onClose }: Props) {
           <button
             type="button"
             disabled={saving}
-            onClick={onClose}
+            onClick={onCancel}
             className="h-10 rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
           >
             Hủy
