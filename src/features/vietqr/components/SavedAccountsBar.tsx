@@ -1,5 +1,5 @@
 import { Bookmark, GripVertical, X } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { findBank } from '../data/banks';
 import type { SavedBankAccount } from '../hooks/useSavedAccounts';
 
@@ -22,8 +22,37 @@ export function SavedAccountsBar({
 }: Props) {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
+  const [fadeEdge, setFadeEdge] = useState<'none' | 'left' | 'right' | 'both'>('none');
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const updateFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const canLeft = el.scrollLeft > 4;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    const next = canLeft && canRight ? 'both' : canLeft ? 'left' : canRight ? 'right' : 'none';
+    setFadeEdge((cur) => (cur === next ? cur : next));
+  }, []);
+
+  useEffect(() => {
+    updateFade();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateFade);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [accounts.length, updateFade]);
 
   if (accounts.length === 0) return null;
+
+  const maskClass =
+    fadeEdge === 'both'
+      ? 'ktit-fade-mask-both'
+      : fadeEdge === 'left'
+        ? 'ktit-fade-mask-left'
+        : fadeEdge === 'right'
+          ? 'ktit-fade-mask-right'
+          : '';
 
   return (
     <div className="space-y-2">
@@ -37,7 +66,11 @@ export function SavedAccountsBar({
         )}
       </div>
 
-      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div
+        ref={scrollRef}
+        onScroll={updateFade}
+        className={`no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 ${maskClass}`}
+      >
         {accounts.map((acc, idx) => {
           const bank = findBank(acc.bankCode);
           const active =
@@ -75,20 +108,20 @@ export function SavedAccountsBar({
                 setDragIdx(null);
                 setOverIdx(null);
               }}
-              className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl border py-1.5 pl-2 pr-1.5 text-xs transition-all ${
+              className={`group inline-flex shrink-0 items-center gap-1.5 rounded-xl border py-1.5 pl-2 pr-1.5 text-xs transition-all duration-200 ${
                 accounts.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
               } ${
                 isDragging
                   ? 'scale-95 opacity-45'
                   : isOver
-                    ? 'border-blue-500 ring-2 ring-blue-500/30'
+                    ? 'ktit-saved-chip-over scale-[1.02] border-blue-500 ring-2 ring-blue-500/30'
                     : active
                       ? 'border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-500/15 dark:text-blue-300'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200'
               }`}
             >
               {accounts.length > 1 && (
-                <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-slate-400 dark:text-gray-600" />
+                <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300 transition-colors group-hover:text-slate-400 dark:text-gray-600" />
               )}
               <button
                 type="button"

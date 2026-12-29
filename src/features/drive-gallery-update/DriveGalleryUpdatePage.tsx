@@ -19,10 +19,19 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+} from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { useNoIndex } from '../../hooks/useNoIndex';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
 import { formatDriveErrorStatus, logDriveAlbumView } from '../drive-gallery/lib/driveHistory';
@@ -55,6 +64,7 @@ import {
 import {
   DriveApiError,
   fetchDriveFolderContentsUpdate,
+  filterMediaByQuery,
   isRootFolderAllowed,
   matchesOrientationFilter,
   sortMediaItems,
@@ -104,6 +114,7 @@ export default function DriveGalleryUpdatePage({
   isPreview = true,
   initialAlbumOverride,
 }: Props) {
+  useNoIndex(isPreview || standalone);
   const [searchParams, setSearchParams] = useSearchParams();
   const { siteConfig } = useRemoteConfig();
   const { theme, setTheme } = useTheme();
@@ -599,14 +610,27 @@ export default function DriveGalleryUpdatePage({
   const isFiltered =
     onlyFavorites || Boolean(fileQuery.trim()) || activeOrientation !== 'all';
 
+  const handleFileQueryPaste = useCallback(
+    (e: ClipboardEvent<HTMLInputElement>) => {
+      const pasted = e.clipboardData.getData('text');
+      if (!/[\r\n\t]/.test(pasted)) return;
+      e.preventDefault();
+      const normalized = pasted.replace(/[\r\n\t]+/g, ' ');
+      const input = e.currentTarget;
+      const start = input.selectionStart ?? fileQuery.length;
+      const end = input.selectionEnd ?? fileQuery.length;
+      setFileQuery(`${fileQuery.slice(0, start)}${normalized}${fileQuery.slice(end)}`);
+    },
+    [fileQuery],
+  );
+
   const baseFilteredMedia = useMemo(() => {
     let media = folderData?.media ?? [];
     if (onlyFavorites) {
       media = media.filter((m) => favoriteIds.has(m.id));
     }
-    const q = fileQuery.trim().toLowerCase();
-    if (q) {
-      media = media.filter((m) => m.name.toLowerCase().includes(q));
+    if (fileQuery.trim()) {
+      media = filterMediaByQuery(media, fileQuery);
     }
     return media;
   }, [folderData?.media, onlyFavorites, favoriteIds, fileQuery]);
@@ -1138,7 +1162,8 @@ export default function DriveGalleryUpdatePage({
                     type="text"
                     value={fileQuery}
                     onChange={(e) => setFileQuery(e.target.value)}
-                    placeholder="Tìm tên file (0421)..."
+                    onPaste={handleFileQueryPaste}
+                    placeholder="Tìm 1 hoặc nhiều file (cách nhau bằng dấu cách)..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-7 text-xs font-medium text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-cyan-400"
                   />
                   {fileQuery && (
@@ -1431,7 +1456,9 @@ export default function DriveGalleryUpdatePage({
                     type="text"
                     value={fileQuery}
                     onChange={(e) => setFileQuery(e.target.value)}
-                    placeholder="Tìm file..."
+                    onPaste={handleFileQueryPaste}
+                    placeholder="Tìm 1 hoặc nhiều file..."
+                    title="Có thể nhập hoặc dán nhiều tên file cách nhau bằng dấu cách, dấu phẩy hoặc xuống dòng"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-7 text-xs font-medium text-slate-900 outline-none focus:border-sky-500 dark:border-white/10 dark:bg-white/[0.06] dark:text-white dark:focus:border-cyan-400"
                   />
                   {fileQuery && (

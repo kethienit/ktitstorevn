@@ -2,6 +2,7 @@ import { Check, Copy, Download, Link2, QrCode, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Card } from '../../../components/ui/Card';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
+import { copyTextWithFallback } from '../../../lib/clipboard';
 import type { BankInfo } from '../data/banks';
 import { renderQrCardToCanvas, type QrTemplate } from '../lib/renderQrCard';
 
@@ -105,12 +106,8 @@ export function QrCardPreview({
   };
 
   const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      showToast('Đã sao chép link thanh toán VietQR!');
-    } catch {
-      showToast('Không thể sao chép link.');
-    }
+    const ok = await copyTextWithFallback(shareUrl);
+    showToast(ok ? 'Đã sao chép link thanh toán VietQR!' : 'Không thể sao chép link.');
   };
 
   return (
@@ -169,17 +166,17 @@ export function QrCardPreview({
           type="button"
           onClick={handleDownload}
           disabled={!dataUrl}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:gap-2 sm:px-4 sm:text-sm"
         >
-          <Download className="h-4 w-4" /> Tải ảnh PNG
+          <Download className="h-4 w-4 shrink-0" /> Tải ảnh PNG
         </button>
         <button
           type="button"
           onClick={handleCopyImage}
           disabled={!dataUrl}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60"
+          className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-3 text-xs font-semibold text-slate-700 transition-all hover:border-blue-300 hover:text-blue-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 sm:gap-2 sm:px-4 sm:text-sm"
         >
-          <Copy className="h-4 w-4" /> Sao chép ảnh
+          <Copy className="h-4 w-4 shrink-0" /> Sao chép ảnh
         </button>
       </div>
 

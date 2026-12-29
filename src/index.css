@@ -243,8 +243,8 @@ html.dark:not(.theme-cyber):not(.theme-tet-dark):not(.theme-noel-dark) .ktit-cmd
 
 html.theme-cyber .ktit-cmd-root {
   --cmd-backdrop: rgba(3, 7, 18, 0.78);
-  --cmd-surface: rgba(11, 19, 38, 0.96);
-  --cmd-surface-subtle: rgba(147, 197, 253, 0.045);
+  --cmd-surface: #0b1326;
+  --cmd-surface-subtle: #101b34;
   --cmd-border: rgba(96, 165, 250, 0.25);
   --cmd-border-subtle: rgba(147, 197, 253, 0.1);
   --cmd-shadow: 0 26px 56px -16px rgba(2, 6, 23, 0.92), 0 0 32px -12px rgba(37, 99, 235, 0.38);
@@ -1291,8 +1291,8 @@ html.theme-tet-dark .tet-notice-banner {
 /* CommandSearch (Ctrl K) cho Tết Tối */
 html.theme-tet-dark .ktit-cmd-root {
   --cmd-backdrop: rgba(12, 3, 5, 0.8);
-  --cmd-surface: rgba(31, 12, 16, 0.97);
-  --cmd-surface-subtle: rgba(212, 175, 55, 0.05);
+  --cmd-surface: #1f0c10;
+  --cmd-surface-subtle: #281016;
   --cmd-border: rgba(212, 175, 55, 0.34);
   --cmd-border-subtle: rgba(212, 175, 55, 0.16);
   --cmd-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.92), 0 0 32px -12px rgba(200, 30, 43, 0.35);
@@ -2394,8 +2394,8 @@ html.theme-noel-dark .noel-notice-icon {
 /* CommandSearch (Ctrl K) cho Giáng Sinh Tối */
 html.theme-noel-dark .ktit-cmd-root {
   --cmd-backdrop: rgba(4, 10, 8, 0.78);
-  --cmd-surface: rgba(18, 36, 30, 0.97);
-  --cmd-surface-subtle: rgba(167, 196, 184, 0.05);
+  --cmd-surface: #12241e;
+  --cmd-surface-subtle: #172e26;
   --cmd-border: rgba(167, 196, 184, 0.34);
   --cmd-border-subtle: rgba(167, 196, 184, 0.16);
   --cmd-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.9);
@@ -2440,4 +2440,175 @@ html.theme-noel-dark .ktit-cmd-root {
   .noel-branch-sway {
     animation: none !important;
   }
+}
+
+/* ==================== ĐỒNG BỘ ĐIỂM NHẤN ADMIN CRM & BẬC ĐIỆN (TẾT & GIÁNG SINH) ==================== */
+/* Tết Sáng */
+html.theme-tet-light .ktit-admin-badge,
+html.theme-tet-light .ktit-admin-primary-btn {
+  background: linear-gradient(135deg, #c81e2b, #a91622) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(200, 30, 43, 0.38) !important;
+}
+html.theme-tet-light .ktit-admin-primary-btn:hover {
+  background: linear-gradient(135deg, #b81925, #92121d) !important;
+}
+html.theme-tet-light .ktit-admin-kpi-active {
+  border-color: rgba(200, 30, 43, 0.45) !important;
+  background-color: rgba(200, 30, 43, 0.08) !important;
+}
+html.theme-tet-light .ktit-admin-accent-btn {
+  border-color: rgba(200, 30, 43, 0.32) !important;
+  background-color: rgba(200, 30, 43, 0.08) !important;
+  color: #b81d27 !important;
+}
+html.theme-tet-light .ktit-admin-accent-btn:hover {
+  background-color: rgba(200, 30, 43, 0.14) !important;
+}
+html.theme-tet-light .ktit-admin-accent-icon,
+html.theme-tet-light .ktit-admin-accent-link {
+  color: #c81e2b !important;
+}
+
+/* Tết Tối */
+html.theme-tet-dark .ktit-admin-badge {
+  background: linear-gradient(135deg, #c81e2b, #8f111b) !important;
+  border: 1px solid rgba(245, 196, 81, 0.55) !important;
+  color: #faf5f0 !important;
+  box-shadow: 0 6px 18px -4px rgba(200, 30, 43, 0.45) !important;
+}
+html.theme-tet-dark .ktit-admin-primary-btn {
+  background: linear-gradient(135deg, #c81e2b, #8f111b) !important;
+  border: 1px solid #eab308 !important;
+  color: #faf5f0 !important;
+  box-shadow: 0 8px 20px -6px rgba(200, 30, 43, 0.5) !important;
+}
+html.theme-tet-dark .ktit-admin-primary-btn:hover {
+  background: linear-gradient(135deg, #dc2626, #9f121e) !important;
+}
+html.theme-tet-dark .ktit-admin-kpi-active {
+  border-color: rgba(245, 196, 81, 0.55) !important;
+  background-color: rgba(212, 175, 55, 0.13) !important;
+}
+html.theme-tet-dark .ktit-admin-accent-btn {
+  border-color: rgba(245, 196, 81, 0.42) !important;
+  background-color: rgba(212, 175, 55, 0.12) !important;
+  color: #f5c451 !important;
+}
+html.theme-tet-dark .ktit-admin-accent-btn:hover {
+  background-color: rgba(212, 175, 55, 0.2) !important;
+}
+html.theme-tet-dark .ktit-admin-accent-icon,
+html.theme-tet-dark .ktit-admin-accent-link {
+  color: #f5c451 !important;
+}
+html.theme-tet-dark .ktit-admin-accent-link:hover {
+  background-color: rgba(212, 175, 55, 0.14) !important;
+}
+
+/* Giáng Sinh Sáng */
+html.theme-noel-light .ktit-admin-badge,
+html.theme-noel-light .ktit-admin-primary-btn {
+  background: linear-gradient(135deg, #b91c1c, #991b1b) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px -4px rgba(185, 28, 28, 0.36) !important;
+}
+html.theme-noel-light .ktit-admin-primary-btn:hover {
+  background: linear-gradient(135deg, #991b1b, #7f1d1d) !important;
+}
+html.theme-noel-light .ktit-admin-kpi-active {
+  border-color: rgba(22, 101, 52, 0.45) !important;
+  background-color: #e8f3ec !important;
+}
+html.theme-noel-light .ktit-admin-accent-btn {
+  border-color: #bbdbc7 !important;
+  background-color: #e8f3ec !important;
+  color: #166534 !important;
+}
+html.theme-noel-light .ktit-admin-accent-btn:hover {
+  background-color: #d7ebde !important;
+}
+html.theme-noel-light .ktit-admin-accent-icon,
+html.theme-noel-light .ktit-admin-accent-link {
+  color: #166534 !important;
+}
+
+/* Giáng Sinh Tối */
+html.theme-noel-dark .ktit-admin-badge {
+  background: linear-gradient(135deg, #166534, #0f3d26) !important;
+  border: 1px solid rgba(167, 196, 184, 0.5) !important;
+  color: #ecfdf5 !important;
+  box-shadow: 0 6px 16px -4px rgba(16, 185, 129, 0.32) !important;
+}
+html.theme-noel-dark .ktit-admin-primary-btn {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  border: 1px solid rgba(252, 165, 165, 0.35) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px -6px rgba(220, 38, 38, 0.45) !important;
+}
+html.theme-noel-dark .ktit-admin-primary-btn:hover {
+  background: linear-gradient(135deg, #b91c1c, #991b1b) !important;
+}
+html.theme-noel-dark .ktit-admin-kpi-active {
+  border-color: rgba(167, 196, 184, 0.58) !important;
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+html.theme-noel-dark .ktit-admin-accent-btn {
+  border-color: rgba(167, 196, 184, 0.42) !important;
+  background-color: rgba(16, 185, 129, 0.13) !important;
+  color: #6ee7b7 !important;
+}
+html.theme-noel-dark .ktit-admin-accent-btn:hover {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+}
+html.theme-noel-dark .ktit-admin-accent-icon,
+html.theme-noel-dark .ktit-admin-accent-link {
+  color: #6ee7b7 !important;
+}
+html.theme-noel-dark .ktit-admin-accent-link:hover {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+html.theme-noel-dark .ktit-tier-badge {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border: 1px solid rgba(167, 196, 184, 0.36) !important;
+  color: #6ee7b7 !important;
+}
+html.theme-noel-dark .ktit-tier-dot {
+  background-color: #34d399 !important;
+}
+
+/* --- VietQR SavedAccountsBar & Dropdown Layer Polish (7 Themes) --- */
+.ktit-bank-dd {
+  background-color: var(--cmd-surface) !important;
+  isolation: isolate;
+}
+
+.ktit-fade-mask-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+}
+.ktit-fade-mask-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 100%);
+}
+.ktit-fade-mask-both {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
+
+html.theme-tet-dark .ktit-saved-chip-over {
+  border-color: #f5c451 !important;
+  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.35) !important;
+}
+html.theme-tet-light .ktit-saved-chip-over {
+  border-color: #c81e2b !important;
+  box-shadow: 0 0 0 2px rgba(200, 30, 43, 0.25) !important;
+}
+html.theme-noel-dark .ktit-saved-chip-over {
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.32) !important;
+}
+html.theme-noel-light .ktit-saved-chip-over {
+  border-color: #166534 !important;
+  box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.25) !important;
 }

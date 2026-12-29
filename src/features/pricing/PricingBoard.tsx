@@ -28,6 +28,7 @@ import {
   type ProductCategoryId,
 } from '../../data/products';
 import { SITE_CONFIG } from '../../data/siteConfig';
+import { useNoIndex } from '../../hooks/useNoIndex';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useSheetProducts } from '../../hooks/useSheetProducts';
 import { useTheme, type ThemeMode } from '../../hooks/useTheme';
@@ -49,6 +50,7 @@ import {
   detectBrandVisual,
   formatDurationPill,
   groupProductsIntoServiceCards,
+  toProductSlug,
   type ServiceCardGroup,
 } from './lib/pricingGroups';
 
@@ -157,14 +159,6 @@ function buildQuickQrLink(p: DigitalProduct, memoTemplate?: string): string {
   const memo = buildSingleVietQrMemo(p, memoTemplate);
   if (memo) params.set('memo', memo);
   return `/tao-ma-vietqr?${params.toString()}`;
-}
-
-function toProductSlug(name: string): string {
-  return removeVietnameseTones(name)
-    .toLowerCase()
-    .replace(/[$€£¥]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 function SmartServiceCard({
@@ -527,14 +521,14 @@ function SmartServiceCard({
             onClick={() => onCopyOrder(active)}
             className={
               isCyber
-                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12]'
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 bg-white/[0.06] px-2.5 text-xs font-semibold text-zinc-100 transition-colors hover:border-white/20 hover:bg-white/[0.12]'
                 : isTetLight
-                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] px-3 text-xs font-bold text-[#2B1D1A] transition-colors hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
+                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#EAD8C5] bg-[#FAF3EA] px-2.5 text-xs font-bold text-[#2B1D1A] transition-colors hover:border-[#D9BFA3] hover:bg-[#F3E7D8]'
                   : isTetDark
-                    ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#2A1217] px-3 text-xs font-semibold text-[#E7D8DB] transition-colors hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#FAF5F0]'
+                    ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D4AF37]/25 bg-[#2A1217] px-2.5 text-xs font-semibold text-[#E7D8DB] transition-colors hover:border-[#F5C451]/45 hover:bg-[#35161D] hover:text-[#FAF5F0]'
                     : isNoel
-                      ? 'noel-btn-secondary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
-                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
+                      ? 'noel-btn-secondary inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold'
+                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700'
             }
           >
             <MessageCircle className="h-3.5 w-3.5 shrink-0" />
@@ -546,14 +540,14 @@ function SmartServiceCard({
             onClick={() => onOpenQr(active)}
             className={
               isCyber
-                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_20px_rgba(37,99,235,0.42)] transition-all hover:from-sky-400 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(56,189,248,0.52)]'
+                ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-2.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(37,99,235,0.42)] transition-all hover:from-sky-400 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(56,189,248,0.52)]'
                 : isTetLight
-                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C81E2B] px-3 text-xs font-bold text-white shadow-[0_4px_14px_-3px_rgba(200,30,43,0.45)] transition-colors hover:bg-[#A91622]'
+                  ? 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#C81E2B] px-2.5 text-xs font-bold text-white shadow-[0_4px_14px_-3px_rgba(200,30,43,0.45)] transition-colors hover:bg-[#A91622]'
                   : isTetDark
-                    ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
+                    ? 'tet-dark-cta inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold'
                     : isNoel
-                      ? 'noel-btn-primary inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold'
-                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
+                      ? 'noel-btn-primary inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold'
+                      : 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-gray-700 dark:bg-gray-800 dark:text-slate-200 dark:hover:border-blue-500/60 dark:hover:text-blue-400'
             }
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
@@ -625,6 +619,7 @@ interface PricingBoardProps {
 }
 
 export default function PricingBoard({ isPreview = false }: PricingBoardProps = {}) {
+  useNoIndex(isPreview);
   const { products, notice, source, syncing, lastSyncedAt, error, refresh } = useSheetProducts();
   const { siteConfig } = useRemoteConfig();
   const { theme } = useTheme();

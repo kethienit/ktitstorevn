@@ -153,6 +153,9 @@ export async function fetchDriveFolderContents({
   }
 
   const cleanFolderId = folderId.trim();
+  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(cleanFolderId)) {
+    throw new DriveApiError('Folder ID Google Drive không hợp lệ.', 'NOT_FOUND');
+  }
   if (!forceRefresh) {
     const cached = readFolderCache(cleanFolderId);
     if (cached) return cached;

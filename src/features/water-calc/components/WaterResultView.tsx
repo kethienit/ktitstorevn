@@ -84,26 +84,26 @@ export function WaterResultView({ mode, region, result }: Props) {
 
           {/* 3 thẻ phụ tách bạch + Bình quân */}
           <div className="mt-5 grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
+            <div className="min-w-0 rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Tiền nước sạch</div>
-              <div className="num mt-1 text-sm font-bold sm:text-base">{formatVnd(result.baseWaterCost)}</div>
+              <div className="num mt-1 whitespace-nowrap text-xs font-bold sm:text-sm">{formatVnd(result.baseWaterCost)}</div>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
+            <div className="min-w-0 rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Thuế GTGT</div>
-              <div className="num mt-1 text-sm font-bold sm:text-base">{formatVnd(result.totalVat)}</div>
+              <div className="num mt-1 whitespace-nowrap text-xs font-bold sm:text-sm">{formatVnd(result.totalVat)}</div>
               {result.envVat > 0 && (
                 <div className="num text-[10px] text-slate-400">
                   Nước {formatVnd(result.waterVat)} + TN {formatVnd(result.envVat)}
                 </div>
               )}
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
+            <div className="min-w-0 rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60">
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{envLabel}</div>
-              <div className="num mt-1 text-sm font-bold sm:text-base">{formatVnd(result.envFee)}</div>
+              <div className="num mt-1 whitespace-nowrap text-xs font-bold sm:text-sm">{formatVnd(result.envFee)}</div>
             </div>
-            <div className="rounded-xl bg-sky-50/70 p-3 dark:bg-sky-500/10">
+            <div className="min-w-0 rounded-xl bg-sky-50/70 p-3 dark:bg-sky-500/10">
               <div className="text-[11px] font-medium text-sky-700 dark:text-sky-300">Bình quân / m³</div>
-              <div className="num mt-1 text-sm font-bold text-sky-700 dark:text-sky-300 sm:text-base">
+              <div className="num mt-1 whitespace-nowrap text-xs font-bold text-sky-700 dark:text-sky-300 sm:text-sm">
                 {formatVnd(result.avgPricePerM3)}
               </div>
               <div className="text-[10px] text-slate-400">Đã gồm thuế phí</div>

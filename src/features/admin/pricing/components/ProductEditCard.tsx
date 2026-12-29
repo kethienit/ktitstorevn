@@ -137,7 +137,7 @@ export function ProductEditCard({
               <button
                 type="button"
                 onClick={() => setMetaExpanded((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold text-blue-600 hover:bg-blue-50 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
+                className="ktit-admin-accent-link inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold text-blue-600 hover:bg-blue-50 dark:text-cyan-300 dark:hover:bg-cyan-500/10"
               >
                 {metaExpanded ? (
                   <>
@@ -184,7 +184,7 @@ export function ProductEditCard({
             className={
               isCyber
                 ? 'inline-flex h-10 items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-50'
-                : 'inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:border-cyan-500/35 dark:bg-cyan-500/10 dark:text-cyan-200'
+                : 'ktit-admin-accent-btn inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:border-cyan-500/35 dark:bg-cyan-500/10 dark:text-cyan-200'
             }
           >
             <Plus className="h-3.5 w-3.5" />

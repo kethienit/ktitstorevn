@@ -1,4 +1,16 @@
 import { PRODUCT_CATEGORIES, type DigitalProduct, type ProductCategoryId } from '../../../data/products';
+import { removeVietnameseTones } from '../../vietqr/lib/vietqrPayload';
+
+/**
+ * Chuẩn hóa tên sản phẩm thành URL slug dùng chung giữa Bảng giá & hộp tìm kiếm Ctrl K.
+ */
+export function toProductSlug(name: string): string {
+  return removeVietnameseTones(name)
+    .toLowerCase()
+    .replace(/[$€£¥]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
 
 export type BrandKind =
   | 'youtube'

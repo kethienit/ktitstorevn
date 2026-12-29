@@ -117,6 +117,70 @@ export function sortMediaItems(
   return list.sort((a, b) => naturalCompare(a.name, b.name));
 }
 
+/**
+ * Bỏ phần đuôi mở rộng ảnh/video phổ biến (VD: "MXC09998.JPG" -> "mxc09998").
+ * Giữ nguyên nếu chuỗi bắt đầu bằng dấu chấm (VD: ".jpg") hoặc không có đuôi hợp lệ.
+ */
+export function stripMediaExtension(name: string): string {
+  const trimmed = name.trim().toLowerCase();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0) return trimmed;
+  const ext = trimmed.slice(dotIdx + 1);
+  if (/^[a-z0-9]{2,5}$/.test(ext)) {
+    return trimmed.slice(0, dotIdx);
+  }
+  return trimmed;
+}
+
+/**
+ * Lọc danh sách ảnh/video theo từ khóa tìm kiếm:
+ * - Ưu tiên khớp nguyên chuỗi (hỗ trợ tên file có dấu cách như "anh cuoi 01").
+ * - Nếu không khớp nguyên chuỗi và có nhiều từ khóa (cách nhau bởi dấu cách, `,`, `;`, xuống dòng),
+ *   tách thành nhiều mã theo logic HOẶC (OR) để hiển thị đồng thời các ảnh khớp.
+ * - Bỏ qua phần đuôi mở rộng khi so khớp để nhập "MXC09998.JPG" vẫn khớp "MXC09998.PNG" / "MXC09998.ARW".
+ */
+export function filterMediaByQuery<T extends { name: string }>(items: T[], rawQuery: string): T[] {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return items;
+
+  const qStem = stripMediaExtension(q);
+  const directMatches = items.filter((item) => {
+    const lower = item.name.toLowerCase();
+    const stem = stripMediaExtension(lower);
+    return lower.includes(q) || (qStem.length > 0 && stem.includes(qStem));
+  });
+
+  if (directMatches.length > 0) {
+    return directMatches;
+  }
+
+  const tokens = Array.from(
+    new Set(
+      q
+        .split(/[\s,;]+/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  );
+
+  if (tokens.length <= 1) {
+    return [];
+  }
+
+  const normalizedTokens = tokens.map((token) => ({
+    raw: token,
+    stem: stripMediaExtension(token),
+  }));
+
+  return items.filter((item) => {
+    const lower = item.name.toLowerCase();
+    const stem = stripMediaExtension(lower);
+    return normalizedTokens.some(
+      (t) => lower.includes(t.raw) || (t.stem.length > 0 && stem.includes(t.stem)),
+    );
+  });
+}
+
 function getCacheKey(folderId: string): string {
   return `${CACHE_PREFIX}${folderId}`;
 }
@@ -169,6 +233,9 @@ export async function fetchDriveFolderContentsUpdate({
   }
 
   const cleanFolderId = folderId.trim();
+  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(cleanFolderId)) {
+    throw new DriveApiError('Folder ID Google Drive không hợp lệ.', 'NOT_FOUND');
+  }
   if (!forceRefresh) {
     const cached = readCache(cleanFolderId);
     if (cached) return cached;

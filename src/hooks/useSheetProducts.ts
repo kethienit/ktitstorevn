@@ -119,9 +119,50 @@ export async function refreshSheetPricing(): Promise<void> {
   return inflight;
 }
 
+let singletonInterval: number | null = null;
+let visibilityBound = false;
+
+function onGlobalVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    const age = state.lastSyncedAt ? Date.now() - state.lastSyncedAt : Infinity;
+    if (age > 20_000) void refreshSheetPricing();
+  }
+}
+
+function startSharedPolling() {
+  if (typeof window === 'undefined') return;
+  if (singletonInterval === null) {
+    singletonInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshSheetPricing();
+      }
+    }, SITE_CONFIG.pricingRefreshIntervalMs);
+  }
+  if (!visibilityBound && typeof document !== 'undefined') {
+    visibilityBound = true;
+    document.addEventListener('visibilitychange', onGlobalVisibilityChange);
+  }
+}
+
+function stopSharedPollingIfIdle() {
+  if (listeners.size > 0) return;
+  if (singletonInterval !== null) {
+    window.clearInterval(singletonInterval);
+    singletonInterval = null;
+  }
+  if (visibilityBound && typeof document !== 'undefined') {
+    visibilityBound = false;
+    document.removeEventListener('visibilitychange', onGlobalVisibilityChange);
+  }
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  startSharedPolling();
+  return () => {
+    listeners.delete(listener);
+    stopSharedPollingIfIdle();
+  };
 }
 
 function getSnapshot() {
@@ -136,25 +177,6 @@ export function useSheetProducts() {
       initialized = true;
       void refreshSheetPricing();
     }
-
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void refreshSheetPricing();
-      }
-    }, SITE_CONFIG.pricingRefreshIntervalMs);
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        const age = state.lastSyncedAt ? Date.now() - state.lastSyncedAt : Infinity;
-        if (age > 20_000) void refreshSheetPricing();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
   }, []);
 
   const refresh = useCallback(() => {

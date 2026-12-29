@@ -140,6 +140,7 @@ export default function AdminPage() {
   const [query, setQuery] = useState('');
 
   const customersLoadedRef = useRef(false);
+  const fetchAllReqIdRef = useRef(0);
   const tokenRef = useRef(session?.token ?? '');
   tokenRef.current = session?.token ?? '';
   const scrollPositionsRef = useRef<Record<AdminSection, number>>({
@@ -266,15 +267,20 @@ export default function AdminPage() {
   const fetchAll = useCallback(async () => {
     const token = tokenRef.current;
     if (!token || !siteConfig.adminApiUrl) return;
+    const reqId = ++fetchAllReqIdRef.current;
     setLoadingList(true);
     setListError(null);
     try {
       const res = await adminListCustomers(siteConfig.adminApiUrl, token);
+      if (reqId !== fetchAllReqIdRef.current) return;
       setRecords(res.items);
     } catch (err) {
+      if (reqId !== fetchAllReqIdRef.current) return;
       handleApiError(err);
     } finally {
-      setLoadingList(false);
+      if (reqId === fetchAllReqIdRef.current) {
+        setLoadingList(false);
+      }
     }
   }, [siteConfig.adminApiUrl, handleApiError]);
 
@@ -627,7 +633,7 @@ export default function AdminPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-night/90">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm">
+            <span className="ktit-admin-badge grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
@@ -714,10 +720,10 @@ export default function AdminPage() {
                     ),
                   };
                 })}
-                containerClassName="ktit-seg-track no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto"
+                containerClassName="ktit-seg-track grid w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto"
                 thumbClassName="is-themed"
                 getButtonClassName={(isSelected) =>
-                  `ktit-seg-btn inline-flex shrink-0 items-center gap-2 px-4 py-2 text-xs${
+                  `ktit-seg-btn inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-xs sm:gap-2 sm:px-4${
                     isSelected ? ' is-selected-text' : ''
                   }`
                 }
@@ -1041,8 +1047,12 @@ export default function AdminPage() {
               </h3>
               <button
                 type="button"
-                onClick={() => setPassModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                disabled={passSaving}
+                onClick={() => {
+                  if (!passSaving) setPassModalOpen(false);
+                }}
+                aria-label="Đóng"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1076,8 +1086,11 @@ export default function AdminPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setPassModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 dark:border-white/10 dark:text-zinc-300"
+                  disabled={passSaving}
+                  onClick={() => {
+                    if (!passSaving) setPassModalOpen(false);
+                  }}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-40 dark:border-white/10 dark:text-zinc-300"
                 >
                   Hủy
                 </button>

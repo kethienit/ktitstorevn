@@ -220,25 +220,37 @@ export function DefaultThemePicker({
       ? 'border-[#EAD8C5] bg-[#FAF3EA] text-[#1F1414] hover:border-[#C81E2B]/50'
       : theme === 'tet-dark'
         ? 'border-[#D4AF37]/30 bg-[#2A1217] text-[#FAF5F0] hover:border-[#F5C451]/60'
-        : theme === 'cyber'
-          ? 'border-white/10 bg-white/[0.04] text-zinc-100 hover:border-sky-400/50'
-          : 'border-slate-200 bg-white text-slate-900 hover:border-blue-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-cyan-400/50';
+        : theme === 'noel-light'
+          ? 'border-[#E2D6C8] bg-[#F6F1EA] text-[#1C1917] hover:border-[#166534]/50'
+          : theme === 'noel-dark'
+            ? 'border-[#A7C4B8]/35 bg-[#162C25] text-[#F8FAFC] hover:border-[#A7C4B8]/65'
+            : theme === 'cyber'
+              ? 'border-white/10 bg-white/[0.04] text-zinc-100 hover:border-sky-400/50'
+              : 'border-slate-200 bg-white text-slate-900 hover:border-blue-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-cyan-400/50';
 
   const popoverCls =
     theme === 'tet-light'
       ? 'border-[#EAD8C3] bg-[#FFFDF9] shadow-xl shadow-[#7C3E20]/12'
       : theme === 'tet-dark'
         ? 'border-[#D4AF37]/35 bg-[#1E0B0F] shadow-2xl shadow-black/80'
-        : 'cyber-panel border-slate-200 bg-white shadow-xl shadow-slate-900/12 dark:border-white/15 dark:bg-zinc-900 dark:shadow-black/60';
+        : theme === 'noel-light'
+          ? 'border-[#E8DFD3] bg-[#FFFDFA] shadow-xl shadow-[#57401E]/12'
+          : theme === 'noel-dark'
+            ? 'border-[#A7C4B8]/35 bg-[#10201A] shadow-2xl shadow-black/75'
+            : 'cyber-panel border-slate-200 bg-white shadow-xl shadow-slate-900/12 dark:border-white/15 dark:bg-zinc-900 dark:shadow-black/60';
 
   const highlightBgCls =
     theme === 'tet-light'
       ? 'bg-[#F3E4D2] ring-1 ring-[#E4CCA8]/70'
       : theme === 'tet-dark'
         ? 'bg-[#D4AF37]/[0.16] ring-1 ring-[#D4AF37]/30'
-        : theme === 'cyber'
-          ? 'bg-sky-400/[0.15] ring-1 ring-sky-400/25'
-          : 'bg-slate-200/75 dark:bg-white/[0.09]';
+        : theme === 'noel-light'
+          ? 'bg-[#EFE7DC] ring-1 ring-[#E2D6C8]'
+          : theme === 'noel-dark'
+            ? 'bg-[#A7C4B8]/[0.12] ring-1 ring-[#A7C4B8]/25'
+            : theme === 'cyber'
+              ? 'bg-sky-400/[0.15] ring-1 ring-sky-400/25'
+              : 'bg-slate-200/75 dark:bg-white/[0.09]';
 
   const getIconBoxCls = (val: DefaultThemeSetting) => {
     if (val === 'cyber') return 'bg-sky-500/15 text-sky-400';
@@ -334,7 +346,7 @@ export function DefaultThemePicker({
         <div
           ref={listRef}
           onPointerLeave={() => markItem(-1)}
-          className="relative max-h-[340px] overflow-y-auto p-1.5"
+          className="relative max-h-[min(420px,62dvh)] overflow-y-auto p-1.5"
         >
           {/* Thanh highlight trượt lò xo */}
           <span
@@ -358,7 +370,11 @@ export function DefaultThemePicker({
                         ? 'border-[#EFE0D0]'
                         : theme === 'tet-dark'
                           ? 'border-[#D4AF37]/20'
-                          : 'border-slate-100 dark:border-white/10'
+                          : theme === 'noel-light'
+                            ? 'border-[#E8DFD3]'
+                            : theme === 'noel-dark'
+                              ? 'border-[#A7C4B8]/20'
+                              : 'border-slate-100 dark:border-white/10'
                     }`
                   : 'relative z-[1]'
               }
@@ -369,7 +385,11 @@ export function DefaultThemePicker({
                     ? 'text-[#9A7B69]'
                     : theme === 'tet-dark'
                       ? 'text-[#B5A0A4]'
-                      : 'text-slate-400'
+                      : theme === 'noel-light'
+                        ? 'text-[#8A817A]'
+                        : theme === 'noel-dark'
+                          ? 'text-[#8CA69C]'
+                          : 'text-slate-400'
                 }`}
               >
                 {group.heading}
@@ -409,7 +429,11 @@ export function DefaultThemePicker({
                             ? 'text-[#2B1D1A]'
                             : theme === 'tet-dark'
                               ? 'text-[#EFE4E6]'
-                              : 'text-slate-700 dark:text-slate-200'
+                              : theme === 'noel-light'
+                                ? 'text-[#292524]'
+                                : theme === 'noel-dark'
+                                  ? 'text-[#E2ECE8]'
+                                  : 'text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2.5">

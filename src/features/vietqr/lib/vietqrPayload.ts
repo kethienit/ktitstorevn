@@ -22,12 +22,35 @@ export function sanitizeAccountNo(raw: string): string {
     .slice(0, 19);
 }
 
+const MAX_VIETQR_AMOUNT = 9_999_999_999_999; // Tag 54 EMVCo tối đa 13 chữ số
+const MAX_MEMO_UTF8_BYTES = 91; // Tag 62 = "08" + 2 digits + memo -> tổng <= 99 bytes chuẩn EMVCo
+
 /**
- * Chuẩn hóa nội dung chuyển khoản: tối đa 50 ký tự để tránh bị cắt trên app ngân hàng.
+ * Cắt chuỗi theo số ký tự tối đa VÀ giới hạn byte UTF-8 (không cắt ngang ký tự multi-byte).
+ */
+function truncateByUtf8Bytes(str: string, maxChars: number, maxBytes: number): string {
+  const encoder = new TextEncoder();
+  let out = '';
+  let usedBytes = 0;
+  let usedChars = 0;
+  for (const ch of str) {
+    if (usedChars >= maxChars) break;
+    const chBytes = encoder.encode(ch).length;
+    if (usedBytes + chBytes > maxBytes) break;
+    out += ch;
+    usedBytes += chBytes;
+    usedChars += 1;
+  }
+  return out.trim();
+}
+
+/**
+ * Chuẩn hóa nội dung chuyển khoản: tối đa 50 ký tự và <= 91 bytes UTF-8
+ * để đảm bảo Tag 62 luôn <= 99 bytes theo đặc tả EMVCo (kể cả khi giữ dấu tiếng Việt).
  */
 export function sanitizeMemo(raw: string, stripDiacritics = true): string {
   const cleaned = stripDiacritics ? removeVietnameseTones(raw) : raw.replace(/\s+/g, ' ').trim();
-  return cleaned.slice(0, 50);
+  return truncateByUtf8Bytes(cleaned, 50, MAX_MEMO_UTF8_BYTES);
 }
 
 /**
@@ -76,7 +99,9 @@ export function buildVietQrPayload(params: VietQrParams): string {
   const acc = sanitizeAccountNo(params.accountNo);
   if (bin.length !== 6 || acc.length < 3) return '';
 
-  const amountInt = params.amount && Number.isFinite(params.amount) && params.amount > 0 ? Math.round(params.amount) : 0;
+  const rawAmount =
+    params.amount && Number.isFinite(params.amount) && params.amount > 0 ? Math.round(params.amount) : 0;
+  const amountInt = Math.min(rawAmount, MAX_VIETQR_AMOUNT);
   const memo = params.memo ? sanitizeMemo(params.memo, params.stripDiacritics ?? true) : '';
 
   // Tag 38: Merchant Account Information (NAPAS VietQR)

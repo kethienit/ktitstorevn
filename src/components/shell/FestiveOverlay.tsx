@@ -127,11 +127,13 @@ function FallingPetalsCanvas({ isDark }: { isDark: boolean }) {
 
     const handleVisibility = () => {
       paused = document.hidden;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       if (!paused) {
         lastTime = performance.now();
         rafId = window.requestAnimationFrame(tick);
-      } else if (rafId) {
-        window.cancelAnimationFrame(rafId);
       }
     };
 
@@ -164,7 +166,7 @@ function FallingPetalsCanvas({ isDark }: { isDark: boolean }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-20 select-none"
+      className="pointer-events-none fixed inset-0 z-[6] select-none"
     />
   );
 }
@@ -505,11 +507,13 @@ function FallingSnowCanvas({ isDark }: { isDark: boolean }) {
 
     const handleVisibility = () => {
       paused = document.hidden;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       if (!paused) {
         lastTime = performance.now();
         rafId = window.requestAnimationFrame(tick);
-      } else if (rafId) {
-        window.cancelAnimationFrame(rafId);
       }
     };
 
@@ -542,7 +546,7 @@ function FallingSnowCanvas({ isDark }: { isDark: boolean }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-20 select-none"
+      className="pointer-events-none fixed inset-0 z-[6] select-none"
     />
   );
 }

@@ -19,7 +19,7 @@ export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !password) return;
+    if (loading || !username.trim() || !password) return;
     onSubmit(username.trim(), password);
   };
 
@@ -31,7 +31,7 @@ export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit
 
       <div className="cyber-pricing-card w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl dark:border-gray-800 dark:bg-gray-900">
         <div className="flex flex-col items-center text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-600/25">
+          <span className="ktit-admin-badge grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-600/25">
             <ShieldCheck className="h-7 w-7" />
           </span>
           <h1 className="mt-4 text-xl font-extrabold text-slate-900 dark:text-white">
@@ -112,7 +112,7 @@ export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit
           <button
             type="submit"
             disabled={loading || !hasApiUrl}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:from-blue-500 hover:to-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ktit-admin-primary-btn flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:from-blue-500 hover:to-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogIn className="h-4 w-4" />
             {loading ? 'Đang xác thực...' : 'Đăng nhập Quản trị'}

@@ -5,6 +5,7 @@ import {
   crc16CcittFalse,
   removeVietnameseTones,
   sanitizeAccountNo,
+  sanitizeMemo,
 } from './vietqrPayload';
 
 describe('vietqrPayload (EMVCo / NAPAS 247)', () => {
@@ -50,12 +51,54 @@ describe('vietqrPayload (EMVCo / NAPAS 247)', () => {
     expect(qr).toContain('0109KETHIENIT');
   });
 
-  it('danh bạ ngân hàng có mã BIN 6 số hợp lệ và tra cứu được các ngân hàng lớn', () => {
-    expect(BANKS.length).toBeGreaterThanOrEqual(45);
+  it('cắt memo giữ dấu tiếng Việt an toàn <= 91 bytes để Tag 62 luôn <= 99 bytes chuẩn EMVCo (#5)', () => {
+    const longVietnamese = 'Nguyễn Thị Hồng Nhung chuyển khoản tiền điện nước tháng mười hai năm 2026';
+    const memo = sanitizeMemo(longVietnamese, false);
+    const memoBytes = new TextEncoder().encode(memo).length;
+    expect(memo.length).toBeLessThanOrEqual(50);
+    expect(memoBytes).toBeLessThanOrEqual(91);
+
+    // Trường hợp toàn ký tự 3-byte UTF-8 (VD: 50 chữ "ệ" = 150 bytes nếu không cắt theo byte)
+    const heavyUtf8 = 'ệ'.repeat(50);
+    const safeHeavy = sanitizeMemo(heavyUtf8, false);
+    const heavyBytes = new TextEncoder().encode(safeHeavy).length;
+    expect(heavyBytes).toBeLessThanOrEqual(91);
+
+    const qr = buildVietQrPayload({
+      bankBin: '970418',
+      accountNo: '8893911905',
+      amount: 120_000,
+      memo: heavyUtf8,
+      stripDiacritics: false,
+    });
+    // Tag 62 có độ dài 2 chữ số (<= 99 bytes), theo sau ngay bằng sub-tag 08 + 2 chữ số
+    const tag62Match = qr.match(/62(\d{2})08(\d{2})/);
+    expect(tag62Match).not.toBeNull();
+    expect(Number(tag62Match![1])).toBeLessThanOrEqual(99);
+    expect(Number(tag62Match![2])).toBe(heavyBytes);
+    expect(qr.slice(-4)).toBe(crc16CcittFalse(qr.slice(0, -4)));
+  });
+
+  it('giới hạn số tiền tối đa 13 chữ số chuẩn Tag 54 EMVCo (#5)', () => {
+    const qr = buildVietQrPayload({
+      bankBin: '970418',
+      accountNo: '8893911905',
+      amount: 1e21,
+    });
+    expect(qr).toContain('54139999999999999');
+    expect(qr).not.toContain('e+');
+    expect(qr.slice(-4)).toBe(crc16CcittFalse(qr.slice(0, -4)));
+  });
+
+  it('danh bạ ngân hàng có mã BIN 6 số hợp lệ và tra cứu được các ngân hàng, ví điện tử lớn', () => {
+    expect(BANKS.length).toBeGreaterThanOrEqual(58);
     for (const b of BANKS) {
       expect(b.bin).toMatch(/^\d{6}$/);
     }
     expect(findBank('BIDV')?.bin).toBe('970418');
     expect(findBank('970436')?.code).toBe('VCB');
+    expect(findBank('MOMO')?.bin).toBe('971025');
+    expect(findBank('ZALOPAY')?.bin).toBe('971101');
+    expect(findBank('VIKKI')?.bin).toBe('970406');
   });
 });

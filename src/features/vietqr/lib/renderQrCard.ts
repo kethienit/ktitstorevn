@@ -89,21 +89,35 @@ function drawCenterVietQrIcon(
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 2): string[] {
-  const words = text.split(' ');
+  const words = text.split(' ').filter(Boolean);
   const lines: string[] = [];
   let current = '';
-  for (const w of words) {
+  let truncated = false;
+
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
     const test = current ? `${current} ${w}` : w;
     if (ctx.measureText(test).width <= maxWidth) {
       current = test;
-    } else {
+    } else if (lines.length < maxLines - 1) {
       if (current) lines.push(current);
       current = w;
-      if (lines.length === maxLines - 1) break;
+    } else {
+      truncated = true;
+      break;
     }
   }
   if (current) lines.push(current);
-  return lines.slice(0, maxLines);
+
+  const result = lines.slice(0, maxLines);
+  if (truncated && result.length > 0) {
+    let last = result[result.length - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) {
+      last = last.slice(0, -1).trimEnd();
+    }
+    result[result.length - 1] = `${last}…`;
+  }
+  return result;
 }
 
 /**
@@ -158,6 +172,7 @@ export async function renderQrCardToCanvas(opts: RenderQrCardOptions): Promise<H
 
   const width = 1600;
   const cleanName = accountName ? removeVietnameseTones(accountName).toUpperCase() : '';
+  const accountLine = cleanName ? `${accountNo} - ${cleanName}` : accountNo;
   const hasAmount = amount > 0;
   const hasMemo = memo.trim().length > 0;
 
@@ -171,8 +186,7 @@ export async function renderQrCardToCanvas(opts: RenderQrCardOptions): Promise<H
     if (hasMemo) memoLines = wrapLines(mctx, `ND: ${memo}`, width - 320, 2);
 
     infoBoxHeight = 88;
-    if (cleanName) infoBoxHeight += 76;
-    infoBoxHeight += 90; // STK
+    infoBoxHeight += 90; // Dòng STK - Chủ tài khoản
     if (hasAmount) infoBoxHeight += 96;
     if (memoLines.length > 0) infoBoxHeight += memoLines.length * 60 + 20;
   }
@@ -282,20 +296,20 @@ export async function renderQrCardToCanvas(opts: RenderQrCardOptions): Promise<H
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    let curY = boxY + 46;
+    let curY = boxY + 44;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    if (cleanName) {
-      ctx.font = '700 50px "Be Vietnam Pro", system-ui, sans-serif';
-      ctx.fillStyle = '#334155';
-      ctx.fillText(cleanName, width / 2, curY + 26);
-      curY += 76;
+    // Tự co nhẹ cỡ chữ nếu STK + Tên chủ tài khoản dài để luôn nằm gọn trên 1 dòng
+    let accountFontSize = cleanName ? 58 : 68;
+    const maxAccountWidth = boxW - 80;
+    ctx.font = `800 ${accountFontSize}px "Be Vietnam Pro", system-ui, sans-serif`;
+    while (accountFontSize > 36 && ctx.measureText(accountLine).width > maxAccountWidth) {
+      accountFontSize -= 2;
+      ctx.font = `800 ${accountFontSize}px "Be Vietnam Pro", system-ui, sans-serif`;
     }
-
-    ctx.font = '800 68px "Be Vietnam Pro", system-ui, sans-serif';
     ctx.fillStyle = '#0F172A';
-    ctx.fillText(accountNo, width / 2, curY + 34);
+    ctx.fillText(accountLine, width / 2, curY + 45);
     curY += 90;
 
     if (hasAmount) {

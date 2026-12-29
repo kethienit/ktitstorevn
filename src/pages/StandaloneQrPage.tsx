@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BANKS, findBank } from '../features/vietqr/data/banks';
 import { renderQrCardToCanvas, type QrTemplate } from '../features/vietqr/lib/renderQrCard';
 import { buildVietQrPayload, sanitizeAccountNo } from '../features/vietqr/lib/vietqrPayload';
+import { useNoIndex } from '../hooks/useNoIndex';
 import { onlyDigits } from '../lib/format';
 
 /**
@@ -11,6 +12,7 @@ import { onlyDigits } from '../lib/format';
  * /tao-ma-vietqr?bank=TCB&account=8893911905&name=VO-KE-THIEN
  */
 export default function StandaloneQrPage() {
+  useNoIndex(true);
   const [searchParams] = useSearchParams();
   const [dataUrl, setDataUrl] = useState<string>('');
 

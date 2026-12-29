@@ -42,10 +42,10 @@ export function ResultSummaryCard({ mode, result, vatRate, tierCount, onCrossChe
             {isMoney ? 'Số điện ước tính' : 'Tiền điện phải trả (gồm VAT)'}
           </h2>
           <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+            className="ktit-tier-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
             style={{ background: `${color}1A`, color }}
           >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+            <span className="ktit-tier-dot h-1.5 w-1.5 rounded-full" style={{ background: color }} />
             Đang ở Bậc {result.currentTier}/{tierCount}
           </span>
         </div>

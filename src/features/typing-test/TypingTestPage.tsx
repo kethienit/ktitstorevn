@@ -74,6 +74,7 @@ export default function TypingTestPage() {
   const activeWordRef = useRef<HTMLSpanElement>(null);
   const [scrollY, setScrollY] = useState(0);
   const startTimeRef = useRef<number | null>(null);
+  const tabArmedTimerRef = useRef<number | null>(null);
   const latestStateRef = useRef({ words, committed, activeInput });
   latestStateRef.current = { words, committed, activeInput };
 
@@ -172,23 +173,53 @@ export default function TypingTestPage() {
     }
   }, [wordIdx]);
 
-  // Phím tắt Esc hoặc Tab -> Enter để chơi lại nhanh
+  // Phím tắt Esc hoặc Tab -> Enter để chơi lại nhanh (bỏ qua khi có modal/Ctrl K mở hoặc focus ngoài vùng gõ)
   useEffect(() => {
     const onGlobalKey = (e: globalThis.KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isExternalField =
+        target &&
+        target !== inputRef.current &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isExternalField) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         resetTest();
       } else if (e.key === 'Tab') {
+        const insideTypingArea =
+          target === inputRef.current ||
+          target === document.body ||
+          target === document.documentElement;
+        if (!insideTypingArea) return;
         e.preventDefault();
         setTabArmed(true);
-        window.setTimeout(() => setTabArmed(false), 1500);
+        if (tabArmedTimerRef.current !== null) {
+          window.clearTimeout(tabArmedTimerRef.current);
+        }
+        tabArmedTimerRef.current = window.setTimeout(() => {
+          setTabArmed(false);
+          tabArmedTimerRef.current = null;
+        }, 1500);
       } else if (e.key === 'Enter' && tabArmed) {
         e.preventDefault();
         resetTest();
       }
     };
     window.addEventListener('keydown', onGlobalKey);
-    return () => window.removeEventListener('keydown', onGlobalKey);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKey);
+      if (tabArmedTimerRef.current !== null) {
+        window.clearTimeout(tabArmedTimerRef.current);
+        tabArmedTimerRef.current = null;
+      }
+    };
   }, [tabArmed, resetTest]);
 
   const handleInputChange = (val: string) => {

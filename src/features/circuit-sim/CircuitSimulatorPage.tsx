@@ -154,10 +154,11 @@ export default function CircuitSimulatorPage() {
     }
   }, [doc]);
 
-  // Vòng lặp mô phỏng thời gian thực (ổn định 30Hz physics, 60fps scope)
+  // Vòng lặp mô phỏng thời gian thực (ổn định 30Hz physics, tự tạm dừng khi ẩn tab)
   useEffect(() => {
     if (!isRunning) return;
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       runSingleStep(0.033);
     }, 33);
     return () => window.clearInterval(timer);
@@ -624,7 +625,7 @@ export default function CircuitSimulatorPage() {
         </aside>
 
         {/* Center Schematic Canvas */}
-        <main className="relative min-h-[340px] flex-1">
+        <section className="relative min-h-[340px] flex-1" aria-label="Bản vẽ mạch điện">
           <SchematicCanvas
             doc={doc}
             analogResult={analogResult}
@@ -645,7 +646,7 @@ export default function CircuitSimulatorPage() {
             onAddWire={handleAddWire}
             onDropNewComponent={(type, x, y) => handleAddComponent(type, x, y)}
           />
-        </main>
+        </section>
 
         {/* Right Inspector */}
         <aside className="shrink-0 border-t border-slate-200 bg-white lg:w-64 lg:border-t-0 lg:border-l dark:border-slate-800 dark:bg-slate-950">

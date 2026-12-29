@@ -113,6 +113,7 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
 
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [panelOffsetX, setPanelOffsetX] = useState(0);
   const [hlStyle, setHlStyle] = useState<{ y: number; h: number; instant: boolean }>({
     y: 6,
     h: 44,
@@ -238,6 +239,34 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
     }
   };
 
+  useEffect(() => {
+    if (!open) {
+      setPanelOffsetX(0);
+      return;
+    }
+    const clampPanel = () => {
+      const wrap = wrapRef.current;
+      const panel = panelRef.current;
+      if (!wrap || !panel) return;
+      const vw = window.innerWidth;
+      const pad = 12;
+      const wrapRect = wrap.getBoundingClientRect();
+      const panelWidth = Math.min(panel.offsetWidth || (isAdminMode ? 288 : 256), vw - pad * 2);
+      // Mặc định panel neo right-0 so với wrap -> left tự nhiên = wrapRect.right - panelWidth
+      const naturalLeft = wrapRect.right - panelWidth;
+      let shift = 0;
+      if (naturalLeft < pad) {
+        shift = pad - naturalLeft;
+      } else if (naturalLeft + panelWidth > vw - pad) {
+        shift = vw - pad - (naturalLeft + panelWidth);
+      }
+      setPanelOffsetX(Math.round(shift));
+    };
+    clampPanel();
+    window.addEventListener('resize', clampPanel);
+    return () => window.removeEventListener('resize', clampPanel);
+  }, [open, isAdminMode]);
+
   const current = ALL_OPTIONS.find((o) => o.id === theme) ?? ALL_OPTIONS[0];
   const CurrentIcon = current.icon;
   const isNoelTheme = theme === 'noel-light' || theme === 'noel-dark';
@@ -351,7 +380,8 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
         aria-hidden={!open}
         onKeyDown={handlePanelKeyDown}
         onPointerLeave={() => markItem(-1)}
-        className={`ktit-tm-panel absolute right-0 top-full z-50 mt-2 ${
+        style={panelOffsetX ? { right: `${-panelOffsetX}px` } : undefined}
+        className={`ktit-tm-panel absolute right-0 top-full z-50 mt-2 max-w-[calc(100vw-24px)] ${
           isAdminMode ? 'w-72' : 'w-64'
         } overflow-hidden rounded-2xl border p-1.5 ${popoverClass}${
           activeIdx >= 0 ? ' is-hl' : ''
@@ -420,6 +450,7 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                     type="button"
                     role="menuitemradio"
                     aria-checked={active}
+                    aria-label={`${opt.label} — ${opt.desc}`}
                     tabIndex={open ? 0 : -1}
                     style={{ '--i': idx } as CSSProperties}
                     onPointerEnter={() => markItem(idx)}

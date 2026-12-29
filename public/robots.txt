@@ -1,2 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /admin-panel
+Disallow: /bang-gia-update
+Disallow: /drive-gallery-update
+Disallow: /album/

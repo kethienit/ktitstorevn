@@ -113,6 +113,7 @@ export function PricingEditorSection({
   tokenRef.current = token;
   const hasLoadedRef = useRef(false);
   const lastRefreshSeqRef = useRef(refreshSeq);
+  const fetchReqIdRef = useRef(0);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -121,21 +122,24 @@ export function PricingEditorSection({
   const fetchPricing = useCallback(
     async (silent = false) => {
       if (!apiUrl) return;
+      const reqId = ++fetchReqIdRef.current;
       if (!silent) setLoading(true);
       setError(null);
       try {
         const res = await adminPriceList(apiUrl, tokenRef.current);
+        if (reqId !== fetchReqIdRef.current) return;
         setRows(res.rows);
         setLogs(res.logs);
         setSyncedAt(res.syncedAt);
       } catch (err) {
+        if (reqId !== fetchReqIdRef.current) return;
         if (!silent) {
           const msg = err instanceof Error ? err.message : 'Không tải được bảng giá từ Sheet.';
           setError(msg);
           onApiError(err);
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (!silent && reqId === fetchReqIdRef.current) setLoading(false);
       }
     },
     [apiUrl, onApiError],
@@ -466,7 +470,7 @@ export function PricingEditorSection({
           onClick={() => setFilterMode('all')}
           className={`rounded-2xl border p-3.5 text-left transition ${
             filterMode === 'all'
-              ? 'border-blue-400 bg-blue-50/70 dark:border-cyan-400/50 dark:bg-cyan-500/10'
+              ? 'ktit-admin-kpi-active border-blue-400 bg-blue-50/70 dark:border-cyan-400/50 dark:bg-cyan-500/10'
               : 'border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[0.03]'
           }`}
         >

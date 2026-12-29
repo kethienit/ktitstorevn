@@ -200,6 +200,8 @@ export function ConfigEditorSection({
   tokenRef.current = token;
   const hasLoadedRef = useRef(false);
   const lastRefreshSeqRef = useRef(refreshSeq);
+  const fetchReqIdRef = useRef(0);
+  const pendingCountRef = useRef(0);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -237,18 +239,23 @@ export function ConfigEditorSection({
 
   const fetchConfig = useCallback(async () => {
     if (!apiUrl) return;
+    const reqId = ++fetchReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await adminConfigList(apiUrl, tokenRef.current);
+      if (reqId !== fetchReqIdRef.current) return;
       setItems(res.items);
       setSyncedAt(res.syncedAt);
     } catch (err) {
+      if (reqId !== fetchReqIdRef.current) return;
       const msg = err instanceof Error ? err.message : 'Không tải được tab Config từ Sheet.';
       setError(msg);
       onApiError(err);
     } finally {
-      setLoading(false);
+      if (reqId === fetchReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [apiUrl, onApiError]);
 
@@ -326,8 +333,21 @@ export function ConfigEditorSection({
     return out;
   }, [items, drafts]);
 
+  pendingCountRef.current = pendingUpdates.length;
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (pendingCountRef.current > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
   const handleSave = async () => {
-    if (pendingUpdates.length === 0) return;
+    if (saving || pendingUpdates.length === 0) return;
     setSaving(true);
     setError(null);
     try {
@@ -537,7 +557,17 @@ export function ConfigEditorSection({
           <button
             type="button"
             disabled={loading || saving}
-            onClick={() => void fetchConfig()}
+            onClick={() => {
+              if (
+                pendingUpdates.length > 0 &&
+                !window.confirm(
+                  `Bạn đang có ${pendingUpdates.length} mục cấu hình chưa lưu. Tải lại từ Sheet sẽ giữ các ô đang sửa trừ khi bạn bấm Hủy. Tiếp tục tải lại?`,
+                )
+              ) {
+                return;
+              }
+              void fetchConfig();
+            }}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-blue-400 hover:text-blue-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:border-cyan-400/50 dark:hover:text-cyan-300"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -584,7 +614,7 @@ export function ConfigEditorSection({
                 }
               >
                 <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-white/10">
-                  <Icon className="h-4 w-4 text-blue-600 dark:text-cyan-400" />
+                  <Icon className="ktit-admin-accent-icon h-4 w-4 text-blue-600 dark:text-cyan-400" />
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                     {group.title}
                   </h3>

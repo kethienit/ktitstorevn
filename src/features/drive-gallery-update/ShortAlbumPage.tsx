@@ -2,6 +2,7 @@ import { Images } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SITE_CONFIG } from '../../data/siteConfig';
+import { useNoIndex } from '../../hooks/useNoIndex';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import DriveGalleryUpdatePage from './DriveGalleryUpdatePage';
 import {
@@ -10,6 +11,7 @@ import {
 } from './lib/albumShortLinks';
 
 export default function ShortAlbumPage() {
+  useNoIndex(true);
   const location = useLocation();
   const { siteConfig } = useRemoteConfig();
 

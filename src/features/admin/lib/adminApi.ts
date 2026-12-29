@@ -52,6 +52,18 @@ function parseJsonResponse<T extends ApiResponseBase>(rawText: string): T {
  * 2. Tự động fallback sang gọi trực tiếp Simple Request (không custom headers, body chuỗi thuần)
  *    nếu triển khai trên static hosting thuần không có /api/admin-proxy.
  */
+const APPS_SCRIPT_TIMEOUT_MS = 25_000;
+
+async function fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), APPS_SCRIPT_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function postAppsScript<T extends ApiResponseBase>(
   apiUrl: string,
   payload: Record<string, unknown>,
@@ -64,9 +76,9 @@ export async function postAppsScript<T extends ApiResponseBase>(
     );
   }
 
-  // Bước 1: Thử gọi qua Same-Origin Proxy (/api/admin-proxy)
+  // Bước 1: Thử gọi qua Same-Origin Proxy (/api/admin-proxy) với timeout 25s
   try {
-    const proxyRes = await fetch('/api/admin-proxy', {
+    const proxyRes = await fetchWithTimeout('/api/admin-proxy', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -81,7 +93,6 @@ export async function postAppsScript<T extends ApiResponseBase>(
     if (proxyRes.status !== 404 && contentType.includes('application/json')) {
       const rawText = await proxyRes.text();
       if (!proxyRes.ok && proxyRes.status >= 500) {
-        // Nếu proxy lỗi mạng tạm thời thì thử tiếp direct fetch bên dưới hoặc parse lỗi JSON
         let parsedErr: ApiResponseBase | null = null;
         try {
           parsedErr = JSON.parse(rawText) as ApiResponseBase;
@@ -99,19 +110,31 @@ export async function postAppsScript<T extends ApiResponseBase>(
     if (err instanceof AdminApiError) {
       throw err;
     }
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new AdminApiError(
+        'Kết nối Apps Script quá thời gian chờ (25 giây). Vui lòng thử lại.',
+        'TIMEOUT',
+      );
+    }
     // Nếu /api/admin-proxy không tồn tại (static host), chuyển sang gọi trực tiếp bên dưới
   }
 
-  // Bước 2: Fallback gọi trực tiếp chuẩn Simple Request (không truyền object headers để trình duyệt tự xử lý 302 sạch nhất)
+  // Bước 2: Fallback gọi trực tiếp chuẩn Simple Request (timeout 25s)
   let res: Response;
   try {
-    res = await fetch(cleanUrl, {
+    res = await fetchWithTimeout(cleanUrl, {
       method: 'POST',
       redirect: 'follow',
       credentials: 'omit',
       body: JSON.stringify(payload),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new AdminApiError(
+        'Kết nối Apps Script quá thời gian chờ (25 giây). Vui lòng thử lại.',
+        'TIMEOUT',
+      );
+    }
     throw new AdminApiError(
       'Không kết nối được tới Apps Script (CORS / Mạng). Hãy kiểm tra URL kết thúc bằng /exec và quyền Web App là "Anyone".',
     );

@@ -77,6 +77,7 @@ export function VaultSection({
   tokenRef.current = token;
   const hasLoadedRef = useRef(false);
   const lastRefreshSeqRef = useRef(refreshSeq);
+  const fetchReqIdRef = useRef(0);
 
   // Đồng hồ TOTP 1 giây chỉ chạy khi tab đang hiển thị (tránh re-render thừa khi ẩn)
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -97,17 +98,22 @@ export function VaultSection({
   const fetchVault = useCallback(async () => {
     const activeToken = tokenRef.current;
     if (!apiUrl || !activeToken) return;
+    const reqId = ++fetchReqIdRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await vaultListAccounts(apiUrl, activeToken);
+      if (reqId !== fetchReqIdRef.current) return;
       setRecords(res.items);
     } catch (err) {
+      if (reqId !== fetchReqIdRef.current) return;
       const msg = err instanceof Error ? err.message : 'Không tải được Kho tài khoản gốc.';
       setError(msg);
       onApiError(err);
     } finally {
-      setLoading(false);
+      if (reqId === fetchReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [apiUrl, onApiError]);
 

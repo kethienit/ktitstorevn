@@ -2,6 +2,8 @@ import { Check, Copy, Download, MessageCircle, ShoppingBag, Trash2, X } from 'lu
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DigitalProduct } from '../../../data/products';
 import { SITE_CONFIG } from '../../../data/siteConfig';
+import { useBackdropClose } from '../../../hooks/useBackdropClose';
+import { copyTextWithFallback } from '../../../lib/clipboard';
 import { formatInt } from '../../../lib/format';
 import { BANKS, findBank } from '../../vietqr/data/banks';
 import { renderQrCardToCanvas } from '../../vietqr/lib/renderQrCard';
@@ -37,6 +39,7 @@ export function ComboQrModal({
   const [dataUrl, setDataUrl] = useState<string>('');
   const [copiedField, setCopiedField] = useState<'account' | 'memo' | 'order' | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const backdrop = useBackdropClose(onClose);
 
   const totalAmount = useMemo(
     () => items.reduce((sum, p) => sum + (p.price !== null && p.price > 0 ? p.price : 0), 0),
@@ -129,18 +132,7 @@ export function ComboQrModal({
   }, [qrInfo, items.length]);
 
   const handleCopy = async (text: string, field: 'account' | 'memo' | 'order') => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    await copyTextWithFallback(text);
     setCopiedField(field);
     if (field === 'order') {
       onCopyComboOrder(text);
@@ -166,7 +158,8 @@ export function ComboQrModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label="Thanh toán giỏ hàng"

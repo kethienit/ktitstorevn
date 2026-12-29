@@ -2,6 +2,8 @@ import { Check, Copy, Download, MessageCircle, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DigitalProduct } from '../../../data/products';
 import { SITE_CONFIG } from '../../../data/siteConfig';
+import { useBackdropClose } from '../../../hooks/useBackdropClose';
+import { copyTextWithFallback } from '../../../lib/clipboard';
 import { formatInt } from '../../../lib/format';
 import { BANKS, findBank } from '../../vietqr/data/banks';
 import { renderQrCardToCanvas } from '../../vietqr/lib/renderQrCard';
@@ -48,6 +50,7 @@ export function PricingQrModal({
   const [dataUrl, setDataUrl] = useState<string>('');
   const [copiedField, setCopiedField] = useState<'account' | 'memo' | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const backdrop = useBackdropClose(onClose);
 
   useEffect(() => {
     setActiveProduct(product);
@@ -135,18 +138,7 @@ export function PricingQrModal({
   }, [qrInfo]);
 
   const handleCopy = async (text: string, field: 'account' | 'memo') => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
+    await copyTextWithFallback(text);
     setCopiedField(field);
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
@@ -173,7 +165,8 @@ export function PricingQrModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label={`Mã VietQR thanh toán ${activeProduct.name}`}
@@ -182,7 +175,6 @@ export function PricingQrModal({
         className={`cyber-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl dark:bg-zinc-900 ${
           isCyber ? tone.cyberLifetimeCard : tone.lightLifetimeCard
         }`}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Dải màu thương hiệu mảnh trên cùng */}
         <div className={`h-1 w-full shrink-0 bg-gradient-to-r ${brand.bgGradient}`} />

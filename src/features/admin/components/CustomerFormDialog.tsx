@@ -1,5 +1,5 @@
 import { Sparkles, UserPlus, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import {
   computeExpireDateFromBuyDate,
@@ -96,16 +96,28 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
 
   const backdrop = useBackdropClose(onClose, saving);
 
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose, saving]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onMouseDown={backdrop.onMouseDown}
       onClick={backdrop.onClick}
+      role="dialog"
+      aria-modal="true"
     >
-      <div
-        className="cyber-pricing-card w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="cyber-pricing-card w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-blue-600 dark:text-cyan-400" />
@@ -116,8 +128,12 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            disabled={saving}
+            onClick={() => {
+              if (!saving) onClose();
+            }}
+            aria-label="Đóng"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>

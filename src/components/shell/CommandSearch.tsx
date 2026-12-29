@@ -10,7 +10,9 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PRODUCT_CATEGORIES, type DigitalProduct } from '../../data/products';
+import { toProductSlug } from '../../features/pricing/lib/pricingGroups';
 import { removeVietnameseTones } from '../../features/vietqr/lib/vietqrPayload';
+import { useBackdropClose } from '../../hooks/useBackdropClose';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useSheetProducts } from '../../hooks/useSheetProducts';
 import { formatInt } from '../../lib/format';
@@ -25,24 +27,20 @@ type SearchEntry =
   | { kind: 'tool'; id: string; tool: ResolvedTool; clickable: boolean }
   | { kind: 'product'; id: string; product: DigitalProduct; slug: string };
 
-function toProductSlug(name: string): string {
-  return removeVietnameseTones(name)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 /**
- * Tô đậm đoạn khớp từ khóa an toàn tuyệt đối (không dùng RegExp nên không lỗi với (, [, +, .):
- * - Chuẩn hóa từng ký tự về dạng không dấu + ánh xạ ngược chính xác về vị trí gốc trong `text`
- * - Hoạt động chuẩn khi gõ cả có dấu, không dấu, Telex/VNI và ký tự đặc biệt.
+ * Tính vị trí [startPos, endPos) khớp từ khóa trên chuỗi gốc `text` (không dùng RegExp):
+ * - Chuẩn hóa từng ký tự về dạng không dấu, đồng thời GIỮ khoảng trắng (gộp nhiều khoảng trắng liên tiếp thành 1)
+ * - Hoạt động chuẩn khi gõ cả 1 từ lẫn nhiều từ (có dấu, không dấu, ký tự đặc biệt regex).
  */
-function renderHighlighted(text: string, rawQuery: string): ReactNode {
+export function findHighlightRange(
+  text: string,
+  rawQuery: string,
+): { nfcText: string; startPos: number; endPos: number } | null {
   const qTrim = rawQuery.trim();
-  if (!qTrim) return text;
+  if (!qTrim) return null;
 
   const qNorm = removeVietnameseTones(qTrim.normalize('NFC')).toLowerCase();
-  if (!qNorm) return text;
+  if (!qNorm) return null;
 
   const nfcText = text.normalize('NFC');
   let normStr = '';
@@ -53,6 +51,17 @@ function renderHighlighted(text: string, rawQuery: string): ReactNode {
     const cp = nfcText.codePointAt(i)!;
     const ch = String.fromCodePoint(cp);
     const step = ch.length;
+
+    if (/\s/.test(ch)) {
+      if (normStr.length > 0 && !normStr.endsWith(' ')) {
+        normStr += ' ';
+        origStart.push(i);
+        origEnd.push(i + step);
+      }
+      i += step;
+      continue;
+    }
+
     const chNorm = removeVietnameseTones(ch).toLowerCase();
     for (let k = 0; k < chNorm.length; k++) {
       normStr += chNorm[k];
@@ -63,14 +72,21 @@ function renderHighlighted(text: string, rawQuery: string): ReactNode {
   }
 
   const matchIdx = normStr.indexOf(qNorm);
-  if (matchIdx < 0) return text;
+  if (matchIdx < 0) return null;
 
   const startPos = origStart[matchIdx];
   const endPos = origEnd[matchIdx + qNorm.length - 1];
   if (startPos === undefined || endPos === undefined || endPos <= startPos) {
-    return text;
+    return null;
   }
 
+  return { nfcText, startPos, endPos };
+}
+
+function renderHighlighted(text: string, rawQuery: string): ReactNode {
+  const hit = findHighlightRange(text, rawQuery);
+  if (!hit) return text;
+  const { nfcText, startPos, endPos } = hit;
   return (
     <>
       {nfcText.slice(0, startPos)}
@@ -103,6 +119,7 @@ export function CommandSearch({ open, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listContainerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const backdrop = useBackdropClose(onClose);
   const jumpNextRef = useRef(true);
   const navModeRef = useRef<'pointer' | 'keyboard'>('pointer');
   const lastPointerRef = useRef<{ x: number; y: number }>({ x: -1, y: -1 });
@@ -339,12 +356,13 @@ export function CommandSearch({ open, onClose }: Props) {
   return (
     <div
       className="ktit-cmd-root ktit-cmd-backdrop fixed inset-0 z-50 flex items-start justify-center p-3 pt-12 sm:p-4 sm:pt-20"
-      onClick={onClose}
+      onMouseDown={backdrop.onMouseDown}
+      onClick={backdrop.onClick}
       role="dialog"
       aria-modal="true"
       aria-label="Tìm kiếm nhanh công cụ và sản phẩm số"
     >
-      <div className="w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-xl">
         {/* Thanh nhập tìm kiếm nổi phong cách Lucian #429 — 100% dùng token theo 3 theme */}
         <label className="ktit-cmd-field relative z-10 flex h-12 cursor-text items-center gap-2.5 rounded-[14px] px-3.5">
           <Search
