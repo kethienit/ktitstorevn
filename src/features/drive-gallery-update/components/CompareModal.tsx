@@ -1,5 +1,6 @@
 import { Download, Heart, RefreshCw, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   buildLightboxImageUrl,
   buildOriginalDownloadUrl,
@@ -39,9 +40,9 @@ export function CompareModal({
     };
   }, [onClose]);
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-black/95 text-white"
+      className="fixed inset-0 z-[70] flex h-[100dvh] flex-col bg-black text-white"
       role="dialog"
       aria-modal="true"
       aria-label="So sánh 2 ảnh song song"
@@ -151,4 +152,6 @@ export function CompareModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

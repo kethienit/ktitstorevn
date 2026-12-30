@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import { buildLightboxImageUrl, buildThumbUrl } from '../../drive-gallery/lib/driveUrl';
 import {
@@ -409,9 +410,9 @@ export function AlbumQrModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -812,4 +813,6 @@ export function AlbumQrModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

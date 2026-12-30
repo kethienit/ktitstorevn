@@ -1,5 +1,6 @@
 import { Check, Copy, Download, MessageCircle, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { DigitalProduct } from '../../../data/products';
 import { SITE_CONFIG } from '../../../data/siteConfig';
 import { useBackdropClose } from '../../../hooks/useBackdropClose';
@@ -155,9 +156,9 @@ export function ComboQrModal({
     document.body.removeChild(a);
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
       onMouseDown={backdrop.onMouseDown}
       onClick={backdrop.onClick}
       role="dialog"
@@ -388,4 +389,6 @@ export function ComboQrModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

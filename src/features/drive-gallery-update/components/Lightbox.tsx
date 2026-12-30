@@ -14,6 +14,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   buildLightboxImageUrl,
   buildOriginalDownloadUrl,
@@ -346,9 +347,9 @@ export function Lightbox({
     }
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white select-none"
+      className="fixed inset-0 z-[70] flex h-[100dvh] flex-col bg-black text-white select-none"
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
@@ -672,4 +673,6 @@ export function Lightbox({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
