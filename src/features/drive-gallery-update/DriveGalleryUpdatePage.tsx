@@ -183,6 +183,7 @@ export default function DriveGalleryUpdatePage({
     setColumns(col);
   };
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favoriteFilterSnapshot, setFavoriteFilterSnapshot] = useState<Set<string> | null>(null);
   const [includeExtOnCopy, setIncludeExtOnCopy] = useState(true);
   const [fileQuery, setFileQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('az');
@@ -308,6 +309,7 @@ export default function DriveGalleryUpdatePage({
   useEffect(() => {
     setFavoriteList(loadFavorites(rootFolderId));
     setOnlyFavorites(false);
+    setFavoriteFilterSnapshot(null);
     setOrientationFilter('all');
     setNaturalDimsMap({});
     setCompareIds([]);
@@ -493,6 +495,7 @@ export default function DriveGalleryUpdatePage({
     setCustomTitle(album.title);
     setFileQuery('');
     setOnlyFavorites(false);
+    setFavoriteFilterSnapshot(null);
     setOrientationFilter('all');
 
     const nextParams = new URLSearchParams();
@@ -529,6 +532,7 @@ export default function DriveGalleryUpdatePage({
   const handleOpenSubfolder = (folder: DriveFolderItem) => {
     setFileQuery('');
     setOnlyFavorites(false);
+    setFavoriteFilterSnapshot(null);
     setOrientationFilter('all');
     void loadFolder(folder.id, {
       isRoot: false,
@@ -543,6 +547,7 @@ export default function DriveGalleryUpdatePage({
     if (!target) return;
     setFileQuery('');
     setOnlyFavorites(false);
+    setFavoriteFilterSnapshot(null);
     setOrientationFilter('all');
     setBreadcrumbs((prev) => prev.slice(0, idx + 1));
     void loadFolder(target.id, {
@@ -624,16 +629,27 @@ export default function DriveGalleryUpdatePage({
     [fileQuery],
   );
 
+  const handleToggleOnlyFavorites = useCallback(() => {
+    if (onlyFavorites) {
+      setOnlyFavorites(false);
+      setFavoriteFilterSnapshot(null);
+    } else {
+      setFavoriteFilterSnapshot(new Set(favoriteList));
+      setOnlyFavorites(true);
+    }
+  }, [onlyFavorites, favoriteList]);
+
   const baseFilteredMedia = useMemo(() => {
     let media = folderData?.media ?? [];
     if (onlyFavorites) {
-      media = media.filter((m) => favoriteIds.has(m.id));
+      const visibleFavoriteIds = favoriteFilterSnapshot ?? favoriteIds;
+      media = media.filter((m) => visibleFavoriteIds.has(m.id) || favoriteIds.has(m.id));
     }
     if (fileQuery.trim()) {
       media = filterMediaByQuery(media, fileQuery);
     }
     return media;
-  }, [folderData?.media, onlyFavorites, favoriteIds, fileQuery]);
+  }, [folderData?.media, onlyFavorites, favoriteFilterSnapshot, favoriteIds, fileQuery]);
 
   const orientationCounts = useMemo(() => {
     let landscape = 0;
@@ -1131,7 +1147,7 @@ export default function DriveGalleryUpdatePage({
 
                 <button
                   type="button"
-                  onClick={() => setOnlyFavorites((v) => !v)}
+                  onClick={handleToggleOnlyFavorites}
                   className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition ${
                     onlyFavorites
                       ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/50 dark:bg-rose-500/20 dark:text-rose-200'
@@ -1422,7 +1438,7 @@ export default function DriveGalleryUpdatePage({
 
                 <button
                   type="button"
-                  onClick={() => setOnlyFavorites((v) => !v)}
+                  onClick={handleToggleOnlyFavorites}
                   title={`Lọc ảnh đã thả tim (${favoriteList.length})`}
                   className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                     onlyFavorites
@@ -1795,6 +1811,7 @@ export default function DriveGalleryUpdatePage({
                     setOrientationFilter('all');
                     setFileQuery('');
                     setOnlyFavorites(false);
+                    setFavoriteFilterSnapshot(null);
                   }}
                   className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-sky-400 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
                 >
