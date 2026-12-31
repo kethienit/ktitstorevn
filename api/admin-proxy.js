@@ -57,6 +57,23 @@ async function forwardToAppsScript(targetUrl, payload) {
   };
 }
 
+function extractClientMeta(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').trim();
+  const realIp = String(req.headers['x-real-ip'] || '').trim();
+  const rawIp = (xff ? xff.split(',')[0].trim() : '') || realIp || req.socket?.remoteAddress || '';
+  const ip = rawIp.replace(/^::ffff:/, '').trim();
+
+  let city = String(req.headers['x-vercel-ip-city'] || '').trim();
+  try {
+    city = city ? decodeURIComponent(city) : '';
+  } catch {
+    // keep raw city string
+  }
+  const country = String(req.headers['x-vercel-ip-country'] || '').trim();
+  const geo = [city, country].filter(Boolean).join(', ');
+  return { ip, geo };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Method Not Allowed' });
@@ -70,7 +87,13 @@ export default async function handler(req, res) {
       parsed = JSON.parse(raw || '{}');
     }
 
-    const targetUrl = String(parsed.targetUrl || '')
+    const rawTarget = String(parsed.targetUrl || '').trim();
+    const resolvedRaw =
+      !rawTarget || rawTarget === 'server-proxy'
+        ? String(process.env.APPS_SCRIPT_URL || '')
+        : rawTarget;
+
+    const targetUrl = resolvedRaw
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .trim()
       .replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
@@ -78,12 +101,19 @@ export default async function handler(req, res) {
     if (!APPS_SCRIPT_URL_RE.test(targetUrl)) {
       res.status(400).json({
         ok: false,
-        error: 'URL Apps Script không hợp lệ (phải có dạng https://script.google.com/macros/s/.../exec).',
+        error: 'URL Apps Script không hợp lệ hoặc chưa cấu hình biến môi trường APPS_SCRIPT_URL trên Vercel.',
       });
       return;
     }
 
-    const result = await forwardToAppsScript(targetUrl, parsed.payload || {});
+    const { ip, geo } = extractClientMeta(req);
+    const forwardedPayload = {
+      ...(parsed.payload && typeof parsed.payload === 'object' ? parsed.payload : {}),
+      _clientIp: ip,
+      _clientGeo: geo,
+    };
+
+    const result = await forwardToAppsScript(targetUrl, forwardedPayload);
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
 

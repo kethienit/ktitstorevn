@@ -44,8 +44,35 @@ export interface DashboardStats extends TabStatBreakdown {
   byTab: Record<ServiceTabName, TabStatBreakdown>;
 }
 
+export type AdminRole = 'super_admin' | 'manager' | 'cs_staff' | 'pricing_editor' | 'viewer';
+
+export type AdminSection = 'customers' | 'vault' | 'pricing' | 'config';
+
+export type AdminTabPermission = AdminSection | 'logs';
+
+export type AdminPermissionTarget = AdminTabPermission | 'admins';
+
+export type AdminPermissionMode = 'read' | 'write';
+
+export type AdminUserStatus = 'active' | 'locked';
+
 export interface AdminSession {
   token: string;
   username: string;
+  displayName: string;
+  role: AdminRole;
+  allowedTabs: AdminTabPermission[];
   expiresAt: number;
+}
+
+export interface AdminUserRecord {
+  row: number;
+  username: string;
+  displayName: string;
+  role: AdminRole;
+  allowedTabs: AdminTabPermission[];
+  status: AdminUserStatus;
+  createdAt: string;
+  lastLogin: string;
+  tokenVersion: number;
 }

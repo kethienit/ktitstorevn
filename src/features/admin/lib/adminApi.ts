@@ -1,5 +1,14 @@
 import { sanitizeCustomerRecords } from './customerLogic';
-import type { AdminSession, CustomerRecord, ServiceTabName } from '../types';
+import { isValidAdminRole, normalizeAllowedTabs } from './rbac';
+import type {
+  AdminRole,
+  AdminSession,
+  AdminTabPermission,
+  AdminUserRecord,
+  AdminUserStatus,
+  CustomerRecord,
+  ServiceTabName,
+} from '../types';
 
 interface ApiResponseBase {
   ok: boolean;
@@ -24,10 +33,11 @@ export class AdminApiError extends Error {
  */
 export function sanitizeAppsScriptUrl(rawUrl: string | undefined): string {
   if (!rawUrl) return '';
-  return rawUrl
+  const cleaned = rawUrl
     .replace(/[\u200B-\u200D\uFEFF]/g, '')
-    .trim()
-    .replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
+    .trim();
+  if (cleaned === 'server-proxy') return 'server-proxy';
+  return cleaned.replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
 }
 
 function parseJsonResponse<T extends ApiResponseBase>(rawText: string): T {
@@ -54,6 +64,27 @@ function parseJsonResponse<T extends ApiResponseBase>(rawText: string): T {
  */
 const APPS_SCRIPT_TIMEOUT_MS = 25_000;
 
+export function getAdminDeviceLabel(): string {
+  if (typeof navigator === 'undefined') return '';
+  const ua = navigator.userAgent || '';
+  let os = 'Khác';
+  if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = '';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\//i.test(ua)) browser = 'Opera';
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome|Chromium/i.test(ua)) browser = 'Safari';
+
+  return browser ? `${os} · ${browser}` : os;
+}
+
 async function fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), APPS_SCRIPT_TIMEOUT_MS);
@@ -76,6 +107,11 @@ export async function postAppsScript<T extends ApiResponseBase>(
     );
   }
 
+  const enrichedPayload: Record<string, unknown> = {
+    ...payload,
+    clientDevice: payload.clientDevice ?? getAdminDeviceLabel(),
+  };
+
   // Bước 1: Thử gọi qua Same-Origin Proxy (/api/admin-proxy) với timeout 25s
   try {
     const proxyRes = await fetchWithTimeout('/api/admin-proxy', {
@@ -85,7 +121,7 @@ export async function postAppsScript<T extends ApiResponseBase>(
       },
       body: JSON.stringify({
         targetUrl: cleanUrl,
-        payload,
+        payload: enrichedPayload,
       }),
     });
 
@@ -119,6 +155,13 @@ export async function postAppsScript<T extends ApiResponseBase>(
     // Nếu /api/admin-proxy không tồn tại (static host), chuyển sang gọi trực tiếp bên dưới
   }
 
+  // Nếu dùng chế độ ẩn URL trên server Vercel (`server-proxy`), chỉ đi qua `/api/admin-proxy`
+  if (cleanUrl === 'server-proxy') {
+    throw new AdminApiError(
+      'Không kết nối được /api/admin-proxy. Hãy kiểm tra biến môi trường APPS_SCRIPT_URL trên Vercel.',
+    );
+  }
+
   // Bước 2: Fallback gọi trực tiếp chuẩn Simple Request (timeout 25s)
   let res: Response;
   try {
@@ -126,7 +169,7 @@ export async function postAppsScript<T extends ApiResponseBase>(
       method: 'POST',
       redirect: 'follow',
       credentials: 'omit',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(enrichedPayload),
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -186,25 +229,57 @@ export async function getAppsScript<T extends ApiResponseBase>(
   return parseJsonResponse<T>(rawText);
 }
 
+interface RawSessionPayload {
+  token: string;
+  username: string;
+  displayName?: string;
+  role?: string;
+  allowedTabs?: string[];
+  expiresAt: number;
+}
+
+function normalizeSessionPayload(data: RawSessionPayload): AdminSession {
+  const role: AdminRole = isValidAdminRole(data.role) ? data.role : 'viewer';
+  const username = String(data.username || '').trim().toLowerCase();
+  return {
+    token: data.token,
+    username,
+    displayName: String(data.displayName || username).trim() || username,
+    role,
+    allowedTabs: normalizeAllowedTabs(role, data.allowedTabs),
+    expiresAt: data.expiresAt,
+  };
+}
+
 export async function adminLogin(
   apiUrl: string,
   username: string,
   password: string,
-  expectedUser: string,
 ): Promise<AdminSession> {
-  const data = await postAppsScript<
-    ApiResponseBase & { token: string; username: string; expiresAt: number }
-  >(apiUrl, {
+  const data = await postAppsScript<ApiResponseBase & RawSessionPayload>(apiUrl, {
     action: 'login',
-    username,
+    username: username.trim().toLowerCase(),
     password,
-    expectedUser,
   });
-  return {
-    token: data.token,
-    username: data.username,
-    expiresAt: data.expiresAt,
-  };
+  return normalizeSessionPayload(data);
+}
+
+export async function adminLogout(
+  apiUrl: string,
+  token: string,
+  logKind: 'manual' | 'idle' = 'manual',
+  idleMinutes = 0,
+): Promise<void> {
+  try {
+    await postAppsScript(apiUrl, {
+      action: 'logout',
+      token,
+      logKind,
+      idleMinutes,
+    });
+  } catch {
+    // Không chặn đăng xuất phía client nếu mạng lỗi
+  }
 }
 
 let inFlightListKey: string | null = null;
@@ -335,15 +410,214 @@ export async function adminChangePassword(
   token: string,
   oldPassword: string,
   newPassword: string,
-): Promise<{ token: string; expiresAt: number }> {
-  const data = await postAppsScript<ApiResponseBase & { token: string; expiresAt: number }>(
-    apiUrl,
-    {
-      action: 'changePassword',
+): Promise<AdminSession> {
+  const data = await postAppsScript<ApiResponseBase & RawSessionPayload>(apiUrl, {
+    action: 'changePassword',
+    token,
+    oldPassword,
+    newPassword,
+  });
+  return normalizeSessionPayload(data);
+}
+
+function normalizeAdminUserList(raw: unknown): AdminUserRecord[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      const r = item as Partial<AdminUserRecord>;
+      const role: AdminRole = isValidAdminRole(r.role) ? r.role : 'viewer';
+      const status: AdminUserStatus = r.status === 'locked' ? 'locked' : 'active';
+      const username = String(r.username || '').trim().toLowerCase();
+      return {
+        row: Number(r.row) || 0,
+        username,
+        displayName: String(r.displayName || username).trim() || username,
+        role,
+        allowedTabs: normalizeAllowedTabs(role, r.allowedTabs),
+        status,
+        createdAt: String(r.createdAt || ''),
+        lastLogin: String(r.lastLogin || ''),
+        tokenVersion: Number(r.tokenVersion) || 1,
+      };
+    })
+    .filter((u) => u.row >= 2 && Boolean(u.username));
+}
+
+export interface AdminUserMutationResult {
+  users: AdminUserRecord[];
+  refreshedSession?: AdminSession;
+}
+
+export async function adminListUsers(
+  apiUrl: string,
+  token: string,
+): Promise<{ users: AdminUserRecord[]; syncedAt: number }> {
+  const data = await postAppsScript<
+    ApiResponseBase & { users?: unknown[]; syncedAt?: number }
+  >(apiUrl, {
+    action: 'adminUsersList',
+    token,
+  });
+  return {
+    users: normalizeAdminUserList(data.users),
+    syncedAt: typeof data.syncedAt === 'number' ? data.syncedAt : Date.now(),
+  };
+}
+
+export async function adminCreateUser(
+  apiUrl: string,
+  token: string,
+  payload: {
+    username: string;
+    displayName: string;
+    password: string;
+    role: AdminRole;
+    allowedTabs: AdminTabPermission[];
+  },
+): Promise<AdminUserMutationResult> {
+  const data = await postAppsScript<ApiResponseBase & { users?: unknown[] }>(apiUrl, {
+    action: 'adminUserCreate',
+    token,
+    username: payload.username.trim().toLowerCase(),
+    displayName: payload.displayName.trim(),
+    password: payload.password,
+    role: payload.role,
+    allowedTabs: payload.allowedTabs,
+  });
+  return { users: normalizeAdminUserList(data.users) };
+}
+
+export async function adminUpdateUser(
+  apiUrl: string,
+  token: string,
+  payload: {
+    row: number;
+    targetUsername: string;
+    username: string;
+    displayName: string;
+    role: AdminRole;
+    allowedTabs: AdminTabPermission[];
+    status: AdminUserStatus;
+  },
+): Promise<AdminUserMutationResult> {
+  const data = await postAppsScript<
+    ApiResponseBase & { users?: unknown[]; refreshedSession?: RawSessionPayload }
+  >(apiUrl, {
+    action: 'adminUserUpdate',
+    token,
+    row: payload.row,
+    targetUsername: payload.targetUsername.trim().toLowerCase(),
+    username: payload.username.trim().toLowerCase(),
+    displayName: payload.displayName.trim(),
+    role: payload.role,
+    allowedTabs: payload.allowedTabs,
+    status: payload.status,
+  });
+  return {
+    users: normalizeAdminUserList(data.users),
+    refreshedSession: data.refreshedSession
+      ? normalizeSessionPayload(data.refreshedSession)
+      : undefined,
+  };
+}
+
+export async function adminResetUserPassword(
+  apiUrl: string,
+  token: string,
+  row: number,
+  newPassword: string,
+): Promise<AdminUserMutationResult> {
+  const data = await postAppsScript<
+    ApiResponseBase & { users?: unknown[]; refreshedSession?: RawSessionPayload }
+  >(apiUrl, {
+    action: 'adminUserResetPassword',
+    token,
+    row,
+    newPassword,
+  });
+  return {
+    users: normalizeAdminUserList(data.users),
+    refreshedSession: data.refreshedSession
+      ? normalizeSessionPayload(data.refreshedSession)
+      : undefined,
+  };
+}
+
+export async function adminToggleUserStatus(
+  apiUrl: string,
+  token: string,
+  row: number,
+): Promise<AdminUserMutationResult> {
+  const data = await postAppsScript<ApiResponseBase & { users?: unknown[] }>(apiUrl, {
+    action: 'adminUserToggleStatus',
+    token,
+    row,
+  });
+  return { users: normalizeAdminUserList(data.users) };
+}
+
+export async function adminDeleteUser(
+  apiUrl: string,
+  token: string,
+  row: number,
+): Promise<AdminUserMutationResult> {
+  const data = await postAppsScript<ApiResponseBase & { users?: unknown[] }>(apiUrl, {
+    action: 'adminUserDelete',
+    token,
+    row,
+  });
+  return { users: normalizeAdminUserList(data.users) };
+}
+
+export interface AdminLogEntry {
+  time: string;
+  user: string;
+  category: string;
+  action: string;
+  target: string;
+  detail: string;
+  device: string;
+}
+
+export async function adminFetchLogs(
+  apiUrl: string,
+  token: string,
+  limit = 200,
+): Promise<{ logs: AdminLogEntry[]; total: number; syncedAt: number }> {
+  const data = await postAppsScript<
+    ApiResponseBase & { logs?: AdminLogEntry[]; total?: number; syncedAt?: number }
+  >(apiUrl, {
+    action: 'adminLogList',
+    token,
+    limit,
+  });
+  return {
+    logs: Array.isArray(data.logs) ? data.logs : [],
+    total: typeof data.total === 'number' ? data.total : 0,
+    syncedAt: typeof data.syncedAt === 'number' ? data.syncedAt : Date.now(),
+  };
+}
+
+export async function adminLogActivity(
+  apiUrl: string,
+  token: string,
+  payload: {
+    category: 'Bảo mật' | 'Khách hàng' | 'Tài khoản gốc';
+    action: string;
+    target: string;
+    detail: string;
+  },
+): Promise<void> {
+  try {
+    await postAppsScript(apiUrl, {
+      action: 'adminLogEvent',
       token,
-      oldPassword,
-      newPassword,
-    },
-  );
-  return { token: data.token, expiresAt: data.expiresAt };
+      category: payload.category,
+      logAction: payload.action,
+      target: payload.target,
+      detail: payload.detail,
+    });
+  } catch {
+    // Không chặn thao tác người dùng nếu ghi log phụ thất bại
+  }
 }

@@ -26,6 +26,7 @@ interface Props {
   totpWindow: number;
   remainingSec: number;
   saving?: boolean;
+  readOnly?: boolean;
   onEdit: (record: VaultAccountRecord) => void;
   onDelete: (record: VaultAccountRecord) => void;
   onCopy: (label: string, value: string) => void;
@@ -36,6 +37,7 @@ export function VaultAccountCard({
   totpWindow,
   remainingSec,
   saving = false,
+  readOnly = false,
   onEdit,
   onDelete,
   onCopy,
@@ -223,26 +225,28 @@ export function VaultAccountCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => onEdit(record)}
-            title="Chỉnh sửa tài khoản"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:text-cyan-300"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => onDelete(record)}
-            title="Xóa tài khoản (xóa trắng các ô an toàn)"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onEdit(record)}
+              title="Chỉnh sửa tài khoản"
+              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:text-cyan-300"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onDelete(record)}
+              title="Xóa tài khoản (xóa trắng các ô an toàn)"
+              className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Khối thông tin bảo mật: Email | Mật khẩu | Mã 2FA TOTP 6 số */}

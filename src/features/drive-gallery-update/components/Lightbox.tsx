@@ -63,6 +63,8 @@ export function Lightbox({
   const [progressPct, setProgressPct] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [heartFeedback, setHeartFeedback] = useState<{ key: number; liked: boolean } | null>(null);
+  const [showShortcutHint, setShowShortcutHint] = useState(true);
 
   const draggingRef = useRef(false);
   const dragOriginRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
@@ -71,6 +73,7 @@ export function Lightbox({
   const pinchOriginZoomRef = useRef(1);
   const lastTapRef = useRef(0);
   const hideControlsTimerRef = useRef<number | null>(null);
+  const heartTimerRef = useRef<number | null>(null);
 
   const canPrev = index > 0;
   const canNext = index < items.length - 1;
@@ -196,7 +199,38 @@ export function Lightbox({
     };
   }, [enableSlideshow, isPlaying, speedSec, index, items.length, onChangeIndex]);
 
-  // Khóa cuộn nền & hỗ trợ phím mũi tên / Esc / Space
+  const triggerToggleFavorite = useCallback(() => {
+    if (!item) return;
+    const nextLiked = !favoriteIds.has(item.id);
+    onToggleFavorite(item.id);
+    setShowShortcutHint(false);
+    setHeartFeedback({ key: Date.now(), liked: nextLiked });
+    if (heartTimerRef.current !== null) {
+      window.clearTimeout(heartTimerRef.current);
+    }
+    heartTimerRef.current = window.setTimeout(() => {
+      setHeartFeedback(null);
+      heartTimerRef.current = null;
+    }, 580);
+  }, [favoriteIds, item, onToggleFavorite]);
+
+  // Hiện thông báo nhắc phím tắt khi vừa mở Lightbox rồi tự ẩn sau 3.5s
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setShowShortcutHint(false);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (heartTimerRef.current !== null) {
+        window.clearTimeout(heartTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Khóa cuộn nền & hỗ trợ phím mũi tên / Esc / Space / ↑ & F (thả tim)
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -212,6 +246,15 @@ export function Lightbox({
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
+      } else if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.repeat &&
+        (e.key === 'ArrowUp' || e.code === 'ArrowUp' || e.code === 'KeyF')
+      ) {
+        e.preventDefault();
+        triggerToggleFavorite();
       } else if (enableSlideshow && (e.code === 'Space' || e.key === ' ')) {
         e.preventDefault();
         if (items.length > 1) {
@@ -225,7 +268,7 @@ export function Lightbox({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [enableSlideshow, goNext, goPrev, items.length, onClose]);
+  }, [enableSlideshow, goNext, goPrev, items.length, onClose, triggerToggleFavorite]);
 
   // Reset zoom & tải trước 2 ảnh kế tiếp + ảnh trước đó khi chuyển mục (chống nháy đen khi phát Slideshow)
   useEffect(() => {
@@ -514,8 +557,8 @@ export function Lightbox({
 
           <button
             type="button"
-            onClick={() => onToggleFavorite(item.id)}
-            title={isFav ? 'Bỏ yêu thích' : 'Chọn ảnh yêu thích'}
+            onClick={triggerToggleFavorite}
+            title={isFav ? 'Bỏ yêu thích (↑ hoặc F)' : 'Chọn ảnh yêu thích (↑ hoặc F)'}
             className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition sm:h-9 sm:w-auto sm:px-3 ${
               isFav
                 ? 'border-rose-400 bg-rose-500 text-white'
@@ -670,6 +713,51 @@ export function Lightbox({
             <ChevronRight className="h-6 w-6" />
           </button>
         )}
+
+        {heartFeedback && (
+          <div
+            key={heartFeedback.key}
+            aria-hidden="true"
+            className="ktit-heart-pop pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+          >
+            <div
+              className={`grid h-24 w-24 place-items-center rounded-full shadow-2xl backdrop-blur-md ${
+                heartFeedback.liked
+                  ? 'bg-rose-500/25 ring-1 ring-rose-400/50'
+                  : 'bg-black/55 ring-1 ring-white/25'
+              }`}
+            >
+              <Heart
+                className={`h-12 w-12 drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)] ${
+                  heartFeedback.liked ? 'text-rose-500' : 'text-white/80'
+                }`}
+                fill={heartFeedback.liked ? 'currentColor' : 'none'}
+                strokeWidth={2.2}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Thông báo nhỏ nhắc phím tắt khi mới mở Lightbox (chỉ hiện trên màn hình có bàn phím) */}
+        <div
+          aria-live="polite"
+          className={`pointer-events-none absolute bottom-5 left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-xs font-medium text-zinc-200 shadow-lg backdrop-blur-md transition-all duration-300 sm:inline-flex ${
+            showShortcutHint ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+          }`}
+        >
+          <Heart className="h-3.5 w-3.5 shrink-0 text-rose-400" fill="currentColor" />
+          <span>
+            Bấm{' '}
+            <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+              ↑
+            </kbd>{' '}
+            hoặc{' '}
+            <kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+              F
+            </kbd>{' '}
+            để thả tim nhanh
+          </span>
+        </div>
       </div>
     </div>
   );

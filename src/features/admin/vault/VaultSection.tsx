@@ -1,4 +1,4 @@
-import { KeyRound, Plus, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
+import { Eye, KeyRound, Plus, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SlidingTrack } from '../../../components/ui/SlidingTrack';
 import { getTotpRemainingSeconds } from './lib/totp';
@@ -16,6 +16,7 @@ interface Props {
   apiUrl: string;
   token: string;
   isActive?: boolean;
+  readOnly?: boolean;
   refreshSeq?: number;
   onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
@@ -56,6 +57,7 @@ export function VaultSection({
   apiUrl,
   token,
   isActive = true,
+  readOnly = false,
   refreshSeq = 0,
   onLoadingChange,
   onApiError,
@@ -278,6 +280,12 @@ export function VaultSection({
           </SlidingTrack>
 
           <div className="flex items-center gap-2">
+            {readOnly && (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-amber-300/70 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">
+                <Eye className="h-3.5 w-3.5" />
+                Chế độ chỉ xem
+              </span>
+            )}
             <button
               type="button"
               disabled={loading}
@@ -287,14 +295,16 @@ export function VaultSection({
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Làm mới
             </button>
-            <button
-              type="button"
-              onClick={() => setFormState({ mode: 'add' })}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm tài khoản
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setFormState({ mode: 'add' })}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Thêm tài khoản
+              </button>
+            )}
           </div>
         </div>
 
@@ -339,6 +349,7 @@ export function VaultSection({
               totpWindow={totpWindow}
               remainingSec={remainingSec}
               saving={savingKey === `${rec.tab}:${rec.row}`}
+              readOnly={readOnly}
               onEdit={(r) => setFormState({ mode: 'edit', record: r })}
               onDelete={(r) => void handleDelete(r)}
               onCopy={(label, value) => void handleCopy(label, value)}
@@ -347,7 +358,7 @@ export function VaultSection({
         </div>
       )}
 
-      {isActive && formState && (
+      {isActive && !readOnly && formState && (
         <VaultFormDialog
           mode={formState.mode}
           tab={formState.record?.tab ?? activeTab}

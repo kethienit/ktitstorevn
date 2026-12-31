@@ -24,6 +24,7 @@ interface Props {
   drafts: Record<number, PricingRowPatch>;
   isCyber: boolean;
   busy: boolean;
+  readOnly?: boolean;
   onPatchRow: (stt: number, patch: Partial<PricingRowPatch>) => void;
   onPatchGroup: (group: PricingProductGroup, patch: Partial<PricingRowPatch>) => void;
   onRequestAddVariant: (group: PricingProductGroup) => void;
@@ -39,6 +40,7 @@ export function ProductEditCard({
   drafts,
   isCyber,
   busy,
+  readOnly = false,
   onPatchRow,
   onPatchGroup,
   onRequestAddVariant,
@@ -109,9 +111,11 @@ export function ProductEditCard({
               <input
                 type="text"
                 value={effectiveName}
+                readOnly={readOnly}
+                disabled={readOnly}
                 onChange={(e) => onPatchGroup(group, { name: e.target.value })}
                 aria-label="Tên sản phẩm"
-                className={`h-9 min-w-[200px] flex-1 rounded-xl border px-2.5 text-sm font-extrabold transition ${
+                className={`h-9 min-w-[200px] flex-1 rounded-xl border px-2.5 text-sm font-extrabold transition disabled:cursor-default disabled:opacity-90 ${
                   nameDirty ? DIRTY_INPUT_CLS : baseInputCls
                 }`}
               />
@@ -146,7 +150,7 @@ export function ProductEditCard({
                   </>
                 ) : (
                   <>
-                    Sửa Loại / Ghi chú
+                    {readOnly ? 'Xem Loại / Ghi chú' : 'Sửa Loại / Ghi chú'}
                     {(typeDirty || noteDirty) && ' •'}
                     <ChevronDown className="h-3 w-3" />
                   </>
@@ -160,11 +164,11 @@ export function ProductEditCard({
         <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || readOnly}
             onClick={() => onPatchGroup(group, { visible: !effectiveVisible })}
             aria-pressed={effectiveVisible}
-            title="Bật/tắt Ẩn/Hiện sản phẩm (cột H)"
-            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+            title={readOnly ? 'Trạng thái hiển thị (chỉ xem)' : 'Bật/tắt Ẩn/Hiện sản phẩm (cột H)'}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition disabled:cursor-default disabled:opacity-80 ${
               visDirty ? 'ring-2 ring-amber-400/70 ' : ''
             }${
               effectiveVisible
@@ -176,20 +180,22 @@ export function ProductEditCard({
             <span>{effectiveVisible ? 'Đang hiện' : 'Đang ẩn'}</span>
           </button>
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onRequestAddVariant(group)}
-            title="Thêm dòng kỳ hạn mới cho sản phẩm này"
-            className={
-              isCyber
-                ? 'inline-flex h-10 items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-50'
-                : 'ktit-admin-accent-btn inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:border-cyan-500/35 dark:bg-cyan-500/10 dark:text-cyan-200'
-            }
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Kỳ hạn</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onRequestAddVariant(group)}
+              title="Thêm dòng kỳ hạn mới cho sản phẩm này"
+              className={
+                isCyber
+                  ? 'inline-flex h-10 items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-50'
+                  : 'ktit-admin-accent-btn inline-flex h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50 dark:border-cyan-500/35 dark:bg-cyan-500/10 dark:text-cyan-200'
+              }
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Kỳ hạn</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -211,8 +217,10 @@ export function ProductEditCard({
             <input
               type="text"
               value={effectiveType}
+              readOnly={readOnly}
+              disabled={readOnly}
               onChange={(e) => onPatchGroup(group, { type: e.target.value })}
-              className={`h-9 w-full rounded-xl border px-3 text-xs font-semibold transition ${
+              className={`h-9 w-full rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-default disabled:opacity-85 ${
                 typeDirty ? DIRTY_INPUT_CLS : baseInputCls
               }`}
             />
@@ -233,8 +241,10 @@ export function ProductEditCard({
             <input
               type="text"
               value={effectiveNote}
+              readOnly={readOnly}
+              disabled={readOnly}
               onChange={(e) => onPatchGroup(group, { note: e.target.value })}
-              className={`h-9 w-full rounded-xl border px-3 text-xs font-medium transition ${
+              className={`h-9 w-full rounded-xl border px-3 text-xs font-medium transition disabled:cursor-default disabled:opacity-80 ${
                 noteDirty ? DIRTY_INPUT_CLS : baseInputCls
               }`}
             />
@@ -288,10 +298,12 @@ export function ProductEditCard({
                 <input
                   type="text"
                   value={durVal}
+                  readOnly={readOnly}
+                  disabled={readOnly}
                   onChange={(e) => onPatchRow(row.stt, { duration: e.target.value })}
                   placeholder="VD: 12 THÁNG"
                   aria-label={`Thời hạn gói #${row.stt}`}
-                  className={`h-10 w-full rounded-xl border px-3 text-xs font-bold transition ${
+                  className={`h-10 w-full rounded-xl border px-3 text-xs font-bold transition disabled:cursor-default disabled:opacity-85 ${
                     durDirty ? DIRTY_INPUT_CLS : baseInputCls
                   }`}
                 />
@@ -305,10 +317,12 @@ export function ProductEditCard({
                 <input
                   type="text"
                   value={priceVal}
+                  readOnly={readOnly}
+                  disabled={readOnly}
                   onChange={(e) => onPatchRow(row.stt, { priceText: e.target.value })}
                   placeholder="VD: 250000 hoặc Liên hệ"
                   aria-label={`Giá bán gói #${row.stt}`}
-                  className={`num h-10 w-full rounded-xl border px-3 text-xs font-extrabold transition ${
+                  className={`num h-10 w-full rounded-xl border px-3 text-xs font-extrabold transition disabled:cursor-default disabled:opacity-85 ${
                     priceDirty
                       ? DIRTY_INPUT_CLS
                       : parsedPrice.kind === 'empty'
@@ -349,10 +363,12 @@ export function ProductEditCard({
                 <input
                   type="text"
                   value={warVal}
+                  readOnly={readOnly}
+                  disabled={readOnly}
                   onChange={(e) => onPatchRow(row.stt, { warranty: e.target.value })}
                   placeholder="FULL-TIME"
                   aria-label={`Bảo hành gói #${row.stt}`}
-                  className={`h-10 w-full rounded-xl border px-3 text-xs font-semibold transition ${
+                  className={`h-10 w-full rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-default disabled:opacity-85 ${
                     warDirty ? DIRTY_INPUT_CLS : baseInputCls
                   }`}
                 />
@@ -362,7 +378,7 @@ export function ProductEditCard({
               <div className="flex items-center justify-end gap-1.5">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || readOnly}
                   onClick={() => {
                     const next = !savVal;
                     onPatchRow(row.stt, { showSavings: next });
@@ -373,7 +389,7 @@ export function ProductEditCard({
                   aria-pressed={savVal}
                   aria-label="Bật/tắt hiển thị Giá/tháng & Tiết kiệm X% (cột I)"
                   title="Bật/tắt hiển thị Giá/tháng & Tiết kiệm X% (cột I)"
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition disabled:cursor-default disabled:opacity-75 ${
                     savDirty ? 'ring-2 ring-amber-400/70 ' : ''
                   }${
                     savVal
@@ -386,7 +402,7 @@ export function ProductEditCard({
 
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || readOnly}
                   onClick={() => {
                     const next = !featVal;
                     onPatchRow(row.stt, { featured: next });
@@ -397,7 +413,7 @@ export function ProductEditCard({
                   aria-pressed={featVal}
                   aria-label="Bật/tắt Gói sản phẩm tiêu biểu trong hộp tìm kiếm Ctrl K (cột J)"
                   title="Bật/tắt Gói sản phẩm tiêu biểu trong hộp tìm kiếm Ctrl K (cột J)"
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition disabled:cursor-default disabled:opacity-75 ${
                     featDirty ? 'ring-2 ring-amber-400/70 ' : ''
                   }${
                     featVal
@@ -408,20 +424,22 @@ export function ProductEditCard({
                   <Star className={`h-4 w-4 ${featVal ? 'fill-current' : ''}`} />
                 </button>
 
-                <button
-                  type="button"
-                  disabled={busy || !canDelete}
-                  onClick={() => onRequestDeleteVariant(row)}
-                  title={
-                    canDelete
-                      ? `Xóa kỳ hạn "${row.duration}" khỏi Sheet`
-                      : 'Kỳ hạn duy nhất của sản phẩm — hãy dùng nút Ẩn/Hiện ở trên'
-                  }
-                  aria-label={`Xóa kỳ hạn ${row.duration}`}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    disabled={busy || !canDelete}
+                    onClick={() => onRequestDeleteVariant(row)}
+                    title={
+                      canDelete
+                        ? `Xóa kỳ hạn "${row.duration}" khỏi Sheet`
+                        : 'Kỳ hạn duy nhất của sản phẩm — hãy dùng nút Ẩn/Hiện ở trên'
+                    }
+                    aria-label={`Xóa kỳ hạn ${row.duration}`}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
           );

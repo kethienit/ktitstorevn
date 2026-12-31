@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronUp,
+  Eye,
   Megaphone,
   MessageSquareText,
   Palette,
@@ -27,6 +28,7 @@ interface Props {
   apiUrl: string;
   token: string;
   isActive?: boolean;
+  readOnly?: boolean;
   refreshSeq?: number;
   onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
@@ -179,6 +181,7 @@ export function ConfigEditorSection({
   apiUrl,
   token,
   isActive: _isActive = true,
+  readOnly = false,
   refreshSeq = 0,
   onLoadingChange,
   onApiError,
@@ -347,7 +350,7 @@ export function ConfigEditorSection({
   }, []);
 
   const handleSave = async () => {
-    if (saving || pendingUpdates.length === 0) return;
+    if (readOnly || saving || pendingUpdates.length === 0) return;
     setSaving(true);
     setError(null);
     try {
@@ -410,10 +413,12 @@ export function ConfigEditorSection({
             type="button"
             role="switch"
             aria-checked={checked}
-            onClick={() =>
-              setDrafts((prev) => ({ ...prev, [item.key]: checked ? 'FALSE' : 'TRUE' }))
-            }
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+            disabled={readOnly}
+            onClick={() => {
+              if (readOnly) return;
+              setDrafts((prev) => ({ ...prev, [item.key]: checked ? 'FALSE' : 'TRUE' }));
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
               checked
                 ? 'bg-emerald-500 dark:bg-cyan-500'
                 : 'bg-slate-300 dark:bg-white/15'
@@ -444,14 +449,19 @@ export function ConfigEditorSection({
               {item.key} · hàng {item.row}
             </code>
           </div>
-          <DefaultThemePicker
-            value={selectedDefault}
-            onChange={(nextVal) => setDrafts((prev) => ({ ...prev, [item.key]: nextVal }))}
-            theme={theme}
-            policy={draftThemePolicy}
-            isDirty={isDirty}
-            dirtyClassName={DIRTY_CLS}
-          />
+          <div className={readOnly ? 'pointer-events-none opacity-75' : ''}>
+            <DefaultThemePicker
+              value={selectedDefault}
+              onChange={(nextVal) => {
+                if (readOnly) return;
+                setDrafts((prev) => ({ ...prev, [item.key]: nextVal }));
+              }}
+              theme={theme}
+              policy={draftThemePolicy}
+              isDirty={isDirty}
+              dirtyClassName={DIRTY_CLS}
+            />
+          </div>
           {defaultIsHidden && (
             <p className="rounded-lg border border-amber-300/70 bg-amber-50/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-300">
               Lưu ý: Theme mặc định đang chọn hiện bị tắt ẩn ở trên — trang khách sẽ tạm dùng theme đang bật gần nhất cho đến khi bạn bật lại bộ theme này.
@@ -484,8 +494,13 @@ export function ConfigEditorSection({
             }}
             rows={5}
             value={curVal}
-            onChange={(e) => setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))}
-            className={`w-full rounded-xl border p-3 font-mono text-xs leading-relaxed transition ${
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={(e) => {
+              if (readOnly) return;
+              setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }));
+            }}
+            className={`w-full rounded-xl border p-3 font-mono text-xs leading-relaxed transition disabled:cursor-default disabled:opacity-80 ${
               isDirty ? DIRTY_CLS : baseInputCls
             }`}
           />
@@ -496,13 +511,18 @@ export function ConfigEditorSection({
             }}
             type="text"
             value={curVal}
-            onChange={(e) => setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }))}
-            className={`h-10 w-full rounded-xl border px-3 text-xs font-semibold transition ${
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={(e) => {
+              if (readOnly) return;
+              setDrafts((prev) => ({ ...prev, [item.key]: e.target.value }));
+            }}
+            className={`h-10 w-full rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-default disabled:opacity-80 ${
               isDirty ? DIRTY_CLS : baseInputCls
             }`}
           />
         )}
-        {TEMPLATE_VARIABLES[item.key] && (
+        {!readOnly && TEMPLATE_VARIABLES[item.key] && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
               Chèn nhanh:
@@ -535,16 +555,25 @@ export function ConfigEditorSection({
   };
 
   return (
-    <div className={`space-y-4 ${pendingUpdates.length > 0 ? 'pb-24' : ''}`}>
+    <div className={`space-y-4 ${!readOnly && pendingUpdates.length > 0 ? 'pb-24' : ''}`}>
       {/* Thanh tiêu đề & Làm mới */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-            Cấu hình website (Tab Config)
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              Cấu hình website (Tab Config)
+            </h2>
+            {readOnly && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-200">
+                <Eye className="h-3 w-3" />
+                Chế độ chỉ xem
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Chỉnh sửa trực tiếp tab Config trên Google Sheet — thay đổi đồng bộ ngay với trang chủ
-            và /bang-gia.
+            {readOnly
+              ? 'Bạn đang xem cấu hình tab Config ở chế độ chỉ đọc.'
+              : 'Chỉnh sửa trực tiếp tab Config trên Google Sheet — thay đổi đồng bộ ngay với trang chủ và /bang-gia.'}
           </p>
         </div>
 
@@ -667,7 +696,7 @@ export function ConfigEditorSection({
       )}
 
       {/* Thanh Lưu hàng loạt ghim dưới đáy */}
-      {pendingUpdates.length > 0 && (
+      {!readOnly && pendingUpdates.length > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
           <div
             className={`pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 shadow-2xl backdrop-blur-xl ${

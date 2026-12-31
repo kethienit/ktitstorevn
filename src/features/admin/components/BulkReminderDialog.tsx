@@ -18,6 +18,7 @@ interface Props {
   allRecords: CustomerRecord[];
   reminderTemplate?: string;
   onToast: (msg: string) => void;
+  onLogReminder?: (target: string, detail: string) => void;
   onClose: () => void;
 }
 
@@ -43,6 +44,7 @@ export function BulkReminderDialog({
   allRecords,
   reminderTemplate,
   onToast,
+  onLogReminder,
   onClose,
 }: Props) {
   const [scope, setScope] = useState<'tab' | 'all'>('tab');
@@ -125,6 +127,10 @@ export function BulkReminderDialog({
     const msg = buildMsgFor(item.record, item.remainingDays);
     await copyTextSafe(msg);
     markSent(item.key);
+    onLogReminder?.(
+      `${item.record.tab} · ${item.record.customer}`,
+      `Copy tin nhắc gia hạn (Hết hạn: ${item.record.expireDate || '—'})`,
+    );
     onToast(`Đã copy tin nhắc cho ${item.record.customer}`);
   };
 
@@ -135,6 +141,10 @@ export function BulkReminderDialog({
     if (item.contactUrl) {
       window.open(item.contactUrl, '_blank', 'noopener,noreferrer');
     }
+    onLogReminder?.(
+      `${item.record.tab} · ${item.record.customer}`,
+      `Copy tin & mở liên hệ nhắc gia hạn (Hết hạn: ${item.record.expireDate || '—'})`,
+    );
     onToast(`Đã copy tin & mở liên hệ cho ${item.record.customer}`);
   };
 
@@ -153,6 +163,14 @@ export function BulkReminderDialog({
       for (const item of picked) next.add(item.key);
       return next;
     });
+    const previewNames = picked
+      .slice(0, 5)
+      .map((i) => i.record.customer)
+      .join(', ');
+    onLogReminder?.(
+      `${scope === 'all' ? 'Tất cả dịch vụ' : activeTab} (${picked.length} khách)`,
+      `Copy hàng loạt: ${previewNames}${picked.length > 5 ? ` và ${picked.length - 5} khách khác` : ''}`,
+    );
     onToast(`Đã copy ${picked.length} tin nhắn nhắc gia hạn`);
   };
 

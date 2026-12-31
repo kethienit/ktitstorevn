@@ -5,6 +5,7 @@ import {
   type ThemePolicyConfig,
 } from '../hooks/useTheme';
 import type { ToolDefinition } from '../registry/tools';
+import { fetchPublicData, SERVER_PROXY_SENTINEL } from './publicDataApi';
 
 export type RemoteFeatureStatus = 'active' | 'hidden' | 'maintenance' | 'coming_soon';
 
@@ -215,6 +216,20 @@ export function parseConfigGviz(rawText: string): RemoteConfigMap {
 }
 
 export async function fetchRemoteConfigFromSheet(sheetUrl: string): Promise<RemoteConfigPayload> {
+  // Ưu tiên đọc từ Vercel Edge Cache (/api/public-data -> Apps Script)
+  const publicData = await fetchPublicData();
+  if (publicData) {
+    const config: RemoteConfigMap = { ...(publicData.config || {}) };
+    if (publicData.serverProxyReady && !config.admin_api_url) {
+      config.admin_api_url = SERVER_PROXY_SENTINEL;
+    }
+    return {
+      features: publicData.features || {},
+      config,
+    };
+  }
+
+  // Fallback sang gviz/tq nếu chưa cấu hình APPS_SCRIPT_URL trên server
   const featuresUrl = buildSheetTabGvizUrl(sheetUrl, 'Features', true);
   const configUrl = buildSheetTabGvizUrl(sheetUrl, 'Config', true);
   if (!featuresUrl || !configUrl) {
@@ -397,7 +412,10 @@ export function mergeSiteConfig(
   const adminPath = normalizeAdminPath(remoteConfig.admin_path, base.admin.path);
   const adminUser = remoteConfig.admin_user?.trim() || base.admin.user;
   const cleanAdminApi = cleanConfigUrl(remoteConfig.admin_api_url);
-  const adminApiUrl = isExternalHttpUrl(cleanAdminApi) ? cleanAdminApi : base.admin.apiUrl;
+  const adminApiUrl =
+    cleanAdminApi === SERVER_PROXY_SENTINEL || isExternalHttpUrl(cleanAdminApi)
+      ? cleanAdminApi
+      : base.admin.apiUrl;
   const adminIdleMinutes = parseAdminIdleMinutes(remoteConfig.admin_idle_minutes);
   const envDriveKey =
     (typeof import.meta !== 'undefined' &&

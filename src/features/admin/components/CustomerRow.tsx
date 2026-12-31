@@ -22,6 +22,7 @@ interface Props {
   record: CustomerRecord;
   showOwner?: boolean;
   saving?: boolean;
+  readOnly?: boolean;
   onAddToSlot: (record: CustomerRecord) => void;
   onEdit: (record: CustomerRecord) => void;
   onQuickRenew: (record: CustomerRecord, months: number) => void;
@@ -35,6 +36,7 @@ export function CustomerRow({
   record,
   showOwner = false,
   saving = false,
+  readOnly = false,
   onAddToSlot,
   onEdit,
   onQuickRenew,
@@ -80,15 +82,17 @@ export function CustomerRow({
           )}
           <span className="italic">Slot trống — sẵn sàng thêm khách</span>
         </div>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => onAddToSlot(record)}
-          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Thêm khách
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => onAddToSlot(record)}
+            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Thêm khách
+          </button>
+        )}
       </div>
     );
   }
@@ -201,53 +205,63 @@ export function CustomerRow({
         {/* Ô nhập/sửa Giá đã bán trực tiếp */}
         <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
           <span className="text-[10px] font-bold uppercase text-slate-400">Giá:</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={priceDraft}
-            onChange={(e) => {
-              setPriceDraft(e.target.value);
-              setPriceDirty(true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commitInlinePrice();
-            }}
-            placeholder="0"
-            title={`Giá hiển thị: ${formatShortPriceVnd(record.price)} (nhập số gọn như 100, 360 hoặc VNĐ đầy đủ)`}
-            className="num w-16 bg-transparent text-right font-mono text-xs font-bold text-slate-900 outline-none dark:text-cyan-300"
-          />
-          {priceDirty ? (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={commitInlinePrice}
-              title="Lưu giá mới lên Google Sheet"
-              className="rounded bg-emerald-600 p-0.5 text-white hover:bg-emerald-500"
-            >
-              <Check className="h-3 w-3" />
-            </button>
-          ) : (
-            <span className="text-[10px] text-slate-400">
-              {record.price && record.price < 10_000 ? 'k' : 'đ'}
+          {readOnly ? (
+            <span className="num font-mono text-xs font-bold text-slate-900 dark:text-cyan-300">
+              {formatShortPriceVnd(record.price)}
             </span>
+          ) : (
+            <>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={priceDraft}
+                onChange={(e) => {
+                  setPriceDraft(e.target.value);
+                  setPriceDirty(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitInlinePrice();
+                }}
+                placeholder="0"
+                title={`Giá hiển thị: ${formatShortPriceVnd(record.price)} (nhập số gọn như 100, 360 hoặc VNĐ đầy đủ)`}
+                className="num w-16 bg-transparent text-right font-mono text-xs font-bold text-slate-900 outline-none dark:text-cyan-300"
+              />
+              {priceDirty ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={commitInlinePrice}
+                  title="Lưu giá mới lên Google Sheet"
+                  className="rounded bg-emerald-600 p-0.5 text-white hover:bg-emerald-500"
+                >
+                  <Check className="h-3 w-3" />
+                </button>
+              ) : (
+                <span className="text-[10px] text-slate-400">
+                  {record.price && record.price < 10_000 ? 'k' : 'đ'}
+                </span>
+              )}
+            </>
           )}
         </div>
 
         {/* Gia hạn nhanh +1T / +3T / +6T / +12T */}
-        <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
-          {[1, 3, 6, 12].map((m) => (
-            <button
-              key={m}
-              type="button"
-              disabled={saving}
-              onClick={() => onQuickRenew(record, m)}
-              className="rounded-md px-2 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-blue-600 hover:text-white disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-cyan-500 dark:hover:text-slate-950"
-              title={`Gia hạn nhanh +${m} tháng`}
-            >
-              +{m}T
-            </button>
-          ))}
-        </div>
+        {!readOnly && (
+          <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+            {[1, 3, 6, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={saving}
+                onClick={() => onQuickRenew(record, m)}
+                className="rounded-md px-2 py-1 text-[11px] font-bold text-slate-600 transition hover:bg-blue-600 hover:text-white disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-cyan-500 dark:hover:text-slate-950"
+                title={`Gia hạn nhanh +${m} tháng`}
+              >
+                +{m}T
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Hành động nhanh */}
         <div className="flex items-center gap-1">
@@ -259,7 +273,7 @@ export function CustomerRow({
           >
             <Copy className="h-3.5 w-3.5" />
           </button>
-          {onMoveSlot && (
+          {!readOnly && onMoveSlot && (
             <button
               type="button"
               disabled={saving}
@@ -270,24 +284,28 @@ export function CustomerRow({
               <ArrowRightLeft className="h-3.5 w-3.5" />
             </button>
           )}
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => onEdit(record)}
-            title="Chỉnh sửa đầy đủ"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:text-cyan-300"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => onClearSlot(record)}
-            title="Xóa khách khỏi slot (giữ nguyên nhóm Mail chủ & công thức)"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onEdit(record)}
+                title="Chỉnh sửa đầy đủ"
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-300 dark:hover:text-cyan-300"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onClearSlot(record)}
+                title="Xóa khách khỏi slot (giữ nguyên nhóm Mail chủ & công thức)"
+                className="grid h-8 w-8 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

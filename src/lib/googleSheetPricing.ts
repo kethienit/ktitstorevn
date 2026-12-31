@@ -1,4 +1,5 @@
 import { classifyProductCategory, FALLBACK_NOTICE, type DigitalProduct } from '../data/products';
+import { fetchPublicData, type PublicPricingRow } from './publicDataApi';
 
 export interface SheetPricingPayload {
   products: DigitalProduct[];
@@ -266,14 +267,96 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
   };
 }
 
+function mapPublicPricingRows(rows: PublicPricingRow[], notice?: string): SheetPricingPayload {
+  const products: DigitalProduct[] = [];
+  let nameGroup = 0;
+  let typeGroup = 0;
+  let noteGroup = 0;
+  let prevName = '';
+  let prevType = '';
+  let prevNote = '';
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const name = cleanText(String(r.name || ''));
+    if (!name) continue;
+    const type = cleanText(String(r.type || '')) || 'Tiêu chuẩn';
+    const duration = cleanText(String(r.duration || '')) || 'Liên hệ';
+    const warranty = cleanText(String(r.warranty || ''));
+    const note = cleanText(String(r.note || ''));
+    const rawPriceStr = cleanText(String(r.price || ''));
+
+    let price: number | null = null;
+    let priceLabel = rawPriceStr || 'Liên hệ';
+    const digitsOnly = rawPriceStr.replace(/[^\d]/g, '');
+    if (digitsOnly && /^\d[\d.,\s]*$/.test(rawPriceStr)) {
+      const n = Number(digitsOnly);
+      if (Number.isFinite(n) && n > 0) {
+        price = n;
+        priceLabel = `${n.toLocaleString('vi-VN')} đ`;
+      }
+    }
+
+    if (name !== prevName) {
+      nameGroup += 1;
+      prevName = name;
+      prevType = '';
+      prevNote = '';
+    }
+    if (type !== prevType) {
+      typeGroup += 1;
+      prevType = type;
+    }
+    if (note !== prevNote) {
+      noteGroup += 1;
+      prevNote = note;
+    }
+
+    const highlight = duration.includes('+') ? 'Tặng thêm tháng' : undefined;
+
+    products.push({
+      stt: Number(r.stt) || i + 1,
+      category: classifyProductCategory(name),
+      name,
+      type,
+      duration,
+      price,
+      priceLabel,
+      warranty,
+      note,
+      highlight,
+      showSavings: Boolean(r.showSavings),
+      featured: Boolean(r.featured),
+      nameGroup,
+      typeGroup,
+      noteGroup,
+    });
+  }
+
+  return {
+    products,
+    notice: notice && notice.trim() ? notice.trim() : FALLBACK_NOTICE,
+  };
+}
+
 export async function fetchGoogleSheetPricing(sheetUrl: string, signal?: AbortSignal): Promise<SheetPricingPayload> {
+  // Ưu tiên đọc từ Vercel Edge Cache (/api/public-data -> Apps Script) để bảo mật Sheet Hạn chế & tốc độ ~50-150ms
+  const publicData = await fetchPublicData({ signal });
+  if (publicData && publicData.pricing.products.length > 0) {
+    const mapped = mapPublicPricingRows(publicData.pricing.products, publicData.pricing.notice);
+    if (mapped.products.length > 0) {
+      return mapped;
+    }
+  }
+
+  // Fallback sang gviz/tq công khai nếu chưa cấu hình APPS_SCRIPT_URL trên server
   const endpoint = buildGoogleSheetGvizUrl(sheetUrl, true);
   if (!endpoint) {
     throw new Error('Đường dẫn Google Sheet trong cấu hình không hợp lệ.');
   }
   const res = await fetch(endpoint, { signal, cache: 'no-store' });
   if (!res.ok) {
-    throw new Error(`Không thể tải Google Sheet (HTTP ${res.status}). Hãy kiểm tra quyền chia sẻ công khai.`);
+    throw new Error(`Không thể tải Google Sheet (HTTP ${res.status}). Hãy kiểm tra quyền chia sẻ hoặc cấu hình APPS_SCRIPT_URL.`);
   }
   const text = await res.text();
   return parseGoogleSheetGviz(text);

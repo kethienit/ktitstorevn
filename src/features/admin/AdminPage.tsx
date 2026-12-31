@@ -2,6 +2,8 @@ import {
   BellRing,
   Check,
   Clock,
+  Eye,
+  History,
   KeyRound,
   LayoutGrid,
   List,
@@ -11,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   Tags,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -21,6 +24,7 @@ import { SITE_CONFIG } from '../../data/siteConfig';
 import { useRemoteConfig } from '../../hooks/useRemoteConfig';
 import { useTheme } from '../../hooks/useTheme';
 import { SlidingSegmentBar } from '../pricing/components/SlidingSegmentBar';
+import { AdminLogModal } from './components/AdminLogModal';
 import { BulkReminderDialog } from './components/BulkReminderDialog';
 import { CustomerFormDialog } from './components/CustomerFormDialog';
 import { CustomerRow } from './components/CustomerRow';
@@ -33,17 +37,22 @@ import { useAdminSession } from './hooks/useAdminSession';
 import { useBackdropClose } from './hooks/useBackdropClose';
 import { ConfigEditorSection } from './pricing/ConfigEditorSection';
 import { PricingEditorSection } from './pricing/PricingEditorSection';
+import { AdminUsersModal } from './users/AdminUsersModal';
 import { VaultSection } from './vault/VaultSection';
 import {
   adminAddCustomer,
   AdminApiError,
   adminChangePassword,
   adminClearSlot,
+  adminFetchLogs,
   adminListCustomers,
+  adminLogActivity,
   adminLogin,
+  adminLogout,
   adminMoveSlot,
   adminRenewCustomer,
   adminUpdateCustomer,
+  type AdminLogEntry,
 } from './lib/adminApi';
 import {
   buildRenewalQrLink,
@@ -53,7 +62,20 @@ import {
   groupByFamily,
   matchesRemainingDaysRange,
 } from './lib/customerLogic';
-import { SERVICE_TABS, type CustomerRecord, type ServiceTabName } from './types';
+import {
+  ADMIN_ROLE_META,
+  canManageAdmins,
+  canViewLogs,
+  getAccessibleSections,
+  hasTabPermission,
+  MIN_ADMIN_PASSWORD_LENGTH,
+} from './lib/rbac';
+import {
+  SERVICE_TABS,
+  type AdminSection,
+  type CustomerRecord,
+  type ServiceTabName,
+} from './types';
 
 type StatusFilter =
   | 'all'
@@ -63,10 +85,9 @@ type StatusFilter =
   | 'expired'
   | 'empty';
 type ViewLayout = 'groups' | 'flat';
-type AdminSection = 'customers' | 'vault' | 'pricing' | 'config';
 
 const INITIAL_MOUNTED_SECTIONS: Record<AdminSection, boolean> = {
-  customers: true,
+  customers: false,
   vault: false,
   pricing: false,
   config: false,
@@ -159,6 +180,12 @@ export default function AdminPage() {
     record: CustomerRecord;
   } | null>(null);
   const [passModalOpen, setPassModalOpen] = useState(false);
+  const [adminUsersOpen, setAdminUsersOpen] = useState(false);
+  const [adminLogOpen, setAdminLogOpen] = useState(false);
+  const [adminLogs, setAdminLogs] = useState<AdminLogEntry[]>([]);
+  const [adminLogTotal, setAdminLogTotal] = useState(0);
+  const [adminLogLoading, setAdminLogLoading] = useState(false);
+  const [adminLogError, setAdminLogError] = useState<string | null>(null);
   const [bulkReminderOpen, setBulkReminderOpen] = useState(false);
   const [moveTarget, setMoveTarget] = useState<CustomerRecord | null>(null);
   const [oldPass, setOldPass] = useState('');
@@ -166,9 +193,21 @@ export default function AdminPage() {
   const [passSaving, setPassSaving] = useState(false);
   const passBackdrop = useBackdropClose(() => setPassModalOpen(false), passSaving);
 
+  const accessibleSections = useMemo(() => getAccessibleSections(session), [session]);
+  const canReadCustomers = hasTabPermission(session, 'customers', 'read');
+  const canWriteCustomers = hasTabPermission(session, 'customers', 'write');
+  const canReadVault = hasTabPermission(session, 'vault', 'read');
+  const canWriteVault = hasTabPermission(session, 'vault', 'write');
+  const canReadPricing = hasTabPermission(session, 'pricing', 'read');
+  const canWritePricing = hasTabPermission(session, 'pricing', 'write');
+  const canReadConfig = hasTabPermission(session, 'config', 'read');
+  const canWriteConfig = hasTabPermission(session, 'config', 'write');
+  const allowLogs = canViewLogs(session);
+  const allowManageAdmins = canManageAdmins(session);
+
   const selectAdminSection = useCallback(
     (next: AdminSection) => {
-      if (next === adminSection) return;
+      if (!accessibleSections.includes(next) || next === adminSection) return;
       if (typeof window !== 'undefined') {
         scrollPositionsRef.current[adminSection] = window.scrollY;
       }
@@ -181,12 +220,45 @@ export default function AdminPage() {
         });
       }
     },
-    [adminSection],
+    [accessibleSections, adminSection],
   );
 
-  // Đăng xuất an toàn: unmount toàn bộ 4 tab & xóa sạch mọi state/cache nhạy cảm trong bộ nhớ
+  // Tự chọn tab hợp lệ đầu tiên & chỉ lazy-mount tab đó khi vừa đăng nhập hoặc khi quyền đổi
+  useEffect(() => {
+    if (!session || accessibleSections.length === 0) return;
+    const nextSection = accessibleSections.includes(adminSection)
+      ? adminSection
+      : accessibleSections[0];
+    if (nextSection !== adminSection) {
+      setAdminSection(nextSection);
+    }
+    setMountedSections((prev) => (prev[nextSection] ? prev : { ...prev, [nextSection]: true }));
+  }, [session, accessibleSections, adminSection]);
+
+  // Đóng modal đổi mật khẩu bằng phím Esc khi không đang lưu
+  useEffect(() => {
+    if (!passModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !passSaving) {
+        setPassModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [passModalOpen, passSaving]);
+
+  // Đăng xuất an toàn: hủy token phía server, unmount toàn bộ 4 tab & xóa sạch state/cache nhạy cảm
   const handleLogout = useCallback(
-    (reason?: string) => {
+    (reason?: string, logKind?: 'manual' | 'idle') => {
+      const activeToken = tokenRef.current;
+      if (activeToken && siteConfig.adminApiUrl && logKind) {
+        void adminLogout(
+          siteConfig.adminApiUrl,
+          activeToken,
+          logKind,
+          siteConfig.adminIdleMinutes,
+        );
+      }
       customersLoadedRef.current = false;
       scrollPositionsRef.current = { customers: 0, vault: 0, pricing: 0, config: 0 };
       setRecords([]);
@@ -205,18 +277,24 @@ export default function AdminPage() {
       setFormTarget(null);
       setMoveTarget(null);
       setBulkReminderOpen(false);
+      setAdminUsersOpen(false);
+      setAdminLogOpen(false);
+      setAdminLogs([]);
+      setAdminLogTotal(0);
+      setAdminLogError(null);
       setPassModalOpen(false);
       setOldPass('');
       setNewPass('');
       clearSession();
       if (reason) setLoginError(reason);
     },
-    [clearSession],
+    [clearSession, siteConfig.adminApiUrl, siteConfig.adminIdleMinutes],
   );
 
   const handleIdleLogout = useCallback(() => {
     handleLogout(
       `Đã tự động đăng xuất do không thao tác trong ${siteConfig.adminIdleMinutes} phút.`,
+      'idle',
     );
   }, [handleLogout, siteConfig.adminIdleMinutes]);
 
@@ -257,6 +335,10 @@ export default function AdminPage() {
         handleLogout(err.message);
         return;
       }
+      if (err instanceof AdminApiError && err.code === 'FORBIDDEN') {
+        showToast(err.message || 'Tài khoản của bạn không có quyền thực hiện thao tác này.');
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Đã có lỗi xảy ra.';
       setListError(msg);
       showToast(msg);
@@ -289,24 +371,20 @@ export default function AdminPage() {
     refreshRemoteConfig();
   }, [refreshRemoteConfig]);
 
-  // Chỉ tải danh sách khách hàng 1 lần duy nhất cho mỗi phiên đăng nhập (không tự tải lại khi đổi tab/đổi mật khẩu)
+  // Chỉ tải danh sách khách hàng 1 lần duy nhất khi có quyền & tab Khách hàng đã được mount
   useEffect(() => {
     if (!session || !siteConfig.adminApiUrl) return;
+    if (!canReadCustomers || !mountedSections.customers) return;
     if (customersLoadedRef.current) return;
     customersLoadedRef.current = true;
     void fetchAll();
-  }, [session, siteConfig.adminApiUrl, fetchAll]);
+  }, [session, siteConfig.adminApiUrl, canReadCustomers, mountedSections.customers, fetchAll]);
 
   const handleLogin = async (username: string, password: string) => {
     setLoginLoading(true);
     setLoginError(null);
     try {
-      const sess = await adminLogin(
-        siteConfig.adminApiUrl,
-        username,
-        password,
-        siteConfig.adminUser,
-      );
+      const sess = await adminLogin(siteConfig.adminApiUrl, username, password);
       saveSession(sess);
     } catch (err) {
       setLoginError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
@@ -380,7 +458,7 @@ export default function AdminPage() {
   const rowKeyOf = (r: CustomerRecord) => `${r.tab}:${r.row}`;
 
   const handleInlineSavePrice = async (record: CustomerRecord, nextPrice: number | null) => {
-    if (!session) return;
+    if (!session || !canWriteCustomers) return;
     const key = rowKeyOf(record);
     setSavingRowKey(key);
     try {
@@ -408,7 +486,7 @@ export default function AdminPage() {
     expireDate: string;
     price: number | null;
   }) => {
-    if (!session || !renewTarget) return;
+    if (!session || !renewTarget || !canWriteCustomers) return;
     const { record } = renewTarget;
     const key = rowKeyOf(record);
     setSavingRowKey(key);
@@ -441,7 +519,7 @@ export default function AdminPage() {
     note: string;
     status: boolean;
   }) => {
-    if (!session || !formTarget) return;
+    if (!session || !formTarget || !canWriteCustomers) return;
     const { mode, record } = formTarget;
     const key = rowKeyOf(record);
     setSavingRowKey(key);
@@ -474,7 +552,7 @@ export default function AdminPage() {
   };
 
   const handleClearSlot = async (record: CustomerRecord) => {
-    if (!session) return;
+    if (!session || !canWriteCustomers) return;
     const ok = window.confirm(
       `Xóa khách "${record.customer}" khỏi dòng ${record.row} (${record.tab}) để trả về slot trống?\n(Ô gộp Mail chủ và công thức Số ngày còn lại vẫn giữ nguyên.)`,
     );
@@ -518,6 +596,14 @@ export default function AdminPage() {
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
+    if (tokenRef.current && siteConfig.adminApiUrl) {
+      void adminLogActivity(siteConfig.adminApiUrl, tokenRef.current, {
+        category: 'Khách hàng',
+        action: 'Nhắc gia hạn',
+        target: `${record.tab} · ${record.customer}`,
+        detail: `Copy tin nhắc gia hạn (Nhóm: ${record.ownerMail || '—'} | Hết hạn: ${record.expireDate || '—'})`,
+      });
+    }
     showToast(`Đã copy tin nhắc (kèm link VietQR) cho ${record.customer}`);
   };
 
@@ -525,7 +611,7 @@ export default function AdminPage() {
     targetSlot: CustomerRecord;
     capacity?: string;
   }) => {
-    if (!session || !moveTarget) return;
+    if (!session || !moveTarget || !canWriteCustomers) return;
     const key = rowKeyOf(moveTarget);
     setSavingRowKey(key);
     try {
@@ -553,6 +639,10 @@ export default function AdminPage() {
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     if (!session) return;
+    if (newPass.trim().length < MIN_ADMIN_PASSWORD_LENGTH) {
+      showToast(`Mật khẩu mới phải có ít nhất ${MIN_ADMIN_PASSWORD_LENGTH} ký tự.`);
+      return;
+    }
     setPassSaving(true);
     try {
       const next = await adminChangePassword(
@@ -561,11 +651,11 @@ export default function AdminPage() {
         oldPass,
         newPass,
       );
-      saveSession({ ...session, token: next.token, expiresAt: next.expiresAt });
+      saveSession(next);
       setOldPass('');
       setNewPass('');
       setPassModalOpen(false);
-      showToast('Đã đổi mật khẩu Admin thành công');
+      showToast('Đã đổi mật khẩu cá nhân thành công');
     } catch (err) {
       handleApiError(err);
     } finally {
@@ -594,10 +684,40 @@ export default function AdminPage() {
   const activeSectionLoading =
     adminSection === 'customers' ? loadingList : sectionLoading[adminSection];
 
+  const fetchAdminLogs = useCallback(async () => {
+    const activeToken = tokenRef.current;
+    if (!activeToken || !siteConfig.adminApiUrl) return;
+    setAdminLogLoading(true);
+    setAdminLogError(null);
+    try {
+      const res = await adminFetchLogs(siteConfig.adminApiUrl, activeToken, 200);
+      if (tokenRef.current !== activeToken) return;
+      setAdminLogs(res.logs);
+      setAdminLogTotal(res.total);
+    } catch (err) {
+      if (err instanceof AdminApiError && err.code === 'UNAUTHORIZED') {
+        handleLogout('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        return;
+      }
+      setAdminLogError(
+        err instanceof Error ? err.message : 'Không tải được nhật ký từ Google Sheet.',
+      );
+    } finally {
+      setAdminLogLoading(false);
+    }
+  }, [siteConfig.adminApiUrl, handleLogout]);
+
+  const handleOpenAdminLogs = () => {
+    if (!allowLogs) return;
+    setAdminLogOpen(true);
+    void fetchAdminLogs();
+  };
+
   const handleHeaderRefresh = () => {
+    if (accessibleSections.length === 0) return;
     if (adminSection === 'customers') {
-      void fetchAll();
-    } else {
+      if (canReadCustomers) void fetchAll();
+    } else if (mountedSections[adminSection]) {
       setRefreshSeq((prev) => ({
         ...prev,
         [adminSection]: prev[adminSection] + 1,
@@ -608,7 +728,6 @@ export default function AdminPage() {
   if (!session) {
     return (
       <LoginForm
-        defaultUsername={siteConfig.adminUser}
         hasApiUrl={Boolean(siteConfig.adminApiUrl)}
         loading={loginLoading}
         error={loginError}
@@ -616,6 +735,10 @@ export default function AdminPage() {
       />
     );
   }
+
+  const roleMeta = ADMIN_ROLE_META[session.role];
+  const showDisplayAndUsername =
+    session.displayName.trim().toLowerCase() !== session.username.trim().toLowerCase();
 
   return (
     <div className="min-h-screen pb-14">
@@ -632,37 +755,75 @@ export default function AdminPage() {
       {/* Standalone Admin Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-night/90">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="ktit-admin-badge grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="ktit-admin-badge grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </span>
-            <div>
-              <h1 className="text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
-                KTIT Admin CRM
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Đang đăng nhập: <strong>{session.username}</strong>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h1 className="text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
+                  KTIT Admin CRM
+                </h1>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold leading-none ${roleMeta.badgeClass}`}
+                >
+                  {roleMeta.label}
+                </span>
+              </div>
+              <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
+                {showDisplayAndUsername ? (
+                  <>
+                    <strong>{session.displayName}</strong>{' '}
+                    <span className="font-mono text-[10px] opacity-80">(@{session.username})</span>
+                  </>
+                ) : (
+                  <strong>@{session.username}</strong>
+                )}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleHeaderRefresh}
-              disabled={activeSectionLoading}
+              disabled={accessibleSections.length === 0 || activeSectionLoading}
               title="Tải lại dữ liệu mới nhất từ Google Sheet cho tab đang mở"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 sm:px-3"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${activeSectionLoading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Làm mới</span>
             </button>
 
+            {allowManageAdmins && (
+              <button
+                type="button"
+                onClick={() => setAdminUsersOpen(true)}
+                title="Quản lý tài khoản Admin & phân quyền (Tab Admin_List)"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 sm:px-3"
+              >
+                <UserCog className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Tài khoản</span>
+              </button>
+            )}
+
+            {allowLogs && (
+              <button
+                type="button"
+                onClick={handleOpenAdminLogs}
+                title="Xem nhật ký hoạt động Admin (Tab Admin_Log)"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 sm:px-3"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Nhật ký</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setPassModalOpen(true)}
-              title="Đổi mật khẩu Admin"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200"
+              title="Đổi mật khẩu cá nhân"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-zinc-200 sm:px-3"
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Đổi MK</span>
@@ -672,8 +833,8 @@ export default function AdminPage() {
 
             <button
               type="button"
-              onClick={() => handleLogout()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+              onClick={() => handleLogout(undefined, 'manual')}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 sm:px-3"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Đăng xuất</span>
@@ -683,32 +844,55 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-[1280px] space-y-6 px-4 pt-6 sm:px-6">
-        {/* Thanh chuyển phân khu: Khách hàng | Tài khoản gốc | Bảng giá | Cấu hình */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {(() => {
-            const sectionTabs: Array<{
-              id: 'customers' | 'vault' | 'pricing' | 'config';
-              label: string;
-              icon: typeof Users;
-            }> = [
-              { id: 'customers', label: 'Khách hàng', icon: Users },
-              { id: 'vault', label: 'Tài khoản gốc', icon: KeyRound },
-              { id: 'pricing', label: 'Bảng giá', icon: Tags },
-              { id: 'config', label: 'Cấu hình', icon: Settings },
-            ];
-            const activeSectionIdx = Math.max(
-              0,
-              sectionTabs.findIndex((t) => t.id === adminSection),
-            );
+        {/* Thanh chuyển phân khu theo quyền (ẩn tab không có quyền, giữ nguyên Keep-Alive) */}
+        {(() => {
+          const allSectionTabs: Array<{
+            id: AdminSection;
+            label: string;
+            icon: typeof Users;
+          }> = [
+            { id: 'customers', label: 'Khách hàng', icon: Users },
+            { id: 'vault', label: 'Tài khoản gốc', icon: KeyRound },
+            { id: 'pricing', label: 'Bảng giá', icon: Tags },
+            { id: 'config', label: 'Cấu hình', icon: Settings },
+          ];
+          const visibleSectionTabs = allSectionTabs.filter((tab) =>
+            accessibleSections.includes(tab.id),
+          );
+
+          if (visibleSectionTabs.length === 0) {
             return (
+              <div className="cyber-pricing-card rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-white/15 dark:bg-zinc-900/70">
+                <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Tài khoản chưa được cấp quyền xem phân khu nào
+                </p>
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                  Hãy liên hệ Chủ shop để mở quyền truy cập các tab quản trị phù hợp
+                  {allowLogs ? ', hoặc mở mục Nhật ký ở góc trên.' : '.'}
+                </p>
+              </div>
+            );
+          }
+
+          const activeSectionIdx = Math.max(
+            0,
+            visibleSectionTabs.findIndex((t) => t.id === adminSection),
+          );
+          const containerCls =
+            visibleSectionTabs.length === 1
+              ? 'ktit-seg-track inline-flex w-auto gap-1'
+              : 'ktit-seg-track grid w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto';
+
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <SlidingSegmentBar
                 ariaLabel="Chuyển phân khu quản trị"
                 selectedIndex={activeSectionIdx}
                 onSelect={(idx) => {
-                  const target = sectionTabs[idx];
+                  const target = visibleSectionTabs[idx];
                   if (target) selectAdminSection(target.id);
                 }}
-                options={sectionTabs.map((tab) => {
+                options={visibleSectionTabs.map((tab) => {
                   const Icon = tab.icon;
                   return {
                     id: tab.id,
@@ -720,7 +904,7 @@ export default function AdminPage() {
                     ),
                   };
                 })}
-                containerClassName="ktit-seg-track grid w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto"
+                containerClassName={containerCls}
                 thumbClassName="is-themed"
                 getButtonClassName={(isSelected) =>
                   `ktit-seg-btn inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-xs sm:gap-2 sm:px-4${
@@ -728,17 +912,18 @@ export default function AdminPage() {
                   }`
                 }
               />
-            );
-          })()}
-        </div>
+            </div>
+          );
+        })()}
 
         {/* Lazy-mount + Keep-Alive: chỉ tải 1 lần khi mở tab lần đầu, ẩn bằng CSS hidden khi đổi tab */}
-        {mountedSections.vault && (
+        {canReadVault && mountedSections.vault && (
           <div className={adminSection === 'vault' ? '' : 'hidden'}>
             <VaultSection
               apiUrl={siteConfig.adminApiUrl}
               token={session.token}
               isActive={adminSection === 'vault'}
+              readOnly={!canWriteVault}
               refreshSeq={refreshSeq.vault}
               onLoadingChange={handleVaultLoadingChange}
               onApiError={handleApiError}
@@ -747,12 +932,13 @@ export default function AdminPage() {
           </div>
         )}
 
-        {mountedSections.pricing && (
+        {canReadPricing && mountedSections.pricing && (
           <div className={adminSection === 'pricing' ? '' : 'hidden'}>
             <PricingEditorSection
               apiUrl={siteConfig.adminApiUrl}
               token={session.token}
               isActive={adminSection === 'pricing'}
+              readOnly={!canWritePricing}
               refreshSeq={refreshSeq.pricing}
               onLoadingChange={handlePricingLoadingChange}
               onApiError={handleApiError}
@@ -761,12 +947,13 @@ export default function AdminPage() {
           </div>
         )}
 
-        {mountedSections.config && (
+        {canReadConfig && mountedSections.config && (
           <div className={adminSection === 'config' ? '' : 'hidden'}>
             <ConfigEditorSection
               apiUrl={siteConfig.adminApiUrl}
               token={session.token}
               isActive={adminSection === 'config'}
+              readOnly={!canWriteConfig}
               refreshSeq={refreshSeq.config}
               onLoadingChange={handleConfigLoadingChange}
               onApiError={handleApiError}
@@ -776,7 +963,20 @@ export default function AdminPage() {
           </div>
         )}
 
-        <div className={adminSection === 'customers' ? 'space-y-6' : 'hidden'}>
+        {canReadCustomers && mountedSections.customers && (
+          <div className={adminSection === 'customers' ? 'space-y-6' : 'hidden'}>
+            {!canWriteCustomers && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-zinc-100">
+                  <Eye className="h-3 w-3" />
+                  Chế độ chỉ xem
+                </span>
+                <span>
+                  Bạn có thể tra cứu danh sách khách &amp; sao chép tin nhắc gia hạn; các nút thêm,
+                  sửa, gia hạn và xóa đang được khóa.
+                </span>
+              </div>
+            )}
             <DashboardCards stats={stats} />
 
         {listError && (
@@ -955,6 +1155,7 @@ export default function AdminPage() {
                     <CustomerRow
                       key={rowKeyOf(rec)}
                       record={rec}
+                      readOnly={!canWriteCustomers}
                       saving={savingRowKey === rowKeyOf(rec)}
                       onAddToSlot={(r) => setFormTarget({ mode: 'add', record: r })}
                       onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
@@ -976,6 +1177,7 @@ export default function AdminPage() {
                 key={rowKeyOf(rec)}
                 record={rec}
                 showOwner
+                readOnly={!canWriteCustomers}
                 saving={savingRowKey === rowKeyOf(rec)}
                 onAddToSlot={(r) => setFormTarget({ mode: 'add', record: r })}
                 onEdit={(r) => setFormTarget({ mode: 'edit', record: r })}
@@ -988,11 +1190,12 @@ export default function AdminPage() {
             ))}
           </div>
         )}
-        </div>
+          </div>
+        )}
       </main>
 
       {/* Dialogs */}
-      {renewTarget && (
+      {canWriteCustomers && renewTarget && (
         <RenewDialog
           record={renewTarget.record}
           initialMonths={renewTarget.months}
@@ -1002,7 +1205,7 @@ export default function AdminPage() {
         />
       )}
 
-      {formTarget && (
+      {canWriteCustomers && formTarget && (
         <CustomerFormDialog
           mode={formTarget.mode}
           record={formTarget.record}
@@ -1012,7 +1215,7 @@ export default function AdminPage() {
         />
       )}
 
-      {bulkReminderOpen && (
+      {canReadCustomers && bulkReminderOpen && (
         <BulkReminderDialog
           title={bulkFilterLabel}
           activeTab={activeTab}
@@ -1020,11 +1223,20 @@ export default function AdminPage() {
           allRecords={bulkAllMatchedRecords}
           reminderTemplate={siteConfig.renewalReminderTemplate}
           onToast={showToast}
+          onLogReminder={(target, detail) => {
+            if (!tokenRef.current || !siteConfig.adminApiUrl) return;
+            void adminLogActivity(siteConfig.adminApiUrl, tokenRef.current, {
+              category: 'Khách hàng',
+              action: 'Nhắc gia hạn',
+              target,
+              detail,
+            });
+          }}
           onClose={() => setBulkReminderOpen(false)}
         />
       )}
 
-      {moveTarget && (
+      {canWriteCustomers && moveTarget && (
         <MoveSlotDialog
           source={moveTarget}
           sameTabRecords={records.filter((r) => r.tab === moveTarget.tab)}
@@ -1072,12 +1284,12 @@ export default function AdminPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
-                  Mật khẩu mới (tối thiểu 4 ký tự)
+                  Mật khẩu mới (tối thiểu {MIN_ADMIN_PASSWORD_LENGTH} ký tự)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={4}
+                  minLength={MIN_ADMIN_PASSWORD_LENGTH}
                   value={newPass}
                   onChange={(e) => setNewPass(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
@@ -1105,6 +1317,30 @@ export default function AdminPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal Quản lý tài khoản Admin (chỉ Chủ shop / super_admin) */}
+      {allowManageAdmins && adminUsersOpen && (
+        <AdminUsersModal
+          apiUrl={siteConfig.adminApiUrl}
+          session={session}
+          onSelfSessionUpdated={saveSession}
+          onApiError={handleApiError}
+          onToast={showToast}
+          onClose={() => setAdminUsersOpen(false)}
+        />
+      )}
+
+      {/* Modal nhật ký hoạt động Admin (Tab Admin_Log) */}
+      {allowLogs && adminLogOpen && (
+        <AdminLogModal
+          logs={adminLogs}
+          total={adminLogTotal}
+          loading={adminLogLoading}
+          error={adminLogError}
+          onRefresh={() => void fetchAdminLogs()}
+          onClose={() => setAdminLogOpen(false)}
+        />
       )}
 
       {/* Modal cảnh báo sắp tự động đăng xuất do không thao tác */}

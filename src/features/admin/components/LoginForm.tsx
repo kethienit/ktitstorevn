@@ -4,23 +4,23 @@ import { ThemeToggle } from '../../../components/ui/ThemeToggle';
 import { useTheme } from '../../../hooks/useTheme';
 
 interface Props {
-  defaultUsername: string;
   hasApiUrl: boolean;
   loading: boolean;
   error: string | null;
   onSubmit: (username: string, password: string) => void;
 }
 
-export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit }: Props) {
+export function LoginForm({ hasApiUrl, loading, error, onSubmit }: Props) {
   const { theme, setTheme } = useTheme();
-  const [username, setUsername] = useState(defaultUsername);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (loading || !username.trim() || !password) return;
-    onSubmit(username.trim(), password);
+    const cleanUser = username.trim().toLowerCase();
+    if (loading || !cleanUser || !password) return;
+    onSubmit(cleanUser, password);
   };
 
   return (
@@ -74,7 +74,7 @@ export function LoginForm({ defaultUsername, hasApiUrl, loading, error, onSubmit
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:focus:border-cyan-400"
-              placeholder="admin"
+              placeholder="Nhập tên đăng nhập..."
               required
             />
           </div>

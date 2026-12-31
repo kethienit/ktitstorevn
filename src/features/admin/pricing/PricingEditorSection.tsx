@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ExternalLink,
+  Eye,
   History,
   PackagePlus,
   RefreshCw,
@@ -55,6 +56,7 @@ interface Props {
   apiUrl: string;
   token: string;
   isActive?: boolean;
+  readOnly?: boolean;
   refreshSeq?: number;
   onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
@@ -65,6 +67,7 @@ export function PricingEditorSection({
   apiUrl,
   token,
   isActive = true,
+  readOnly = false,
   refreshSeq = 0,
   onLoadingChange,
   onApiError,
@@ -590,20 +593,29 @@ export function PricingEditorSection({
             </span>
           )}
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => setAddProductOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
-          >
-            <PackagePlus className="h-3.5 w-3.5" />
-            <span>Thêm sản phẩm</span>
-            {hasSavedProductDraft && (
-              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
-                nháp
-              </span>
-            )}
-          </button>
+          {readOnly && (
+            <span className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-50 px-3 text-xs font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200">
+              <Eye className="h-3.5 w-3.5" />
+              <span>Chế độ chỉ xem</span>
+            </span>
+          )}
+
+          {!readOnly && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setAddProductOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+            >
+              <PackagePlus className="h-3.5 w-3.5" />
+              <span>Thêm sản phẩm</span>
+              {hasSavedProductDraft && (
+                <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">
+                  nháp
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -685,6 +697,7 @@ export function PricingEditorSection({
               drafts={drafts}
               isCyber={isCyber}
               busy={saving}
+              readOnly={readOnly}
               onPatchRow={handlePatchRow}
               onPatchGroup={handlePatchGroup}
               onRequestAddVariant={setAddTarget}
@@ -696,7 +709,7 @@ export function PricingEditorSection({
       )}
 
       {/* Thanh Lưu hàng loạt ghim dưới đáy */}
-      {dirtyFieldCount > 0 && (
+      {!readOnly && dirtyFieldCount > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
           <div
             className={`pointer-events-auto mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 shadow-2xl backdrop-blur-xl ${
