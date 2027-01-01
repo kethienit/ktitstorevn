@@ -1,19 +1,27 @@
 /**
  * ============================================================================
- * KTIT STORE — ADMIN CRM API (Google Apps Script Web App)
+ * KTIT STORE — UNIFIED ADMIN CRM & PUBLIC API (Google Apps Script Web App)
  * ============================================================================
- * Hướng dẫn cài đặt (3 phút):
- * 1. Mở Google Sheet khách hàng -> Tiện ích mở rộng (Extensions) -> Apps Script.
- * 2. Xóa code mặc định, dán toàn bộ file này vào Code.gs -> bấm Lưu (Ctrl+S).
- * 3. Chọn hàm `setupAdmin` trên thanh công cụ -> bấm Run (Chạy) -> cấp quyền.
- *    (Mật khẩu khởi tạo mặc định là "admin", có thể đổi ngay trên trang Admin).
- * 4. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới (New deployment):
+ * Kiến trúc 1 file Google Sheet duy nhất (`KTIT Store App`):
+ * - Khách hàng:      YTB VN, GG One, Office 365
+ * - Kho TK gốc 2FA:  MK YTB VN, MK GG One, MK Office 365
+ * - Bảng giá & Web:  Bảng Giá, Config, Features, Album_Links, Drive_TuMo, Drive_ChiaSe, Version
+ * - Quản trị & Log:  Admin_List, Admin_Log, Price_Log
+ *
+ * Hướng dẫn cài đặt:
+ * 1. Mở file `KTIT Store App` -> Tiện ích mở rộng (Extensions) -> Apps Script.
+ * 2. Dán toàn bộ file này vào Code.gs -> bấm Lưu (Ctrl+S).
+ * 3. Chọn hàm `setupAdmin` -> bấm Run (Chạy) -> cấp quyền (tạo TOKEN_SECRET; nếu
+ *    tab Admin_List đã có sẵn tài khoản thì giữ nguyên 100% mật khẩu hiện tại).
+ * 4. Vào Project Settings -> Script Properties -> thêm `ADMIN_PROXY_SECRET`
+ *    (khớp đúng giá trị trên Vercel).
+ * 5. Bấm Triển khai (Deploy) -> Tùy chọn triển khai mới (New deployment):
  *    - Loại: Ứng dụng web (Web app)
  *    - Thực thi dưới tư cách (Execute as): Tôi (Me)
  *    - Ai có quyền truy cập (Who has access): Bất kỳ ai (Anyone)
- * 5. Copy URL Web App (dạng https://script.google.com/macros/s/.../exec)
- *    dán vào ô `admin_api_url` ở tab `Config` của Google Sheet quản lý.
- * 6. Chuyển quyền chia sẻ file Sheet khách hàng sang "Hạn chế (Restricted)".
+ * 6. Copy URL Web App (.../exec) cập nhật vào biến `APPS_SCRIPT_URL` trên Vercel
+ *    (và `.env.local` nếu chạy local) -> Redeploy Vercel.
+ * 7. Giữ quyền chia sẻ file `KTIT Store App` ở chế độ "Hạn chế (Restricted)".
  * ============================================================================
  */
 
@@ -142,8 +150,9 @@ function verifyProxySecret_(body) {
 function doGet() {
   return jsonOut({
     ok: true,
-    service: 'KTIT Store Admin CRM API',
-    version: '2.8.2',
+    service: 'KTIT Store Unified CRM API',
+    mode: 'single-sheet',
+    version: '2.8.3',
   });
 }
 
@@ -1897,13 +1906,12 @@ function jsonOut(obj) {
 }
 
 // ============================================================================
-// KHO TÀI KHOẢN GỐC (MK KTIT APP) — TÁCH BIỆT HOÀN TOÀN VỚI KHÁCH HÀNG
+// KHO TÀI KHOẢN GỐC 2FA (Tabs `MK YTB VN`, `MK GG One`, `MK Office 365` trong KTIT Store App)
 // ============================================================================
-
-var DEFAULT_VAULT_SHEET_ID = '1Btvr6rT8By200BGleEFSuH4GlKXdoWkeMU-CAREUh7c';
 
 var VAULT_SCHEMAS = {
   'YTB VN': {
+    sheetName: 'MK YTB VN',
     headerRow: 5,
     dataStartRow: 8,
     nameCol: 2,         // B: Tên
@@ -1916,6 +1924,7 @@ var VAULT_SCHEMAS = {
     maxCol: 8,
   },
   'GG One': {
+    sheetName: 'MK GG One',
     headerRow: 5,
     dataStartRow: 8,
     codeCol: 2,         // B: Mã (01 - 10TB...)
@@ -1930,6 +1939,7 @@ var VAULT_SCHEMAS = {
     maxCol: 10,
   },
   'Office 365': {
+    sheetName: 'MK Office 365',
     headerRow: 5,
     dataStartRow: 7,
     nameCol: 2,         // B: Tên
@@ -1947,9 +1957,13 @@ var VAULT_SCHEMAS = {
 };
 
 function getVaultSpreadsheet() {
-  var props = PropertiesService.getScriptProperties();
-  var sheetId = String(props.getProperty('VAULT_SHEET_ID') || DEFAULT_VAULT_SHEET_ID).trim();
-  return SpreadsheetApp.openById(sheetId);
+  return getAppSpreadsheet_();
+}
+
+function getVaultSheet_(ss, tabName) {
+  var schema = VAULT_SCHEMAS[tabName];
+  if (!schema) return null;
+  return ss.getSheetByName(schema.sheetName || tabName);
 }
 
 function handleVaultList() {
@@ -1960,7 +1974,7 @@ function handleVaultList() {
 
   for (var t = 0; t < tabNames.length; t++) {
     var tabName = tabNames[t];
-    var sheet = ss.getSheetByName(tabName);
+    var sheet = getVaultSheet_(ss, tabName);
     if (!sheet) continue;
     var schema = VAULT_SCHEMAS[tabName];
     var tabItems = readVaultTabRecords(sheet, tabName, schema, tz);
@@ -2167,8 +2181,8 @@ function handleVaultAdd(body, currentUser) {
 
   var ss = getVaultSpreadsheet();
   var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
-  var sheet = ss.getSheetByName(tabName);
-  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+  var sheet = getVaultSheet_(ss, tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + (schema.sheetName || tabName) + ' trong KTIT Store App.' };
 
   var lastRow = Math.max(sheet.getLastRow(), schema.dataStartRow - 1);
   var targetRow = lastRow + 1;
@@ -2200,8 +2214,8 @@ function handleVaultUpdate(body, currentUser) {
 
   var ss = getVaultSpreadsheet();
   var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
-  var sheet = ss.getSheetByName(tabName);
-  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+  var sheet = getVaultSheet_(ss, tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + (schema.sheetName || tabName) + ' trong KTIT Store App.' };
 
   var row = Number(body.row);
   if (!row || row < schema.dataStartRow || row > sheet.getLastRow() + 5) {
@@ -2256,8 +2270,8 @@ function handleVaultDelete(body, currentUser) {
   if (!schema) return { ok: false, error: 'Tab Kho tài khoản không hợp lệ.' };
 
   var ss = getVaultSpreadsheet();
-  var sheet = ss.getSheetByName(tabName);
-  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + tabName + ' trong MK KTIT APP.' };
+  var sheet = getVaultSheet_(ss, tabName);
+  if (!sheet) return { ok: false, error: 'Không tìm thấy tab ' + (schema.sheetName || tabName) + ' trong KTIT Store App.' };
 
   var row = Number(body.row);
   if (!row || row < schema.dataStartRow || row > sheet.getLastRow() + 5) {
@@ -2365,9 +2379,7 @@ function handleLogDriveHistory(body) {
   }
 
   try {
-    var props = PropertiesService.getScriptProperties();
-    var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
-    var ss = SpreadsheetApp.openById(sheetId);
+    var ss = getAppSpreadsheet_();
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
 
     var sheet = ss.getSheetByName(tabName);
@@ -2504,9 +2516,7 @@ function handleSaveAlbumLink(body) {
   }
 
   try {
-    var props = PropertiesService.getScriptProperties();
-    var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
-    var ss = SpreadsheetApp.openById(sheetId);
+    var ss = getAppSpreadsheet_();
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
     var sheet = ensureAlbumLinksSheet_(ss);
 
@@ -2596,9 +2606,7 @@ function handleGetAlbumLink(body) {
     return { ok: false, code: 'NOT_FOUND', error: 'Thiếu slug album.' };
   }
 
-  var props = PropertiesService.getScriptProperties();
-  var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
-  var ss = SpreadsheetApp.openById(sheetId);
+  var ss = getAppSpreadsheet_();
   var sheet = ss.getSheetByName(ALBUM_LINKS_TAB_NAME);
   if (!sheet || sheet.getLastRow() < 2) {
     return { ok: false, code: 'NOT_FOUND', error: 'Chưa có dữ liệu link rút gọn.' };
@@ -2647,10 +2655,16 @@ var PRICING_HEADER_ROW = 7;
 var PRICING_START_ROW = 8;
 var PRICING_COL_COUNT = 10;
 
-function getPricingSpreadsheet_() {
+function getAppSpreadsheet_() {
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
   var props = PropertiesService.getScriptProperties();
   var sheetId = String(props.getProperty('CONFIG_SHEET_ID') || DEFAULT_CONFIG_SHEET_ID).trim();
   return SpreadsheetApp.openById(sheetId);
+}
+
+function getPricingSpreadsheet_() {
+  return getAppSpreadsheet_();
 }
 
 function getPricingSheet_(ss) {
