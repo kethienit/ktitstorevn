@@ -120,9 +120,15 @@ async function forwardToAppsScript(targetUrl, payload) {
 }
 
 function extractClientMeta(req) {
-  const xff = String(req.headers['x-forwarded-for'] || '').trim();
+  const vercelXff = String(req.headers['x-vercel-forwarded-for'] || '').trim();
   const realIp = String(req.headers['x-real-ip'] || '').trim();
-  const rawIp = (xff ? xff.split(',')[0].trim() : '') || realIp || req.socket?.remoteAddress || '';
+  const xff = String(req.headers['x-forwarded-for'] || '').trim();
+  const rawIp =
+    (vercelXff ? vercelXff.split(',')[0].trim() : '') ||
+    realIp ||
+    (xff ? xff.split(',')[0].trim() : '') ||
+    req.socket?.remoteAddress ||
+    '';
   const ip = rawIp.replace(/^::ffff:/, '').trim();
 
   let city = String(req.headers['x-vercel-ip-city'] || '').trim();

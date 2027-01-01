@@ -1119,6 +1119,7 @@ html.theme-tet-dark .dark\:bg-sky-500\/10:not(.tet-preserve),
 html.theme-tet-dark .dark\:bg-cyan-500\/15:not(.tet-preserve),
 html.theme-tet-dark .dark\:bg-cyan-500\/20:not(.tet-preserve),
 html.theme-tet-dark .dark\:bg-cyan-500\/25:not(.tet-preserve),
+html.theme-tet-dark .dark\:bg-cyan-400\/25:not(.tet-preserve),
 html.theme-tet-dark .bg-blue-500\/15:not(.tet-preserve),
 html.theme-tet-dark .bg-cyan-500\/15:not(.tet-preserve) {
   background-color: rgba(212, 175, 55, 0.15) !important;
@@ -1130,6 +1131,7 @@ html.theme-tet-dark .dark\:border-blue-500\/30:not(.tet-preserve),
 html.theme-tet-dark .dark\:border-blue-500\/45:not(.tet-preserve),
 html.theme-tet-dark .dark\:border-cyan-400:not(.tet-preserve),
 html.theme-tet-dark .dark\:border-cyan-400\/40:not(.tet-preserve),
+html.theme-tet-dark .dark\:border-cyan-400\/50:not(.tet-preserve),
 html.theme-tet-dark .dark\:border-cyan-400\/60:not(.tet-preserve),
 html.theme-tet-dark .dark\:border-indigo-500\/30:not(.tet-preserve) {
   border-color: rgba(245, 196, 81, 0.5) !important;
@@ -1142,6 +1144,7 @@ html.theme-tet-dark .dark\:text-indigo-400:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-indigo-300:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-sky-400:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-sky-300:not(.tet-preserve),
+html.theme-tet-dark .dark\:text-cyan-400:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-cyan-300:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-cyan-200:not(.tet-preserve),
 html.theme-tet-dark .dark\:text-cyan-100:not(.tet-preserve),
@@ -1150,6 +1153,12 @@ html.theme-tet-dark .dark\:hover\:text-blue-300:not(.tet-preserve):hover,
 html.theme-tet-dark .dark\:hover\:text-cyan-300:not(.tet-preserve):hover,
 html.theme-tet-dark .group:hover .dark\:group-hover\:text-blue-400:not(.tet-preserve) {
   color: #f5c451 !important;
+}
+
+html.theme-tet-dark .dark\:hover\:bg-cyan-500:not(.tet-preserve):hover,
+html.theme-tet-dark .dark\:hover\:bg-cyan-400:not(.tet-preserve):hover {
+  background-color: #c81e2b !important;
+  color: #faf5f0 !important;
 }
 
 html.theme-tet-dark .dark\:hover\:border-blue-500\/50:not(.tet-preserve):hover,
@@ -2198,6 +2207,7 @@ html.theme-noel-dark .dark\:bg-sky-500\/10:not(.tet-preserve),
 html.theme-noel-dark .dark\:bg-cyan-500\/15:not(.tet-preserve),
 html.theme-noel-dark .dark\:bg-cyan-500\/20:not(.tet-preserve),
 html.theme-noel-dark .dark\:bg-cyan-500\/25:not(.tet-preserve),
+html.theme-noel-dark .dark\:bg-cyan-400\/25:not(.tet-preserve),
 html.theme-noel-dark .bg-blue-500\/15:not(.tet-preserve),
 html.theme-noel-dark .bg-cyan-500\/15:not(.tet-preserve) {
   background-color: rgba(16, 185, 129, 0.14) !important;
@@ -2209,6 +2219,7 @@ html.theme-noel-dark .dark\:border-blue-500\/30:not(.tet-preserve),
 html.theme-noel-dark .dark\:border-blue-500\/45:not(.tet-preserve),
 html.theme-noel-dark .dark\:border-cyan-400:not(.tet-preserve),
 html.theme-noel-dark .dark\:border-cyan-400\/40:not(.tet-preserve),
+html.theme-noel-dark .dark\:border-cyan-400\/50:not(.tet-preserve),
 html.theme-noel-dark .dark\:border-cyan-400\/60:not(.tet-preserve),
 html.theme-noel-dark .dark\:border-indigo-500\/30:not(.tet-preserve) {
   border-color: rgba(167, 196, 184, 0.55) !important;
@@ -2229,6 +2240,12 @@ html.theme-noel-dark .dark\:hover\:text-blue-300:not(.tet-preserve):hover,
 html.theme-noel-dark .dark\:hover\:text-cyan-300:not(.tet-preserve):hover,
 html.theme-noel-dark .group:hover .dark\:group-hover\:text-blue-400:not(.tet-preserve) {
   color: #6ee7b7 !important;
+}
+
+html.theme-noel-dark .dark\:hover\:bg-cyan-500:not(.tet-preserve):hover,
+html.theme-noel-dark .dark\:hover\:bg-cyan-400:not(.tet-preserve):hover {
+  background-color: #b91c1c !important;
+  color: #ffffff !important;
 }
 
 html.theme-noel-dark .dark\:hover\:border-blue-500\/50:not(.tet-preserve):hover,
@@ -2505,6 +2522,10 @@ html.theme-tet-dark .ktit-admin-accent-link {
 html.theme-tet-dark .ktit-admin-accent-link:hover {
   background-color: rgba(212, 175, 55, 0.14) !important;
 }
+html.theme-tet-dark .ktit-admin-revenue-badge {
+  background-color: rgba(212, 175, 55, 0.16) !important;
+  color: #f5c451 !important;
+}
 
 /* Giáng Sinh Sáng */
 html.theme-noel-light .ktit-admin-badge,
@@ -2567,6 +2588,10 @@ html.theme-noel-dark .ktit-admin-accent-link {
 }
 html.theme-noel-dark .ktit-admin-accent-link:hover {
   background-color: rgba(16, 185, 129, 0.15) !important;
+}
+html.theme-noel-dark .ktit-admin-revenue-badge {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #6ee7b7 !important;
 }
 html.theme-noel-dark .ktit-tier-badge {
   background-color: rgba(16, 185, 129, 0.14) !important;

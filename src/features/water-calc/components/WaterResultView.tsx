@@ -71,7 +71,13 @@ export function WaterResultView({ mode, region, result }: Props) {
                 </>
               ) : (
                 <>
-                  <div className="num text-3xl font-extrabold leading-none tracking-tight text-sky-600 dark:text-sky-400 sm:text-4xl">
+                  <div
+                    className={`num font-extrabold leading-tight tracking-tight text-sky-600 dark:text-sky-400 sm:leading-none ${
+                      result.totalPayment >= 1_000_000_000
+                        ? 'text-xl sm:text-3xl'
+                        : 'text-3xl sm:text-4xl'
+                    }`}
+                  >
                     {formatVnd(result.totalPayment)}
                   </div>
                   <div className="num mt-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -92,8 +98,10 @@ export function WaterResultView({ mode, region, result }: Props) {
               <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Thuế GTGT</div>
               <div className="num mt-1 whitespace-nowrap text-xs font-bold sm:text-sm">{formatVnd(result.totalVat)}</div>
               {result.envVat > 0 && (
-                <div className="num text-[10px] text-slate-400">
-                  Nước {formatVnd(result.waterVat)} + TN {formatVnd(result.envVat)}
+                <div className="num mt-0.5 flex flex-wrap gap-x-1 text-[10px] text-slate-400">
+                  <span className="whitespace-nowrap">Nước {formatVnd(result.waterVat)}</span>
+                  <span>+</span>
+                  <span className="whitespace-nowrap">TN {formatVnd(result.envVat)}</span>
                 </div>
               )}
             </div>

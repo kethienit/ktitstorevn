@@ -221,14 +221,14 @@ export default function LunarCalendarPage() {
               />
 
               {dir === 'solarToLunar' ? (
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                   <div>
                     <FieldLabel htmlFor="s-day">Ngày</FieldLabel>
                     <select
                       id="s-day"
                       value={Math.min(sDay, maxSolarDay)}
                       onChange={(e) => setSDay(Number(e.target.value))}
-                      className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                     >
                       {Array.from({ length: maxSolarDay }, (_, i) => i + 1).map((d) => (
                         <option key={d} value={d}>
@@ -243,7 +243,7 @@ export default function LunarCalendarPage() {
                       id="s-month"
                       value={sMonth}
                       onChange={(e) => setSMonth(Number(e.target.value))}
-                      className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                     >
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                         <option key={m} value={m}>
@@ -258,7 +258,7 @@ export default function LunarCalendarPage() {
                       id="s-year"
                       value={sYear}
                       onChange={(e) => setSYear(Number(e.target.value))}
-                      className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                     >
                       {Array.from({ length: 201 }, (_, i) => 1900 + i).map((y) => (
                         <option key={y} value={y}>
@@ -270,14 +270,14 @@ export default function LunarCalendarPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
                     <div>
                       <FieldLabel htmlFor="l-day">Ngày AL</FieldLabel>
                       <select
                         id="l-day"
                         value={lDay}
                         onChange={(e) => setLDay(Number(e.target.value))}
-                        className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                       >
                         {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
                           <option key={d} value={d}>
@@ -292,7 +292,7 @@ export default function LunarCalendarPage() {
                         id="l-month"
                         value={lMonth}
                         onChange={(e) => setLMonth(Number(e.target.value))}
-                        className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                       >
                         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                           <option key={m} value={m}>
@@ -307,7 +307,7 @@ export default function LunarCalendarPage() {
                         id="l-year"
                         value={lYear}
                         onChange={(e) => setLYear(Number(e.target.value))}
-                        className="num w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        className="num h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-2 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:px-3"
                       >
                         {Array.from({ length: 201 }, (_, i) => 1900 + i).map((y) => (
                           <option key={y} value={y}>

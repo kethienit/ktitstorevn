@@ -14,9 +14,13 @@ interface Props {
 
 function Stat({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: boolean }) {
   return (
-    <div className="rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60 sm:p-4">
+    <div className="min-w-0 rounded-xl bg-slate-50 p-3 dark:bg-gray-800/60 sm:p-4">
       <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</div>
-      <div className={`num mt-1 text-base font-semibold sm:text-lg ${accent ? 'text-blue-600 dark:text-blue-400' : ''}`}>{value}</div>
+      <div
+        className={`num mt-1 whitespace-nowrap text-sm font-semibold sm:text-lg ${accent ? 'text-blue-600 dark:text-blue-400' : ''}`}
+      >
+        {value}
+      </div>
       {sub && <div className="num mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">{sub}</div>}
     </div>
   );
@@ -68,9 +72,15 @@ export function ResultSummaryCard({ mode, result, vatRate, tierCount, onCrossChe
               </>
             ) : (
               <>
-                <div className="num flex items-baseline gap-2 text-[34px] font-bold leading-none tracking-tight text-amber-500 dark:text-amber-400 sm:text-5xl">
-                  {formatInt(animTotal)}
-                  <span className="text-xl font-semibold text-slate-400 sm:text-2xl">đ</span>
+                <div
+                  className={`num flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 font-bold leading-tight tracking-tight text-amber-500 dark:text-amber-400 sm:leading-none ${
+                    animTotal >= 1_000_000_000
+                      ? 'text-[22px] sm:text-4xl'
+                      : 'text-[30px] sm:text-5xl'
+                  }`}
+                >
+                  <span className="break-all">{formatInt(animTotal)}</span>
+                  <span className="text-lg font-semibold text-slate-400 sm:text-2xl">đ</span>
                 </div>
                 <div className="num mt-2 text-sm text-slate-500 dark:text-slate-400">
                   Cho <span className="font-semibold text-slate-700 dark:text-slate-200">{formatInt(result.kwh)} kWh</span> điện tiêu thụ

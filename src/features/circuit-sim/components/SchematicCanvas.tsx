@@ -128,19 +128,40 @@ export function SchematicCanvas({
   const [hoverInfo, setHoverInfo] = useState<{ text: string; x: number; y: number } | null>(null);
   const [animPhase, setAnimPhase] = useState(0);
 
-  // Hoạt ảnh hạt dòng điện cho chế độ Analog
+  // Hoạt ảnh hạt dòng điện cho chế độ Analog (tự tạm dừng khi ẩn tab)
   useEffect(() => {
     if (doc.mode !== 'analog' || !isRunning) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      const dt = (now - last) / 1000;
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
+      const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       setAnimPhase((p) => (p + dt * 40) % 10000);
+      raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    if (!document.hidden) {
+      raf = requestAnimationFrame(tick);
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [doc.mode, isRunning]);
 
   // Theo dõi phím Space để Pan và Esc để hủy vẽ dây

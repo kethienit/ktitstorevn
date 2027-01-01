@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import {
@@ -648,6 +648,17 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
   const [copiedStt, setCopiedStt] = useState<number | null>(null);
   const [copiedLinkKey, setCopiedLinkKey] = useState<string | null>(null);
   const [copyToast, setCopyToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const copiedSttTimerRef = useRef<number | null>(null);
+  const copiedLinkTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (copiedSttTimerRef.current !== null) window.clearTimeout(copiedSttTimerRef.current);
+      if (copiedLinkTimerRef.current !== null) window.clearTimeout(copiedLinkTimerRef.current);
+    };
+  }, []);
   const [qrState, setQrState] = useState<{
     product: DigitalProduct;
     variants: DigitalProduct[];
@@ -683,7 +694,11 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
   const handleCopyComboToast = () => {
     const msg = `Đã sao chép giỏ hàng (${comboItems.length} gói)`;
     setCopyToast(msg);
-    window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setCopyToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
+    }, 2400);
   };
 
   useEffect(() => {
@@ -778,8 +793,16 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
     setCopiedStt(p.stt);
     const msg = `Đã sao chép gói #${p.stt}: ${p.name}`;
     setCopyToast(msg);
-    window.setTimeout(() => setCopiedStt((cur) => (cur === p.stt ? null : cur)), 2400);
-    window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
+    if (copiedSttTimerRef.current !== null) window.clearTimeout(copiedSttTimerRef.current);
+    copiedSttTimerRef.current = window.setTimeout(() => {
+      setCopiedStt((cur) => (cur === p.stt ? null : cur));
+      copiedSttTimerRef.current = null;
+    }, 2400);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setCopyToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
+    }, 2400);
   };
 
   const handleCopyProductLink = async (productName: string, key: string) => {
@@ -804,8 +827,16 @@ export default function PricingBoard({ isPreview = false }: PricingBoardProps = 
     setCopiedLinkKey(key);
     const msg = `Đã sao chép link (${basePath}/${slug})`;
     setCopyToast(msg);
-    window.setTimeout(() => setCopiedLinkKey((cur) => (cur === key ? null : cur)), 2200);
-    window.setTimeout(() => setCopyToast((cur) => (cur === msg ? null : cur)), 2400);
+    if (copiedLinkTimerRef.current !== null) window.clearTimeout(copiedLinkTimerRef.current);
+    copiedLinkTimerRef.current = window.setTimeout(() => {
+      setCopiedLinkKey((cur) => (cur === key ? null : cur));
+      copiedLinkTimerRef.current = null;
+    }, 2200);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setCopyToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
+    }, 2400);
   };
 
   const filterTabs = useMemo(() => {

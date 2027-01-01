@@ -214,8 +214,15 @@ function attachAdminProxy(
           return;
         }
 
+        const vercelXff = String(req.headers['x-vercel-forwarded-for'] || '').trim();
+        const realIp = String(req.headers['x-real-ip'] || '').trim();
         const xff = String(req.headers['x-forwarded-for'] || '').trim();
-        const rawIp = (xff ? xff.split(',')[0].trim() : '') || req.socket?.remoteAddress || '';
+        const rawIp =
+          (vercelXff ? vercelXff.split(',')[0].trim() : '') ||
+          realIp ||
+          (xff ? xff.split(',')[0].trim() : '') ||
+          req.socket?.remoteAddress ||
+          '';
         const cleanIp = rawIp.replace(/^::ffff:/, '').trim();
 
         const clientPayload =

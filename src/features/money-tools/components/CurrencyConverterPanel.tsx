@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Check, Copy, RefreshCw, WifiOff } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../../components/ui/Card';
 import {
   COMPARE_CODES,
@@ -30,6 +30,13 @@ export function CurrencyConverterPanel({
 }: Props) {
   const { rates, source, updatedAt, loading, error, refresh } = useExchangeRates();
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   const amount = useMemo(() => {
     const cleaned = amountText.replace(/,/g, '.').replace(/[^\d.]/g, '');
@@ -75,7 +82,11 @@ export function CurrencyConverterPanel({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
     } catch {
       /* bỏ qua */
     }

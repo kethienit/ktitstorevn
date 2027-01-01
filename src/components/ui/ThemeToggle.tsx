@@ -504,8 +504,9 @@ export function ThemeToggle({ theme, onSelectTheme, isAdminMode = false }: Props
                             </span>
                           )}
                           {hiddenOnWeb && (
-                            <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[9px] font-bold leading-none text-slate-600 dark:bg-white/10 dark:text-zinc-300">
-                              Đang ẩn ở web
+                            <span className="whitespace-nowrap rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[9px] font-bold leading-none text-slate-600 dark:bg-white/10 dark:text-zinc-300">
+                              <span className="hidden sm:inline">Đang ẩn ở web</span>
+                              <span className="sm:hidden">Ẩn ở web</span>
                             </span>
                           )}
                         </span>

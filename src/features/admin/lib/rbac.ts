@@ -9,7 +9,7 @@ import type {
 } from '../types';
 
 export const MIN_ADMIN_PASSWORD_LENGTH = 6;
-export const ADMIN_USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
+export const ADMIN_USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
 export const ALL_ADMIN_ROLES: readonly AdminRole[] = [
   'super_admin',

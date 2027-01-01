@@ -150,5 +150,10 @@ describe('Remote Config (Google Sheet Features & Config)', () => {
     });
     expect(colliding.adminPath).toBe('/admin-panel');
     expect(colliding.adminApiUrl).toBe('');
+
+    expect(mergeSiteConfig(SITE_CONFIG, { admin_path: '/bang-gia-update' }).adminPath).toBe(
+      '/admin-panel',
+    );
+    expect(mergeSiteConfig(SITE_CONFIG, { admin_path: '/album' }).adminPath).toBe('/admin-panel');
   });
 });

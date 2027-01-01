@@ -18,6 +18,7 @@ interface OscilloscopeDockProps {
   channels: ScopeChannel[];
   samplesRef: React.MutableRefObject<ScopeSample[]>;
   isOpen: boolean;
+  isRunning?: boolean;
   onToggleOpen: () => void;
   onClearSamples: () => void;
 }
@@ -34,6 +35,7 @@ export function OscilloscopeDock({
   channels,
   samplesRef,
   isOpen,
+  isRunning = true,
   onToggleOpen,
   onClearSamples,
 }: OscilloscopeDockProps) {
@@ -41,6 +43,7 @@ export function OscilloscopeDock({
   const [windowSec, setWindowSec] = useState(5);
   const [autoScale, setAutoScale] = useState(true);
   const [frozen, setFrozen] = useState(false);
+  const [redrawTick, setRedrawTick] = useState(0);
   const [stats, setStats] = useState<
     Record<string, { instant: number; min: number; max: number; vpp: number }>
   >({});
@@ -58,9 +61,9 @@ export function OscilloscopeDock({
     if (!isOpen) return;
     let rafId = 0;
     let frameCount = 0;
+    const shouldAnimate = isRunning && !frozen;
 
-    const render = () => {
-      rafId = requestAnimationFrame(render);
+    const drawFrame = (updateStatsNow: boolean) => {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -237,16 +240,57 @@ export function OscilloscopeDock({
 
       ctx.restore();
 
-      // Throttle React state stats update to ~6Hz
+      // Throttle React state stats update to ~6Hz (hoặc cập nhật ngay khi vẽ khung tĩnh)
       frameCount++;
-      if (!frozenRef.current && frameCount % 10 === 0) {
+      if (!frozenRef.current && (updateStatsNow || frameCount % 10 === 0)) {
         setStats(nextStats);
       }
     };
 
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [isOpen, mode, samplesRef]);
+    const renderLoop = () => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      drawFrame(false);
+      rafId = requestAnimationFrame(renderLoop);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (shouldAnimate && !rafId) {
+        rafId = requestAnimationFrame(renderLoop);
+      } else if (!shouldAnimate) {
+        drawFrame(true);
+      }
+    };
+
+    const onResize = () => {
+      if (!shouldAnimate && !document.hidden) {
+        drawFrame(false);
+      }
+    };
+
+    // Luôn vẽ 1 khung hình ngay khi mở / đổi tham số (kể cả khi đang Pause hoặc Freeze)
+    if (!document.hidden) {
+      drawFrame(true);
+      if (shouldAnimate) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('resize', onResize);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [isOpen, isRunning, frozen, mode, channels, windowSec, autoScale, redrawTick, samplesRef]);
 
   return (
     <div className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
@@ -344,7 +388,11 @@ export function OscilloscopeDock({
 
             <button
               type="button"
-              onClick={onClearSamples}
+              onClick={() => {
+                onClearSamples();
+                setStats({});
+                setRedrawTick((t) => t + 1);
+              }}
               className="rounded-lg border border-slate-200 p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:hover:bg-slate-800 dark:hover:text-white"
               title="Xóa dữ liệu sóng"
             >

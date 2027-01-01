@@ -482,7 +482,7 @@ export function PricingEditorSection({
           </p>
           <p className="num mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
             {stats.totalProducts}
-            <span className="ml-1.5 text-xs font-semibold text-slate-400">
+            <span className="ml-1.5 text-xs font-semibold text-slate-400 dark:text-zinc-400">
               ({stats.totalRows} dòng)
             </span>
           </p>

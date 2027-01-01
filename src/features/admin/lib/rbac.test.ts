@@ -193,6 +193,11 @@ describe('Admin RBAC — Last active super_admin protection & validators', () =>
     expect(normalizeAdminUsername('  KeThien.IT_01  ')).toBe('kethien.it_01');
     expect(isValidAdminUsername('kethienit')).toBe(true);
     expect(isValidAdminUsername('CS.Staff_02-hn')).toBe(true);
+    expect(isValidAdminUsername('007')).toBe(true);
+    expect(isValidAdminUsername('a'.repeat(32))).toBe(true);
+    expect(isValidAdminUsername('-abc')).toBe(false);
+    expect(isValidAdminUsername('.admin')).toBe(false);
+    expect(isValidAdminUsername('_staff')).toBe(false);
     expect(isValidAdminUsername('ab')).toBe(false);
     expect(isValidAdminUsername('user name')).toBe(false);
     expect(isValidAdminUsername('admin@ktit')).toBe(false);

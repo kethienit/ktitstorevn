@@ -117,10 +117,21 @@ export default function UniversalQrStudio() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? null : c)), 2400);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((c) => (c === msg ? null : c));
+      toastTimerRef.current = null;
+    }, 2400);
   };
 
   const payload = useMemo(() => {

@@ -1,5 +1,5 @@
 import { ArrowRightLeft, Check, Copy, FileText, QrCode } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CurrencyInput } from '../../../components/input/CurrencyInput';
 import { QuickAmountChips } from '../../../components/input/QuickAmountChips';
@@ -34,6 +34,13 @@ export function NumberToWordsPanel({ digits, onChangeDigits, onSendToConverter }
   const [unit, setUnit] = useState<MoneyUnit>('dong');
   const [capitalize, setCapitalize] = useState(true);
   const [copiedKey, setCopiedKey] = useState<'vi' | 'en' | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   const normalized = digits || '0';
   const numValue = Number(normalized);
@@ -52,7 +59,11 @@ export function NumberToWordsPanel({ digits, onChangeDigits, onSendToConverter }
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 2200);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedKey((c) => (c === key ? null : c));
+        copiedTimerRef.current = null;
+      }, 2200);
     } catch {
       /* bỏ qua */
     }

@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardTitle } from '../../../components/ui/Card';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { getUpcomingHolidays } from '../data/holidays';
@@ -42,6 +42,7 @@ export function CountdownSection({ prefillDate, onClearPrefill }: Props) {
   const { events, upsert, remove, togglePin } = usePersonalEvents();
   const [now, setNow] = useState(() => new Date());
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
 
   // Form thêm / sửa sự kiện cá nhân
   const [formOpen, setFormOpen] = useState(false);
@@ -56,8 +57,25 @@ export function CountdownSection({ prefillDate, onClearPrefill }: Props) {
   const [color, setColor] = useState(EVENT_COLORS[0]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNow(new Date());
+    }, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) setNow(new Date());
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -106,7 +124,11 @@ export function CountdownSection({ prefillDate, onClearPrefill }: Props) {
     try {
       await navigator.clipboard.writeText(msg);
       setCopiedMsg(msg);
-      window.setTimeout(() => setCopiedMsg((c) => (c === msg ? null : c)), 2400);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedMsg((c) => (c === msg ? null : c));
+        copiedTimerRef.current = null;
+      }, 2400);
     } catch {
       /* bỏ qua */
     }

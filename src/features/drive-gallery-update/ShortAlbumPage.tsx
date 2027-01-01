@@ -13,7 +13,8 @@ import {
 export default function ShortAlbumPage() {
   useNoIndex(true);
   const location = useLocation();
-  const { siteConfig } = useRemoteConfig();
+  const { siteConfig, source: configSource, syncing: configSyncing, error: configError } =
+    useRemoteConfig();
 
   const slug = location.pathname
     .replace(/^\/album\//i, '')
@@ -23,7 +24,17 @@ export default function ShortAlbumPage() {
   const [record, setRecord] = useState<AlbumShortLinkRecord | null>(null);
   const [resolving, setResolving] = useState(true);
 
+  // Chờ lượt đồng bộ Remote Config đầu tiên (nếu chưa có cache & chưa báo lỗi) để nhận adminApiUrl = 'server-proxy'
+  // tránh gọi thừa gviz/tq hoặc gọi đúp getAlbumLink; khi fetch lỗi (configError != null) sẽ tự thoát chờ, không bao giờ kẹt loading.
+  const waitingInitialConfig =
+    configSource === 'fallback' && !configError && !siteConfig.adminApiUrl;
+
   useEffect(() => {
+    if (waitingInitialConfig || (configSource === 'fallback' && configSyncing)) {
+      setResolving(true);
+      return;
+    }
+
     let cancelled = false;
     setResolving(true);
     setRecord(null);
@@ -41,24 +52,24 @@ export default function ShortAlbumPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug, siteConfig.adminApiUrl]);
+  }, [slug, siteConfig.adminApiUrl, waitingInitialConfig, configSource, configSyncing]);
 
   if (resolving) {
     return (
-      <div className="grid min-h-screen place-items-center px-4 text-center">
+      <main className="grid min-h-screen place-items-center px-4 text-center">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-sky-500 dark:border-white/20 dark:border-t-cyan-400" />
           <p className="text-sm font-medium text-slate-500 dark:text-zinc-400">
             Đang mở album ảnh...
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (!record) {
     return (
-      <div className="grid min-h-screen place-items-center px-4 py-12">
+      <main className="grid min-h-screen place-items-center px-4 py-12">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-cyan-500/15 dark:text-cyan-300">
             <Images className="h-6 w-6" />
@@ -76,7 +87,7 @@ export default function ShortAlbumPage() {
             Về trang chủ KTIT Store
           </Link>
         </div>
-      </div>
+      </main>
     );
   }
 

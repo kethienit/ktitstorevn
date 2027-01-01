@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useTheme } from '../../hooks/useTheme';
 
 interface Petal {
@@ -325,6 +325,7 @@ function LanternSvg({
   className?: string;
 }) {
   const totalHeight = cordHeight + 92;
+  const gradId = useId();
   return (
     <svg
       width={Math.round(56 * scale)}
@@ -335,7 +336,7 @@ function LanternSvg({
       className={className}
     >
       <defs>
-        <radialGradient id="tetLanternGlow" cx="50%" cy="45%" r="55%">
+        <radialGradient id={gradId} cx="50%" cy="45%" r="55%">
           <stop offset="0%" stopColor="#FF7A45" />
           <stop offset="48%" stopColor="#DC2626" />
           <stop offset="100%" stopColor="#7F1D1D" />
@@ -347,7 +348,7 @@ function LanternSvg({
       {/* Nắp trên vàng kim */}
       <rect x="20" y={cordHeight + 5} width="16" height="4.5" rx="1.5" fill="#D4AF37" />
       {/* Thân đèn lồng */}
-      <ellipse cx="28" cy={cordHeight + 29} rx="21" ry="20" fill="url(#tetLanternGlow)" stroke="#F5C451" strokeWidth="1" strokeOpacity="0.55" />
+      <ellipse cx="28" cy={cordHeight + 29} rx="21" ry="20" fill={`url(#${gradId})`} stroke="#F5C451" strokeWidth="1" strokeOpacity="0.55" />
       {/* Các nan cong dọc */}
       <ellipse cx="28" cy={cordHeight + 29} rx="13" ry="20" stroke="#FDE047" strokeWidth="0.7" strokeOpacity="0.4" />
       <ellipse cx="28" cy={cordHeight + 29} rx="5.5" ry="20" stroke="#FDE047" strokeWidth="0.7" strokeOpacity="0.4" />

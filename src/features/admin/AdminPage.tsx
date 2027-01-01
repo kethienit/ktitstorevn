@@ -164,6 +164,7 @@ export default function AdminPage() {
 
   const customersLoadedRef = useRef(false);
   const fetchAllReqIdRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
   const tokenRef = useRef(session?.token ?? '');
   tokenRef.current = session?.token ?? '';
   const scrollPositionsRef = useRef<Record<AdminSection, number>>({
@@ -307,6 +308,25 @@ export default function AdminPage() {
     onLogout: handleIdleLogout,
   });
 
+  // Khóa cuộn nền khi mở modal Đổi MK hoặc cảnh báo sắp tự đăng xuất
+  useEffect(() => {
+    if (!passModalOpen && warningSecondsLeft === null) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [passModalOpen, warningSecondsLeft]);
+
+  // Dọn timer toast khi unmount
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   // Gắn meta noindex, nofollow để công cụ tìm kiếm không lập chỉ mục trang Admin
   useEffect(() => {
     document.title = `Admin CRM – ${SITE_CONFIG.name}`;
@@ -327,8 +347,12 @@ export default function AdminPage() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((cur) => (cur === msg ? null : cur));
+      toastTimerRef.current = null;
     }, 2800);
   }, []);
 
@@ -1269,6 +1293,9 @@ export default function AdminPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onMouseDown={passBackdrop.onMouseDown}
           onClick={passBackdrop.onClick}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đổi mật khẩu Admin"
         >
           <div className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-gray-900">
             <div className="flex items-center justify-between">
@@ -1327,7 +1354,7 @@ export default function AdminPage() {
                 <button
                   type="submit"
                   disabled={passSaving}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950"
+                  className="ktit-admin-primary-btn rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 dark:bg-cyan-500 dark:text-slate-950"
                 >
                   {passSaving ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
                 </button>
@@ -1363,7 +1390,12 @@ export default function AdminPage() {
 
       {/* Modal cảnh báo sắp tự động đăng xuất do không thao tác */}
       {warningSecondsLeft !== null && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Phiên làm việc sắp hết hạn"
+        >
           <div className="cyber-pricing-card w-full max-w-sm rounded-2xl border border-amber-300/60 bg-white p-6 shadow-2xl dark:border-amber-400/40 dark:bg-gray-900">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300">
@@ -1395,7 +1427,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={keepAlive}
-                className="rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
+                className="ktit-admin-primary-btn rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-cyan-400 hover:to-teal-400"
               >
                 Tiếp tục làm việc
               </button>

@@ -81,13 +81,22 @@ export function VaultSection({
   const lastRefreshSeqRef = useRef(refreshSeq);
   const fetchReqIdRef = useRef(0);
 
-  // Đồng hồ TOTP 1 giây chỉ chạy khi tab đang hiển thị (tránh re-render thừa khi ẩn)
+  // Đồng hồ TOTP 1 giây chỉ chạy khi tab đang hiển thị & tab trình duyệt không bị ẩn (tự cập nhật tức thì khi quay lại)
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
     if (!isActive) return;
     setNowMs(Date.now());
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) setNowMs(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [isActive]);
 
   useEffect(() => {

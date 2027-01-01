@@ -143,7 +143,7 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '2.8.1',
+    version: '2.8.2',
   });
 }
 
@@ -297,7 +297,7 @@ function normalizeAdminUsername_(raw) {
 }
 
 function isValidAdminUsername_(username) {
-  return /^[a-z0-9._-]{3,32}$/.test(username);
+  return /^[a-z0-9][a-z0-9._-]{2,31}$/.test(username);
 }
 
 function sanitizeSheetText_(raw) {
@@ -482,7 +482,8 @@ function ensureAdminListInitialized_() {
       var seedUser = resolveSeedUsername_(ss, props);
       var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
       var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
-      var initialVer = Math.floor(Date.now() / 1000);
+      var initialVer = Date.now();
+      sheet.getRange(2, 1).setNumberFormat('@');
       sheet.getRange(2, 1, 1, 9).setValues([
         [
           seedUser,
@@ -799,9 +800,9 @@ function handleChangePassword(body, auth) {
   if (!sheet) return { ok: false, error: 'Chưa khởi tạo tab Admin_List.' };
 
   var oldPass = String(body.oldPassword || '');
-  var newPass = String(body.newPassword || '').trim();
+  var newPass = String(body.newPassword || '');
 
-  if (newPass.length < MIN_PASSWORD_LENGTH) {
+  if (newPass.trim().length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: 'Mật khẩu mới cần tối thiểu ' + MIN_PASSWORD_LENGTH + ' ký tự.' };
   }
 
@@ -864,19 +865,19 @@ function handleAdminUserCreate(body, auth) {
 
   var username = normalizeAdminUsername_(body.username);
   var displayName = sanitizeSheetText_(body.displayName);
-  var password = String(body.password || '').trim();
+  var password = String(body.password || '');
   var role = String(body.role || 'viewer').trim().toLowerCase();
 
   if (!isValidAdminUsername_(username)) {
     return {
       ok: false,
-      error: 'Tên đăng nhập chỉ gồm chữ thường, số, ".", "_", "-" (3–32 ký tự).',
+      error: 'Tên đăng nhập gồm chữ thường, số, ".", "_", "-" (3–32 ký tự, bắt đầu bằng chữ hoặc số).',
     };
   }
   if (!displayName) {
     return { ok: false, error: 'Vui lòng nhập tên hiển thị.' };
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
+  if (password.trim().length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: 'Mật khẩu cần tối thiểu ' + MIN_PASSWORD_LENGTH + ' ký tự.' };
   }
   if (!isValidAdminRole_(role)) {
@@ -898,9 +899,10 @@ function handleAdminUserCreate(body, auth) {
   var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
   var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
   var nextRow = Math.max(sheet.getLastRow() + 1, 2);
-  // Dùng epoch seconds để chống hồi sinh token cũ nếu tái sử dụng username đã xóa/đổi tên trong 6 giờ
-  var initialTokenVer = Math.floor(Date.now() / 1000);
+  // Dùng epoch milliseconds để chống hồi sinh token cũ nếu tái sử dụng username đã xóa/đổi tên trong 6 giờ
+  var initialTokenVer = Date.now();
 
+  sheet.getRange(nextRow, 1).setNumberFormat('@');
   sheet.getRange(nextRow, 1, 1, 9).setValues([
     [
       username,
@@ -983,7 +985,7 @@ function handleAdminUserUpdate(body, auth) {
   if (!isValidAdminUsername_(nextUsername)) {
     return {
       ok: false,
-      error: 'Tên đăng nhập chỉ gồm chữ thường, số, ".", "_", "-" (3–32 ký tự).',
+      error: 'Tên đăng nhập gồm chữ thường, số, ".", "_", "-" (3–32 ký tự, bắt đầu bằng chữ hoặc số).',
     };
   }
   if (!nextDisplayName) {
@@ -1032,7 +1034,9 @@ function handleAdminUserUpdate(body, auth) {
     nextStatus !== target.status;
   var nextVer = shouldBumpVersion ? target.tokenVersion + 1 : target.tokenVersion;
 
-  sheet.getRange(target.row, 1).setValue(nextUsername);
+  var usernameCell = sheet.getRange(target.row, 1);
+  usernameCell.setNumberFormat('@');
+  usernameCell.setValue(nextUsername);
   sheet.getRange(target.row, 2).setValue(nextDisplayName);
   sheet.getRange(target.row, 4).setValue(nextRole);
   sheet.getRange(target.row, 5).setValue(nextTabsStr);
@@ -1098,8 +1102,8 @@ function handleAdminUserResetPassword(body, auth) {
 
   var targetRow = Number(body.row);
   var expectedUsername = normalizeAdminUsername_(body.expectedUsername || body.targetUsername);
-  var newPass = String(body.newPassword || '').trim();
-  if (newPass.length < MIN_PASSWORD_LENGTH) {
+  var newPass = String(body.newPassword || '');
+  if (newPass.trim().length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: 'Mật khẩu mới cần tối thiểu ' + MIN_PASSWORD_LENGTH + ' ký tự.' };
   }
 
@@ -2489,7 +2493,10 @@ function handleSaveAlbumLink(body) {
   var fontId = /^[a-z0-9-]{2,40}$/.test(rawFontId) ? rawFontId : 'playfair-display';
   var rawResourceKey = String(body.resourceKey || '').trim().slice(0, 120);
   var safeResourceKey = sanitizeSheetText_(rawResourceKey);
-  var isAdminCaller = Boolean(body.token && verifyToken(body.token).ok);
+  var albumAuth = body.token ? verifyToken(body.token) : null;
+  var isAdminCaller = Boolean(
+    albumAuth && albumAuth.ok && (albumAuth.role === 'super_admin' || albumAuth.role === 'manager')
+  );
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
@@ -2581,6 +2588,9 @@ function handleSaveAlbumLink(body) {
  * Tra cứu thông tin album từ `slug` trên tab `Album_Links` (dùng làm fallback tức thì khi gviz CDN chưa kịp làm mới).
  */
 function handleGetAlbumLink(body) {
+  if (!checkPublicRateLimit_('album_get', 60)) {
+    return { ok: false, code: 'RATE_LIMITED', error: 'Bạn thao tác quá nhanh, vui lòng thử lại sau 1 phút.' };
+  }
   var slug = String(body.slug || '').trim().toLowerCase();
   if (!slug) {
     return { ok: false, code: 'NOT_FOUND', error: 'Thiếu slug album.' };

@@ -110,7 +110,7 @@ export function AdminUserFormDialog({
         return;
       }
       try {
-        await onResetPassword(mode.user.row, mode.user.username, password.trim());
+        await onResetPassword(mode.user.row, mode.user.username, password);
       } catch (err) {
         setFormError(err instanceof Error ? err.message : 'Đặt lại mật khẩu thất bại.');
       }
@@ -119,7 +119,7 @@ export function AdminUserFormDialog({
 
     const cleanUser = normalizeAdminUsername(username);
     if (!isValidAdminUsername(cleanUser)) {
-      setFormError('Tên đăng nhập chỉ gồm chữ thường, số, ".", "_", "-" (3–32 ký tự).');
+      setFormError('Tên đăng nhập gồm chữ thường, số, ".", "_", "-" (3–32 ký tự, bắt đầu bằng chữ hoặc số).');
       return;
     }
     if (!displayName.trim()) {
@@ -141,7 +141,7 @@ export function AdminUserFormDialog({
         await onCreate({
           username: cleanUser,
           displayName: displayName.trim(),
-          password: password.trim(),
+          password,
           role,
           allowedTabs: finalTabs,
         });
@@ -274,7 +274,7 @@ export function AdminUserFormDialog({
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
                   />
                   <p className="mt-1 text-[10px] text-slate-400 dark:text-zinc-500">
-                    3–32 ký tự: chữ thường, số, `.`, `_`, `-`
+                    3–32 ký tự (a–z, 0–9, `.`, `_`, `-`; bắt đầu bằng chữ/số)
                     {isEdit && mode.isSelf ? ' (có thể đổi tên đăng nhập của chính bạn)' : ''}
                   </p>
                 </div>

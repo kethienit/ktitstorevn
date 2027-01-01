@@ -1,5 +1,5 @@
 import { BookmarkPlus, Check, RotateCcw, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CurrencyInput } from '../../components/input/CurrencyInput';
 import { QuickAmountChips } from '../../components/input/QuickAmountChips';
@@ -46,6 +46,13 @@ export default function VietQrGenerator() {
   const [template, setTemplate] = useState<QrTemplate>('full');
   const [showBranding, setShowBranding] = useState(true);
   const [justSaved, setJustSaved] = useState(false);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const amount = Number(amountDigits || 0);
   const amountSuggestions = useMemo(() => getAmountSuggestions(amountDigits), [amountDigits]);
@@ -86,7 +93,11 @@ export default function VietQrGenerator() {
       accountName: accountName.trim().toUpperCase(),
     });
     setJustSaved(true);
-    window.setTimeout(() => setJustSaved(false), 2000);
+    if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      savedTimerRef.current = null;
+    }, 2000);
   };
 
   const handlePickSaved = (acc: SavedBankAccount) => {

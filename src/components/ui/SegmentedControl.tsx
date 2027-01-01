@@ -17,7 +17,10 @@ interface Props<T extends string> {
 }
 
 export function SegmentedControl<T extends string>({ options, value, onChange, ariaLabel, size = 'md', className = '' }: Props<T>) {
-  const pad = size === 'sm' ? 'px-3 py-1.5 text-sm' : 'px-3 py-2 text-sm';
+  const pad =
+    size === 'sm'
+      ? 'px-2 py-1.5 text-xs sm:px-3 sm:text-sm'
+      : 'px-2 py-2 text-xs sm:px-3 sm:text-sm';
   const activeIndex = options.findIndex((o) => o.value === value);
   return (
     <SlidingTrack
@@ -36,7 +39,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, a
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`ktit-seg-btn flex min-h-[38px] flex-1 items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${pad}${
+            className={`ktit-seg-btn flex min-h-[38px] min-w-0 flex-1 items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-2 ${pad}${
               active ? ' is-active' : ''
             }`}
           >

@@ -669,6 +669,7 @@ export default function CircuitSimulatorPage() {
         channels={scopeChannels}
         samplesRef={scopeSamplesRef}
         isOpen={scopeOpen}
+        isRunning={isRunning}
         onToggleOpen={() => setScopeOpen((o) => !o)}
         onClearSamples={() => {
           scopeSamplesRef.current = [];

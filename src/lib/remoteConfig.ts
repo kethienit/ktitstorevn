@@ -308,6 +308,8 @@ const RESERVED_ADMIN_PATHS = new Set([
   '/',
   '/gioi-thieu',
   '/bang-gia',
+  '/bang-gia-update',
+  '/album',
   '/tinh-so-dien',
   '/tinh-tien-nuoc',
   '/lich-am-duong',

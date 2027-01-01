@@ -41,7 +41,7 @@ export function DashboardCards({ stats }: Props) {
       value: `${formatInt(stats.revenueVnd)} đ`,
       sub: `YTB ${formatInt(stats.byTab['YTB VN'].revenueVnd / 1000)}k · GG ${formatInt(stats.byTab['GG One'].revenueVnd / 1000)}k · O365 ${formatInt(stats.byTab['Office 365'].revenueVnd / 1000)}k`,
       icon: Coins,
-      tone: 'text-indigo-600 dark:text-violet-400 bg-indigo-50 dark:bg-violet-500/15',
+      tone: 'ktit-admin-revenue-badge text-indigo-600 dark:text-violet-400 bg-indigo-50 dark:bg-violet-500/15',
     },
   ];
 

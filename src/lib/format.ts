@@ -4,8 +4,8 @@ const nf = (min: number, max: number) =>
 const nf0 = nf(0, 0);
 const nf2 = nf(2, 2);
 
-/** 1500000 -> "1.500.000 đ" */
-export const formatVnd = (n: number) => `${nf0.format(Math.round(n))} đ`;
+/** 1500000 -> "1.500.000 đ" (dùng non-breaking space để đơn vị đ không bao giờ rớt dòng lẻ) */
+export const formatVnd = (n: number) => `${nf0.format(Math.round(n))}\u00A0đ`;
 
 /** Số nguyên có dấu chấm phân cách */
 export const formatInt = (n: number) => nf0.format(Math.round(n));

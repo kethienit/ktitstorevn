@@ -1,5 +1,5 @@
 import { Folder, FolderOpen, GripVertical, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SavedAlbumItem } from '../lib/savedAlbums';
 
 interface Props {
@@ -24,6 +24,13 @@ export function SavedAlbumTabs({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const didDragRef = useRef(false);
+  const dragResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (dragResetTimerRef.current !== null) window.clearTimeout(dragResetTimerRef.current);
+    };
+  }, []);
 
   if (albums.length === 0) return null;
 
@@ -80,8 +87,12 @@ export function SavedAlbumTabs({
             onDragEnd={() => {
               setDraggingId(null);
               setDragOverId(null);
-              window.setTimeout(() => {
+              if (dragResetTimerRef.current !== null) {
+                window.clearTimeout(dragResetTimerRef.current);
+              }
+              dragResetTimerRef.current = window.setTimeout(() => {
                 didDragRef.current = false;
+                dragResetTimerRef.current = null;
               }, 0);
             }}
             onClick={() => {

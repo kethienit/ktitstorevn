@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../components/ui/Card';
 import { SlidingTrack } from '../../components/ui/SlidingTrack';
 import {
@@ -93,6 +93,15 @@ export default function ColorPickerPage() {
   );
   const [toast, setToast] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    };
+  }, []);
 
   const supportsEyeDropper =
     typeof window !== 'undefined' && typeof window.EyeDropper === 'function';
@@ -173,8 +182,10 @@ export default function ColorPickerPage() {
 
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
+      toastTimerRef.current = null;
     }, 2200);
   };
 
@@ -207,8 +218,10 @@ export default function ColorPickerPage() {
     setCopiedKey(key);
     pushRecent(rgbToHex(rgba.r, rgba.g, rgba.b, true));
     showToast(`Đã sao chép: ${text}`);
-    window.setTimeout(() => {
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => {
       setCopiedKey((prev) => (prev === key ? null : prev));
+      copiedTimerRef.current = null;
     }, 1600);
   };
 

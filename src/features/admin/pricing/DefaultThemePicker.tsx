@@ -480,7 +480,11 @@ export function DefaultThemePicker({
                                 ? 'text-[#846A5E]'
                                 : theme === 'tet-dark'
                                   ? 'text-[#A68E93]'
-                                  : 'text-slate-400'
+                                  : theme === 'noel-light'
+                                    ? 'text-[#78716C]'
+                                    : theme === 'noel-dark'
+                                      ? 'text-[#8CA69C]'
+                                      : 'text-slate-400'
                             }`}
                           >
                             {opt.desc}
