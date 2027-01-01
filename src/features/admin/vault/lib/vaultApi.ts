@@ -64,7 +64,11 @@ export async function vaultAddAccount(
 export async function vaultUpdateAccount(
   apiUrl: string,
   token: string,
-  payload: VaultAccountInput & { row: number },
+  payload: VaultAccountInput & {
+    row: number;
+    expectedEmail?: string;
+    expectedName?: string;
+  },
 ): Promise<void> {
   await postAppsScript<VaultMutationResponse>(apiUrl, {
     action: 'vaultUpdate',
@@ -76,7 +80,12 @@ export async function vaultUpdateAccount(
 export async function vaultDeleteAccount(
   apiUrl: string,
   token: string,
-  payload: { tab: VaultTabName; row: number },
+  payload: {
+    tab: VaultTabName;
+    row: number;
+    expectedEmail?: string;
+    expectedName?: string;
+  },
 ): Promise<void> {
   await postAppsScript<VaultMutationResponse>(apiUrl, {
     action: 'vaultDelete',

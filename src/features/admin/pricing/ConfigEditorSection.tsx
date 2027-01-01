@@ -33,7 +33,7 @@ interface Props {
   onLoadingChange?: (loading: boolean) => void;
   onApiError: (err: unknown) => void;
   onToast: (msg: string) => void;
-  onConfigSaved: () => void;
+  onConfigSaved: (items?: ConfigSheetItem[]) => void;
 }
 
 const KEY_LABELS: Record<string, string> = {
@@ -358,7 +358,7 @@ export function ConfigEditorSection({
       setItems(res.items);
       setSyncedAt(res.syncedAt);
       setDrafts({});
-      onConfigSaved();
+      onConfigSaved(res.items);
       onToast(`Đã lưu ${res.updatedCount ?? pendingUpdates.length} mục cấu hình lên tab Config`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi khi lưu cấu hình.';

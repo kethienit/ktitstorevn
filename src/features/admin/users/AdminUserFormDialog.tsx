@@ -39,7 +39,7 @@ interface Props {
     allowedTabs: AdminTabPermission[];
     status: AdminUserStatus;
   }) => Promise<void>;
-  onResetPassword: (row: number, newPassword: string) => Promise<void>;
+  onResetPassword: (row: number, expectedUsername: string, newPassword: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -110,7 +110,7 @@ export function AdminUserFormDialog({
         return;
       }
       try {
-        await onResetPassword(mode.user.row, password.trim());
+        await onResetPassword(mode.user.row, mode.user.username, password.trim());
       } catch (err) {
         setFormError(err instanceof Error ? err.message : 'Đặt lại mật khẩu thất bại.');
       }

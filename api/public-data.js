@@ -1,4 +1,6 @@
 const APPS_SCRIPT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+const ALLOWED_REDIRECT_HOST = 'script.googleusercontent.com';
+const UPSTREAM_TIMEOUT_MS = 20_000; // 20s
 
 function cleanAppsScriptUrl(raw) {
   return String(raw || '')
@@ -7,24 +9,42 @@ function cleanAppsScriptUrl(raw) {
     .replace(/\/macros\/u\/\d+\/s\//, '/macros/s/');
 }
 
-async function fetchAppsScriptPublicData(targetUrl) {
-  const step1 = await fetch(targetUrl, {
+async function fetchWithTimeout(url, init) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchAppsScriptPublicData(targetUrl, proxySecret) {
+  const payload = {
+    action: 'publicData',
+    ...(proxySecret ? { _proxySecret: proxySecret } : {}),
+  };
+
+  const step1 = await fetchWithTimeout(targetUrl, {
     method: 'POST',
     redirect: 'manual',
     headers: {
       'Content-Type': 'text/plain;charset=utf-8',
       Accept: 'application/json, text/plain, */*',
     },
-    body: JSON.stringify({ action: 'publicData' }),
+    body: JSON.stringify(payload),
   });
 
   if (step1.status >= 300 && step1.status < 400) {
     const location = step1.headers.get('location');
     if (location) {
-      const resolvedUrl = new URL(location, targetUrl).toString();
-      const step2 = await fetch(resolvedUrl, {
+      const resolved = new URL(location, targetUrl);
+      if (resolved.protocol !== 'https:' || resolved.hostname !== ALLOWED_REDIRECT_HOST) {
+        throw new Error('Redirect từ Apps Script trỏ sang host không được phép.');
+      }
+      const step2 = await fetchWithTimeout(resolved.toString(), {
         method: 'GET',
-        redirect: 'follow',
+        redirect: 'manual',
         headers: { Accept: 'application/json, text/plain, */*' },
       });
       return { status: step2.status, text: await step2.text() };
@@ -51,8 +71,10 @@ export default async function handler(req, res) {
     return;
   }
 
+  const proxySecret = String(process.env.ADMIN_PROXY_SECRET || '').trim();
+
   try {
-    const result = await fetchAppsScriptPublicData(targetUrl);
+    const result = await fetchAppsScriptPublicData(targetUrl, proxySecret);
     const parsed = JSON.parse(result.text);
 
     if (!parsed || !parsed.ok) {
@@ -79,6 +101,14 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     res.setHeader('Cache-Control', 'no-store');
+    if (err && err.name === 'AbortError') {
+      res.status(504).json({
+        ok: false,
+        code: 'TIMEOUT',
+        error: 'Kết nối tới Apps Script publicData quá thời gian chờ (20 giây).',
+      });
+      return;
+    }
     res.status(502).json({
       ok: false,
       error: err && err.message ? err.message : 'Không kết nối được Apps Script publicData.',

@@ -1,7 +1,25 @@
+import { SERVER_PROXY_SENTINEL } from '../../../lib/publicDataApi';
 import { buildSheetTabGvizUrl } from '../../../lib/remoteConfig';
 import { postAppsScript } from '../../admin/lib/adminApi';
 import { removeVietnameseTones } from '../../vietqr/lib/vietqrPayload';
 import { QR_TITLE_FONTS, type QrTitleFontId } from './qrCardRenderer';
+
+const ADMIN_SESSION_STORAGE_KEY = 'ktit:admin-crm:session:v2';
+
+function readOptionalAdminToken(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
+    if (parsed?.token && typeof parsed.expiresAt === 'number' && parsed.expiresAt > Date.now()) {
+      return parsed.token;
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
 
 export interface AlbumShortLinkRecord {
   slug: string;
@@ -161,8 +179,10 @@ export async function saveShortAlbumLink({
   }
 
   const desiredSlug = slugifyAlbumTitle(slug || title, folderId);
+  const adminToken = readOptionalAdminToken();
   const res = await postAppsScript<SaveAlbumLinkResponse>(cleanApiUrl, {
     action: 'saveAlbumLink',
+    ...(adminToken ? { token: adminToken } : {}),
     slug: desiredSlug,
     folderId: folderId.trim(),
     title: title.trim() || 'Album Ảnh',
@@ -213,45 +233,49 @@ export async function resolveShortAlbumLink({
   const cached = readSessionRecord(cleanSlug);
   if (cached) return cached;
 
-  // Bước 2: Đọc nhanh qua Google Visualization JSON
-  const gvizUrl = buildSheetTabGvizUrl(sheetUrl, 'Album_Links', true);
-  if (gvizUrl) {
-    try {
-      const resp = await fetch(gvizUrl, { cache: 'no-store' });
-      if (resp.ok) {
-        const text = await resp.text();
-        const start = text.indexOf('{');
-        const end = text.lastIndexOf('}');
-        if (start !== -1 && end > start) {
-          const parsed = JSON.parse(text.slice(start, end + 1)) as GvizResponse;
-          const rows = parsed.table?.rows ?? [];
-          for (const row of rows) {
-            const cells = row.c ?? [];
-            const rowSlug = cellStr(cells[0]).toLowerCase();
-            const rowFolderId = cellStr(cells[1]);
-            if (rowSlug === cleanSlug && rowFolderId) {
-              const found: AlbumShortLinkRecord = {
-                slug: rowSlug,
-                folderId: rowFolderId,
-                title: cellStr(cells[2]) || 'Album Ảnh',
-                coverId: cellStr(cells[3]) || undefined,
-                fontId: normalizeFontId(cellStr(cells[4])),
-                resourceKey: cellStr(cells[5]) || undefined,
-                updatedAt: cellStr(cells[6]) || undefined,
-              };
-              writeSessionRecord(found);
-              return found;
+  const cleanApi = (apiUrl || '').trim();
+
+  // Bước 2: Nếu KHÔNG chạy qua server-proxy (chế độ Sheet công khai cũ), thử đọc nhanh qua gviz/tq.
+  // Khi đã bật server-proxy (Sheet Hạn chế), bỏ qua gviz/tq để tránh lỗi CORS thừa và gọi thẳng getAlbumLink.
+  if (cleanApi !== SERVER_PROXY_SENTINEL) {
+    const gvizUrl = buildSheetTabGvizUrl(sheetUrl, 'Album_Links', true);
+    if (gvizUrl) {
+      try {
+        const resp = await fetch(gvizUrl, { cache: 'no-store' });
+        if (resp.ok) {
+          const text = await resp.text();
+          const start = text.indexOf('{');
+          const end = text.lastIndexOf('}');
+          if (start !== -1 && end > start) {
+            const parsed = JSON.parse(text.slice(start, end + 1)) as GvizResponse;
+            const rows = parsed.table?.rows ?? [];
+            for (const row of rows) {
+              const cells = row.c ?? [];
+              const rowSlug = cellStr(cells[0]).toLowerCase();
+              const rowFolderId = cellStr(cells[1]);
+              if (rowSlug === cleanSlug && rowFolderId) {
+                const found: AlbumShortLinkRecord = {
+                  slug: rowSlug,
+                  folderId: rowFolderId,
+                  title: cellStr(cells[2]) || 'Album Ảnh',
+                  coverId: cellStr(cells[3]) || undefined,
+                  fontId: normalizeFontId(cellStr(cells[4])),
+                  resourceKey: cellStr(cells[5]) || undefined,
+                  updatedAt: cellStr(cells[6]) || undefined,
+                };
+                writeSessionRecord(found);
+                return found;
+              }
             }
           }
         }
+      } catch {
+        // Chuyển sang fallback Apps Script bên dưới
       }
-    } catch {
-      // Chuyển sang fallback Apps Script bên dưới
     }
   }
 
-  // Bước 3: Fallback Apps Script nếu gviz CDN chưa kịp cập nhật dòng mới tạo vài giây trước
-  const cleanApi = (apiUrl || '').trim();
+  // Bước 3: Tra cứu trực tiếp qua Apps Script getAlbumLink (hoạt động ngay cả khi Sheet đã khóa Hạn chế)
   if (cleanApi) {
     try {
       const res = await postAppsScript<SaveAlbumLinkResponse>(cleanApi, {

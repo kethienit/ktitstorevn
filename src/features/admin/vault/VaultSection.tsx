@@ -168,7 +168,12 @@ export function VaultSection({
     setSavingKey(key);
     try {
       if (formState?.mode === 'edit' && data.row) {
-        await vaultUpdateAccount(apiUrl, token, { ...data, row: data.row });
+        await vaultUpdateAccount(apiUrl, token, {
+          ...data,
+          row: data.row,
+          expectedEmail: formState.record?.email,
+          expectedName: formState.record?.name,
+        });
         onToast(`Đã cập nhật tài khoản dòng #${data.row}`);
       } else {
         const res = await vaultAddAccount(apiUrl, token, data);
@@ -195,7 +200,12 @@ export function VaultSection({
     const key = `${record.tab}:${record.row}`;
     setSavingKey(key);
     try {
-      await vaultDeleteAccount(apiUrl, token, { tab: record.tab, row: record.row });
+      await vaultDeleteAccount(apiUrl, token, {
+        tab: record.tab,
+        row: record.row,
+        expectedEmail: record.email,
+        expectedName: record.name,
+      });
       onToast(`Đã xóa trắng dòng #${record.row} (${record.tab})`);
       await fetchVault();
     } catch (err) {

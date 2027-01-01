@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildGoogleSheetGvizUrl, parseGoogleSheetGviz } from './googleSheetPricing';
+import {
+  buildGoogleSheetGvizUrl,
+  mapPublicPricingRows,
+  parseGoogleSheetGviz,
+} from './googleSheetPricing';
 
 const SAMPLE_GVIZ = `/*O_o*/
 google.visualization.Query.setResponse({"version":"0.6","status":"ok","table":{"cols":[],"rows":[
@@ -75,5 +79,92 @@ google.visualization.Query.setResponse({"version":"0.6","status":"ok","table":{"
     // Google One 2TB vẫn kế thừa đúng Loại & Ghi chú dù Google One 1TB phía trên bị ẩn
     expect(products[2].type).toBe('Chính chủ');
     expect(products[2].note).toBe('Add Family');
+  });
+
+  it('mapPublicPricingRows giữ nguyên priceLabel = undefined cho giá số và bảo toàn priceText tùy chỉnh khi price là null', () => {
+    const { products, notice } = mapPublicPricingRows(
+      [
+        {
+          stt: 1,
+          name: 'YouTube Premium',
+          type: 'Chính chủ',
+          duration: '12 + 1 THÁNG',
+          price: '650000',
+          priceText: '650000',
+          warranty: 'FULL-TIME',
+          note: 'Add Family',
+          showSavings: true,
+          featured: true,
+        },
+        {
+          stt: 2,
+          name: 'YouTube Premium',
+          type: 'Chính chủ',
+          duration: '1 THÁNG',
+          price: 60000,
+          warranty: 'FULL-TIME',
+          note: 'Add Family',
+        },
+        {
+          stt: 3,
+          name: 'Google One Custom',
+          type: 'Nâng cấp',
+          duration: '12 THÁNG',
+          price: null,
+          priceText: 'Tùy dung lượng',
+          warranty: 'FULL-TIME',
+          note: 'Inbox tư vấn',
+        },
+        {
+          stt: 4,
+          name: 'ChatGPT Team',
+          type: 'Cấp tài khoản',
+          duration: '1 THÁNG',
+          price: 'Liên hệ',
+          priceText: 'Liên hệ',
+          warranty: 'FULL-TIME',
+          note: '',
+        },
+        {
+          stt: 5,
+          name: 'Gói Chưa Có Giá',
+          type: 'Tiêu chuẩn',
+          duration: '6 THÁNG',
+          price: null,
+          priceText: '',
+          warranty: 'FULL-TIME',
+          note: '',
+        },
+      ],
+      'Thông báo tùy chỉnh từ Apps Script',
+    );
+
+    expect(notice).toBe('Thông báo tùy chỉnh từ Apps Script');
+    expect(products).toHaveLength(5);
+
+    // Giá số: price là number, priceLabel phải là undefined (khớp parseGoogleSheetGviz)
+    expect(products[0]).toMatchObject({
+      stt: 1,
+      price: 650_000,
+      priceLabel: undefined,
+      highlight: 'Tặng thêm tháng',
+      showSavings: true,
+      featured: true,
+    });
+    expect(products[1].price).toBe(60_000);
+    expect(products[1].priceLabel).toBeUndefined();
+    expect(products[1].nameGroup).toBe(products[0].nameGroup);
+
+    // Giá text tùy chỉnh (khi price === null) vẫn giữ nguyên trong priceLabel
+    expect(products[2].price).toBeNull();
+    expect(products[2].priceLabel).toBe('Tùy dung lượng');
+
+    // "Liên hệ" giữ nguyên "Liên hệ"
+    expect(products[3].price).toBeNull();
+    expect(products[3].priceLabel).toBe('Liên hệ');
+
+    // Giá trống cả price & priceText -> price: null, priceLabel: undefined
+    expect(products[4].price).toBeNull();
+    expect(products[4].priceLabel).toBeUndefined();
   });
 });

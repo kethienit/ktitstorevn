@@ -163,10 +163,20 @@ export function AdminUsersModal({
     }
   };
 
-  const handleResetPassword = async (row: number, newPassword: string) => {
+  const handleResetPassword = async (
+    row: number,
+    expectedUsername: string,
+    newPassword: string,
+  ) => {
     setSaving(true);
     try {
-      const res = await adminResetUserPassword(apiUrl, session.token, row, newPassword);
+      const res = await adminResetUserPassword(
+        apiUrl,
+        session.token,
+        row,
+        expectedUsername,
+        newPassword,
+      );
       setUsers(res.users);
       if (res.refreshedSession) {
         onSelfSessionUpdated(res.refreshedSession);
@@ -191,7 +201,7 @@ export function AdminUsersModal({
     }
     setSaving(true);
     try {
-      const res = await adminToggleUserStatus(apiUrl, session.token, user.row);
+      const res = await adminToggleUserStatus(apiUrl, session.token, user.row, user.username);
       setUsers(res.users);
       onToast(locking ? `Đã khóa tài khoản @${user.username}` : `Đã mở khóa @${user.username}`);
     } catch (err) {
@@ -212,7 +222,7 @@ export function AdminUsersModal({
     }
     setSaving(true);
     try {
-      const res = await adminDeleteUser(apiUrl, session.token, user.row);
+      const res = await adminDeleteUser(apiUrl, session.token, user.row, user.username);
       setUsers(res.users);
       onToast(`Đã xóa tài khoản @${user.username}`);
     } catch (err) {

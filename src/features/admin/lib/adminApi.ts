@@ -191,44 +191,6 @@ export async function postAppsScript<T extends ApiResponseBase>(
   return parseJsonResponse<T>(rawText);
 }
 
-/**
- * Gửi GET tới Google Apps Script:
- * - Tuyệt đối không gắn custom headers
- * - Truyền tham số qua query string thông thường, redirect: 'follow', credentials: 'omit'
- */
-export async function getAppsScript<T extends ApiResponseBase>(
-  apiUrl: string,
-  params?: Record<string, string>,
-): Promise<T> {
-  const cleanUrl = sanitizeAppsScriptUrl(apiUrl);
-  if (!cleanUrl) {
-    throw new AdminApiError(
-      'Chưa cấu hình admin_api_url trên tab Config của Google Sheet.',
-      'NO_API_URL',
-    );
-  }
-
-  const urlObj = new URL(cleanUrl);
-  if (params) {
-    for (const [k, v] of Object.entries(params)) {
-      urlObj.searchParams.set(k, v);
-    }
-  }
-
-  const res = await fetch(urlObj.toString(), {
-    method: 'GET',
-    redirect: 'follow',
-    credentials: 'omit',
-  });
-
-  if (!res.ok) {
-    throw new AdminApiError(`Lỗi kết nối máy chủ Apps Script (HTTP ${res.status}).`);
-  }
-
-  const rawText = await res.text();
-  return parseJsonResponse<T>(rawText);
-}
-
 interface RawSessionPayload {
   token: string;
   username: string;
@@ -282,13 +244,19 @@ export async function adminLogout(
   }
 }
 
+export interface AdminCustomerListResult {
+  items: CustomerRecord[];
+  fetchedAt: number;
+  renewalReminderTemplate?: string;
+}
+
 let inFlightListKey: string | null = null;
-let inFlightListPromise: Promise<{ items: CustomerRecord[]; fetchedAt: number }> | null = null;
+let inFlightListPromise: Promise<AdminCustomerListResult> | null = null;
 
 export async function adminListCustomers(
   apiUrl: string,
   token: string,
-): Promise<{ items: CustomerRecord[]; fetchedAt: number }> {
+): Promise<AdminCustomerListResult> {
   const key = `${sanitizeAppsScriptUrl(apiUrl)}::${token}`;
   if (inFlightListPromise && inFlightListKey === key) {
     return inFlightListPromise;
@@ -298,7 +266,11 @@ export async function adminListCustomers(
   inFlightListPromise = (async () => {
     try {
       const data = await postAppsScript<
-        ApiResponseBase & { items: CustomerRecord[]; fetchedAt: number }
+        ApiResponseBase & {
+          items: CustomerRecord[];
+          fetchedAt: number;
+          renewalReminderTemplate?: string;
+        }
       >(apiUrl, {
         action: 'list',
         token,
@@ -306,6 +278,10 @@ export async function adminListCustomers(
       return {
         items: sanitizeCustomerRecords(data.items ?? []),
         fetchedAt: data.fetchedAt ?? Date.now(),
+        renewalReminderTemplate:
+          typeof data.renewalReminderTemplate === 'string'
+            ? data.renewalReminderTemplate.trim()
+            : undefined,
       };
     } finally {
       inFlightListKey = null;
@@ -525,6 +501,7 @@ export async function adminResetUserPassword(
   apiUrl: string,
   token: string,
   row: number,
+  expectedUsername: string,
   newPassword: string,
 ): Promise<AdminUserMutationResult> {
   const data = await postAppsScript<
@@ -533,6 +510,7 @@ export async function adminResetUserPassword(
     action: 'adminUserResetPassword',
     token,
     row,
+    expectedUsername: expectedUsername.trim().toLowerCase(),
     newPassword,
   });
   return {
@@ -547,11 +525,13 @@ export async function adminToggleUserStatus(
   apiUrl: string,
   token: string,
   row: number,
+  expectedUsername: string,
 ): Promise<AdminUserMutationResult> {
   const data = await postAppsScript<ApiResponseBase & { users?: unknown[] }>(apiUrl, {
     action: 'adminUserToggleStatus',
     token,
     row,
+    expectedUsername: expectedUsername.trim().toLowerCase(),
   });
   return { users: normalizeAdminUserList(data.users) };
 }
@@ -560,11 +540,13 @@ export async function adminDeleteUser(
   apiUrl: string,
   token: string,
   row: number,
+  expectedUsername: string,
 ): Promise<AdminUserMutationResult> {
   const data = await postAppsScript<ApiResponseBase & { users?: unknown[] }>(apiUrl, {
     action: 'adminUserDelete',
     token,
     row,
+    expectedUsername: expectedUsername.trim().toLowerCase(),
   });
   return { users: normalizeAdminUserList(data.users) };
 }
@@ -602,7 +584,7 @@ export async function adminLogActivity(
   apiUrl: string,
   token: string,
   payload: {
-    category: 'Bảo mật' | 'Khách hàng' | 'Tài khoản gốc';
+    category: 'Khách hàng' | 'Tài khoản gốc';
     action: string;
     target: string;
     detail: string;

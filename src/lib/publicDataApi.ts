@@ -7,7 +7,8 @@ export interface PublicPricingRow {
   name: string;
   type: string;
   duration: string;
-  price: string;
+  price: string | number | null;
+  priceText?: string;
   warranty: string;
   note: string;
   showSavings?: boolean;

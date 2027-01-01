@@ -19,11 +19,13 @@
 
 var SESSION_TTL_MS = 6 * 60 * 60 * 1000; // 6 giờ (khớp max TTL 21.600s của CacheService)
 var MAX_LOGIN_FAILS = 5;
+var MAX_GLOBAL_LOGIN_FAILS = 20;
 var LOCK_SECONDS = 15 * 60; // 15 phút
 var MIN_PASSWORD_LENGTH = 6;
 var ADMIN_LIST_TAB_NAME = 'Admin_List';
 var ADMIN_USER_CACHE_PREFIX_ = 'admin_user_state_v2:';
 var ADMIN_REVOKED_JTI_PREFIX_ = 'admin_revoked_jti_v2:';
+var IS_HOLDING_SCRIPT_LOCK_ = false;
 var VALID_ADMIN_TABS_ = ['customers', 'vault', 'pricing', 'config', 'logs'];
 var ADMIN_ROLE_PRESETS_ = {
   super_admin: ['customers', 'vault', 'pricing', 'config', 'logs'],
@@ -88,9 +90,18 @@ var TAB_SCHEMAS = {
 
 /**
  * Chạy 1 lần duy nhất trong Apps Script Editor để khởi tạo mật khẩu & khóa ký token.
+ * Bảo vệ: không cho ghi đè nếu TOKEN_SECRET đã tồn tại (tránh làm văng toàn bộ phiên đang chạy).
  */
 function setupAdmin() {
   var props = PropertiesService.getScriptProperties();
+  var existingSecret = String(props.getProperty('TOKEN_SECRET') || '').trim();
+  if (existingSecret.length >= 16) {
+    Logger.log(
+      'KTIT Admin CRM đã được khởi tạo trước đó. Nếu thực sự muốn cài lại, hãy xóa TOKEN_SECRET trong ScriptProperties trước.'
+    );
+    return;
+  }
+
   var salt = Utilities.getUuid();
   var tokenSecret = Utilities.getUuid() + '-' + Utilities.getUuid();
   var defaultUser = 'admin';
@@ -106,20 +117,49 @@ function setupAdmin() {
   Logger.log('KTIT Admin CRM đã khởi tạo thành công! User: admin | Pass mặc định: admin');
 }
 
+function verifyProxySecret_(body) {
+  var expectedSecret = String(
+    PropertiesService.getScriptProperties().getProperty('ADMIN_PROXY_SECRET') || ''
+  ).trim();
+  if (!expectedSecret) {
+    return { ok: true, trustedProxy: false };
+  }
+  var incomingSecret = String((body && body._proxySecret) || '').trim();
+  if (!incomingSecret || !constantTimeEqual(incomingSecret, expectedSecret)) {
+    return {
+      ok: false,
+      trustedProxy: false,
+      error: {
+        ok: false,
+        code: 'FORBIDDEN',
+        error: 'Yêu cầu không hợp lệ (chỉ chấp nhận đi qua máy chủ trung gian chính chủ).',
+      },
+    };
+  }
+  return { ok: true, trustedProxy: true };
+}
+
 function doGet() {
   return jsonOut({
     ok: true,
     service: 'KTIT Store Admin CRM API',
-    version: '1.5.0',
+    version: '2.8.1',
   });
 }
 
 function doPost(e) {
+  IS_HOLDING_SCRIPT_LOCK_ = false;
   try {
     var raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
     var body = JSON.parse(raw);
+
+    var proxyCheck = verifyProxySecret_(body);
+    if (!proxyCheck.ok) {
+      return jsonOut(proxyCheck.error);
+    }
+
     var action = String(body.action || '');
-    setRequestDeviceContext_(body);
+    setRequestDeviceContext_(body, proxyCheck.trustedProxy);
 
     if (action === 'login') {
       return jsonOut(handleLogin(body));
@@ -159,9 +199,11 @@ function doPost(e) {
       if (!pwLock.tryLock(15000)) {
         return jsonOut({ ok: false, error: 'Hệ thống đang bận lưu dữ liệu khác, vui lòng thử lại.' });
       }
+      IS_HOLDING_SCRIPT_LOCK_ = true;
       try {
         return jsonOut(handleChangePassword(body, auth));
       } finally {
+        IS_HOLDING_SCRIPT_LOCK_ = false;
         pwLock.releaseLock();
       }
     }
@@ -215,6 +257,7 @@ function doPost(e) {
     if (!lock.tryLock(15000)) {
       return jsonOut({ ok: false, error: 'Hệ thống đang bận lưu dữ liệu khác, vui lòng thử lại.' });
     }
+    IS_HOLDING_SCRIPT_LOCK_ = true;
 
     try {
       if (action === 'addCustomer') return jsonOut(handleAddCustomer(body, auth.user));
@@ -237,6 +280,7 @@ function doPost(e) {
       if (action === 'adminUserDelete') return jsonOut(handleAdminUserDelete(body, auth));
       return jsonOut({ ok: false, error: 'Action không hợp lệ: ' + action });
     } finally {
+      IS_HOLDING_SCRIPT_LOCK_ = false;
       lock.releaseLock();
     }
   } catch (err) {
@@ -438,6 +482,7 @@ function ensureAdminListInitialized_() {
       var seedUser = resolveSeedUsername_(ss, props);
       var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
       var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+      var initialVer = Math.floor(Date.now() / 1000);
       sheet.getRange(2, 1, 1, 9).setValues([
         [
           seedUser,
@@ -448,7 +493,7 @@ function ensureAdminListInitialized_() {
           'active',
           nowStr,
           '',
-          1,
+          initialVer,
         ],
       ]);
       SpreadsheetApp.flush();
@@ -593,10 +638,13 @@ function handleLogin(body) {
   }
 
   var cache = CacheService.getScriptCache();
-  var failKey = 'ktit_login_fails:' + inputUser;
-  var lockKey = 'ktit_login_locked:' + inputUser;
+  var ipScope = CURRENT_REQUEST_IP_ ? CURRENT_REQUEST_IP_.toLowerCase() : 'noip';
+  var ipFailKey = 'ktit_login_fails_ip:' + ipScope + ':' + inputUser;
+  var ipLockKey = 'ktit_login_locked_ip:' + ipScope + ':' + inputUser;
+  var globalFailKey = 'ktit_login_fails_all:' + inputUser;
+  var globalLockKey = 'ktit_login_locked_all:' + inputUser;
 
-  if (cache.get(lockKey)) {
+  if (cache.get(ipLockKey) || cache.get(globalLockKey)) {
     appendAdminLog_(
       inputUser,
       'Bảo mật',
@@ -607,7 +655,7 @@ function handleLogin(body) {
     return {
       ok: false,
       code: 'LOCKED',
-      error: 'Tài khoản này đã nhập sai quá 5 lần. Vui lòng thử lại sau 15 phút.',
+      error: 'Đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.',
     };
   }
 
@@ -621,7 +669,45 @@ function handleLogin(body) {
     }
   }
 
-  if (found && found.status !== 'active') {
+  // Chống User Enumeration: luôn kiểm tra mật khẩu TRƯỚC khi kiểm tra trạng thái locked
+  var passOk = found ? verifyPasswordAgainstStoredHash_(inputPass, found.passwordHash) : false;
+
+  if (!found || !passOk) {
+    var ipFails = Number(cache.get(ipFailKey) || '0') + 1;
+    var globalFails = Number(cache.get(globalFailKey) || '0') + 1;
+    cache.put(ipFailKey, String(ipFails), LOCK_SECONDS);
+    cache.put(globalFailKey, String(globalFails), LOCK_SECONDS);
+
+    if (ipFails >= MAX_LOGIN_FAILS || globalFails >= MAX_GLOBAL_LOGIN_FAILS) {
+      if (ipFails >= MAX_LOGIN_FAILS) cache.put(ipLockKey, '1', LOCK_SECONDS);
+      if (globalFails >= MAX_GLOBAL_LOGIN_FAILS) cache.put(globalLockKey, '1', LOCK_SECONDS);
+      appendAdminLog_(
+        inputUser,
+        'Bảo mật',
+        'Khóa 15 phút',
+        'Admin CRM',
+        'Sai tài khoản/mật khẩu (IP: ' + ipFails + '/' + MAX_LOGIN_FAILS + ', tổng: ' + globalFails + '/' + MAX_GLOBAL_LOGIN_FAILS + ') — tạm khóa 15 phút'
+      );
+      return {
+        ok: false,
+        code: 'LOCKED',
+        error: 'Sai thông tin quá 5 lần. Vui lòng thử lại sau 15 phút.',
+      };
+    }
+    appendAdminLog_(
+      inputUser,
+      'Bảo mật',
+      'Đăng nhập thất bại',
+      'Admin CRM',
+      'Sai tài khoản hoặc mật khẩu (lần ' + ipFails + '/' + MAX_LOGIN_FAILS + ')'
+    );
+    return {
+      ok: false,
+      error: 'Sai tài khoản hoặc mật khẩu (còn ' + (MAX_LOGIN_FAILS - ipFails) + ' lần thử).',
+    };
+  }
+
+  if (found.status !== 'active') {
     appendAdminLog_(
       inputUser,
       'Bảo mật',
@@ -636,46 +722,27 @@ function handleLogin(body) {
     };
   }
 
-  var passOk = found ? verifyPasswordAgainstStoredHash_(inputPass, found.passwordHash) : false;
+  cache.remove(ipFailKey);
+  cache.remove(globalFailKey);
 
-  if (!found || !passOk) {
-    var fails = Number(cache.get(failKey) || '0') + 1;
-    cache.put(failKey, String(fails), LOCK_SECONDS);
-    if (fails >= MAX_LOGIN_FAILS) {
-      cache.put(lockKey, '1', LOCK_SECONDS);
-      appendAdminLog_(
-        inputUser,
-        'Bảo mật',
-        'Khóa 15 phút',
-        'Admin CRM',
-        'Sai tài khoản/mật khẩu quá ' + MAX_LOGIN_FAILS + ' lần — tạm khóa 15 phút'
-      );
-      return {
-        ok: false,
-        code: 'LOCKED',
-        error: 'Sai thông tin quá 5 lần. Tài khoản tạm khóa 15 phút.',
-      };
-    }
-    appendAdminLog_(
-      inputUser,
-      'Bảo mật',
-      'Đăng nhập thất bại',
-      'Admin CRM',
-      'Sai tài khoản hoặc mật khẩu (lần ' + fails + '/' + MAX_LOGIN_FAILS + ')'
-    );
-    return {
-      ok: false,
-      error: 'Sai tài khoản hoặc mật khẩu (còn ' + (MAX_LOGIN_FAILS - fails) + ' lần thử).',
-    };
-  }
-
-  cache.remove(failKey);
-
-  // Cập nhật last_login trên Sheet
+  // Cập nhật last_login an toàn trong LockService & xác nhận đúng username trên dòng (chống lệch dòng)
   try {
-    var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
-    var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
-    sheet.getRange(found.row, 8).setValue(nowStr);
+    var loginLock = LockService.getScriptLock();
+    if (loginLock.tryLock(5000)) {
+      try {
+        var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
+        var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
+        var freshUsers = readAllAdminUsers_(sheet);
+        for (var uIdx = 0; uIdx < freshUsers.length; uIdx++) {
+          if (freshUsers[uIdx].username === found.username) {
+            sheet.getRange(freshUsers[uIdx].row, 8).setValue(nowStr);
+            break;
+          }
+        }
+      } finally {
+        loginLock.releaseLock();
+      }
+    }
   } catch (err) {
     // ignore
   }
@@ -831,6 +898,8 @@ function handleAdminUserCreate(body, auth) {
   var tz = sheet.getParent().getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
   var nowStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
   var nextRow = Math.max(sheet.getLastRow() + 1, 2);
+  // Dùng epoch seconds để chống hồi sinh token cũ nếu tái sử dụng username đã xóa/đổi tên trong 6 giờ
+  var initialTokenVer = Math.floor(Date.now() / 1000);
 
   sheet.getRange(nextRow, 1, 1, 9).setValues([
     [
@@ -842,7 +911,7 @@ function handleAdminUserCreate(body, auth) {
       'active',
       nowStr,
       '',
-      1,
+      initialTokenVer,
     ],
   ]);
   SpreadsheetApp.flush();
@@ -867,22 +936,37 @@ function handleAdminUserCreate(body, auth) {
   };
 }
 
+/**
+ * Tìm đúng tài khoản đích trong Admin_List (chống race condition lệch dòng khi có user bị xóa):
+ * - Nếu client gửi expectedUsername/targetUsername -> tìm CHÍNH XÁC theo username duy nhất (không dùng || với row).
+ * - Chỉ fallback theo row khi caller cũ không gửi expectedUsername.
+ */
+function findAdminUserTarget_(users, targetRow, expectedUsername) {
+  var expUser = normalizeAdminUsername_(expectedUsername);
+  if (expUser) {
+    for (var i = 0; i < users.length; i++) {
+      if (users[i].username === expUser) return users[i];
+    }
+    return null;
+  }
+  if (targetRow) {
+    for (var j = 0; j < users.length; j++) {
+      if (users[j].row === targetRow) return users[j];
+    }
+  }
+  return null;
+}
+
 function handleAdminUserUpdate(body, auth) {
   var sheet = ensureAdminListInitialized_();
   if (!sheet) return { ok: false, error: 'Chưa khởi tạo tab Admin_List.' };
 
   var targetRow = Number(body.row);
-  var targetUsername = normalizeAdminUsername_(body.targetUsername);
+  var targetUsername = normalizeAdminUsername_(body.targetUsername || body.expectedUsername);
   var users = readAllAdminUsers_(sheet);
-  var target = null;
-  for (var i = 0; i < users.length; i++) {
-    if ((targetRow && users[i].row === targetRow) || (targetUsername && users[i].username === targetUsername)) {
-      target = users[i];
-      break;
-    }
-  }
+  var target = findAdminUserTarget_(users, targetRow, targetUsername);
   if (!target) {
-    return { ok: false, error: 'Không tìm thấy tài khoản cần cập nhật.' };
+    return { ok: false, error: 'Danh sách tài khoản vừa thay đổi hoặc không tìm thấy tài khoản cần cập nhật. Vui lòng bấm Làm mới.' };
   }
 
   var nextUsername = body.username !== undefined ? normalizeAdminUsername_(body.username) : target.username;
@@ -1013,20 +1097,17 @@ function handleAdminUserResetPassword(body, auth) {
   if (!sheet) return { ok: false, error: 'Chưa khởi tạo tab Admin_List.' };
 
   var targetRow = Number(body.row);
+  var expectedUsername = normalizeAdminUsername_(body.expectedUsername || body.targetUsername);
   var newPass = String(body.newPassword || '').trim();
   if (newPass.length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: 'Mật khẩu mới cần tối thiểu ' + MIN_PASSWORD_LENGTH + ' ký tự.' };
   }
 
   var users = readAllAdminUsers_(sheet);
-  var target = null;
-  for (var i = 0; i < users.length; i++) {
-    if (users[i].row === targetRow) {
-      target = users[i];
-      break;
-    }
+  var target = findAdminUserTarget_(users, targetRow, expectedUsername);
+  if (!target) {
+    return { ok: false, error: 'Danh sách tài khoản vừa thay đổi hoặc không tìm thấy tài khoản. Vui lòng bấm Làm mới.' };
   }
-  if (!target) return { ok: false, error: 'Không tìm thấy tài khoản.' };
 
   var nextVer = target.tokenVersion + 1;
   sheet.getRange(target.row, 3).setValue(makePasswordPair_(newPass));
@@ -1066,15 +1147,12 @@ function handleAdminUserToggleStatus(body, auth) {
   if (!sheet) return { ok: false, error: 'Chưa khởi tạo tab Admin_List.' };
 
   var targetRow = Number(body.row);
+  var expectedUsername = normalizeAdminUsername_(body.expectedUsername || body.targetUsername);
   var users = readAllAdminUsers_(sheet);
-  var target = null;
-  for (var i = 0; i < users.length; i++) {
-    if (users[i].row === targetRow) {
-      target = users[i];
-      break;
-    }
+  var target = findAdminUserTarget_(users, targetRow, expectedUsername);
+  if (!target) {
+    return { ok: false, error: 'Danh sách tài khoản vừa thay đổi hoặc không tìm thấy tài khoản. Vui lòng bấm Làm mới.' };
   }
-  if (!target) return { ok: false, error: 'Không tìm thấy tài khoản.' };
 
   var nextStatus = target.status === 'active' ? 'locked' : 'active';
   if (
@@ -1115,15 +1193,12 @@ function handleAdminUserDelete(body, auth) {
   if (!sheet) return { ok: false, error: 'Chưa khởi tạo tab Admin_List.' };
 
   var targetRow = Number(body.row);
+  var expectedUsername = normalizeAdminUsername_(body.expectedUsername || body.targetUsername);
   var users = readAllAdminUsers_(sheet);
-  var target = null;
-  for (var i = 0; i < users.length; i++) {
-    if (users[i].row === targetRow) {
-      target = users[i];
-      break;
-    }
+  var target = findAdminUserTarget_(users, targetRow, expectedUsername);
+  if (!target) {
+    return { ok: false, error: 'Danh sách tài khoản vừa thay đổi hoặc không tìm thấy tài khoản. Vui lòng bấm Làm mới.' };
   }
-  if (!target) return { ok: false, error: 'Không tìm thấy tài khoản.' };
 
   if (target.username === auth.user) {
     return { ok: false, error: 'Không thể tự xóa tài khoản đang đăng nhập.' };
@@ -1159,7 +1234,10 @@ function handleAdminUserDelete(body, auth) {
 }
 
 function signToken(userObj, expMs) {
-  var secret = PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET') || '';
+  var secret = String(PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET') || '').trim();
+  if (!secret || secret.length < 16) {
+    throw new Error('TOKEN_SECRET chưa được cấu hình hợp lệ trong ScriptProperties.');
+  }
   var payloadObj = {
     u: normalizeAdminUsername_(userObj.username),
     dn: String(userObj.displayName || userObj.username),
@@ -1183,7 +1261,10 @@ function verifyToken(token) {
   if (parts.length !== 2) {
     return { ok: false, error: 'Token không hợp lệ.' };
   }
-  var secret = PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET') || '';
+  var secret = String(PropertiesService.getScriptProperties().getProperty('TOKEN_SECRET') || '').trim();
+  if (!secret || secret.length < 16) {
+    return { ok: false, error: 'Hệ thống xác thực chưa sẵn sàng (thiếu TOKEN_SECRET).' };
+  }
   var expectedSig = Utilities.base64EncodeWebSafe(
     Utilities.computeHmacSha256Signature(parts[0], secret),
   );
@@ -1258,6 +1339,23 @@ function constantTimeEqual(a, b) {
 // READ & NORMALIZE 3 TABS
 // ============================================================================
 
+function readSingleConfigValue_(ss, targetKey) {
+  try {
+    var sheet = ss.getSheetByName(CONFIG_TAB_NAME);
+    if (!sheet || sheet.getLastRow() < 2) return '';
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getDisplayValues();
+    var needle = String(targetKey || '').trim().toLowerCase();
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim().toLowerCase() === needle) {
+        return String(rows[i][1] || '').trim();
+      }
+    }
+  } catch (err) {
+    // ignore
+  }
+  return '';
+}
+
 function handleList() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tabNames = ['YTB VN', 'GG One', 'Office 365'];
@@ -1272,10 +1370,16 @@ function handleList() {
     items = items.concat(tabItems);
   }
 
+  var renewalReminderTemplate = readSingleConfigValue_(
+    getPricingSpreadsheet_(),
+    'renewal_reminder_template'
+  );
+
   return {
     ok: true,
     fetchedAt: Date.now(),
     items: items,
+    renewalReminderTemplate: renewalReminderTemplate,
   };
 }
 
@@ -1403,6 +1507,12 @@ function writeSafeCell(sheet, schema, row, col, value) {
   sheet.getRange(row, col).setValue(value);
 }
 
+function parseFinitePriceOrNull_(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  var n = Number(raw);
+  return isFinite(n) && n >= 0 ? n : null;
+}
+
 function handleAddCustomer(body, currentUser) {
   var tabName = String(body.tab || '');
   var schema = TAB_SCHEMAS[tabName];
@@ -1415,14 +1525,19 @@ function handleAddCustomer(body, currentUser) {
   var row = Number(body.row);
   validateRowTarget(sheet, tabName, schema, row, body.expectedOwner, '');
 
-  var customerStr = String(body.customer || '').trim();
-  var capacityStr = schema.capacityCol && body.capacity !== undefined ? String(body.capacity || '').trim() : '';
-  var planStr = String(body.plan || '').trim();
+  var customerStr = sanitizeSheetText_(body.customer);
+  var capacityStr = schema.capacityCol && body.capacity !== undefined ? sanitizeSheetText_(body.capacity) : '';
+  var planStr = sanitizeSheetText_(body.plan);
   var buyDateStr = String(body.buyDate || '').trim();
   var expDateStr = String(body.expireDate || '').trim();
-  var contactStr = String(body.contact || '').trim();
-  var priceStr = body.price !== undefined && body.price !== null && body.price !== '' ? String(body.price) : '';
-  var noteStr = schema.noteCol && body.note !== undefined ? String(body.note || '').trim() : '';
+  var contactStr = sanitizeSheetText_(body.contact);
+  var hasPriceInput = body.price !== undefined && body.price !== null && body.price !== '';
+  var parsedPriceNum = parseFinitePriceOrNull_(body.price);
+  if (hasPriceInput && parsedPriceNum === null) {
+    return { ok: false, error: 'Giá tiền không hợp lệ (chỉ chấp nhận số >= 0).' };
+  }
+  var priceStr = parsedPriceNum !== null ? String(parsedPriceNum) : '';
+  var noteStr = schema.noteCol && body.note !== undefined ? sanitizeSheetText_(body.note) : '';
 
   writeSafeCell(sheet, schema, row, schema.customerCol, customerStr);
   if (schema.capacityCol && body.capacity !== undefined) {
@@ -1432,8 +1547,8 @@ function handleAddCustomer(body, currentUser) {
   writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
   writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
   writeSafeCell(sheet, schema, row, schema.contactCol, contactStr);
-  if (priceStr !== '') {
-    writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
+  if (parsedPriceNum !== null) {
+    writeSafeCell(sheet, schema, row, schema.priceCol, parsedPriceNum);
   }
   if (schema.noteCol && body.note !== undefined) {
     writeSafeCell(sheet, schema, row, schema.noteCol, noteStr);
@@ -1486,17 +1601,17 @@ function handleUpdateCustomer(body, currentUser) {
 
   if (body.customer !== undefined) {
     var nextCustomer = String(body.customer || '').trim();
-    writeSafeCell(sheet, schema, row, schema.customerCol, nextCustomer);
+    writeSafeCell(sheet, schema, row, schema.customerCol, sanitizeSheetText_(nextCustomer));
     if (nextCustomer !== oldCustomer) changes.push('Khách: ' + (oldCustomer || '(trống)') + ' → ' + (nextCustomer || '(trống)'));
   }
   if (schema.capacityCol && body.capacity !== undefined) {
     var nextCap = String(body.capacity || '').trim();
-    writeSafeCell(sheet, schema, row, schema.capacityCol, nextCap);
+    writeSafeCell(sheet, schema, row, schema.capacityCol, sanitizeSheetText_(nextCap));
     if (nextCap !== oldCapacity) changes.push('Dung lượng: ' + (oldCapacity || '(trống)') + ' → ' + (nextCap || '(trống)'));
   }
   if (body.plan !== undefined) {
     var nextPlan = String(body.plan || '').trim();
-    writeSafeCell(sheet, schema, row, schema.planCol, nextPlan);
+    writeSafeCell(sheet, schema, row, schema.planCol, sanitizeSheetText_(nextPlan));
     if (nextPlan !== oldPlan) changes.push('Gói: ' + (oldPlan || '(trống)') + ' → ' + (nextPlan || '(trống)'));
   }
   if (body.buyDate !== undefined) {
@@ -1511,11 +1626,16 @@ function handleUpdateCustomer(body, currentUser) {
   }
   if (body.contact !== undefined) {
     var nextContact = String(body.contact || '').trim();
-    writeSafeCell(sheet, schema, row, schema.contactCol, nextContact);
+    writeSafeCell(sheet, schema, row, schema.contactCol, sanitizeSheetText_(nextContact));
     if (nextContact !== oldContact) changes.push('Liên hệ: ' + (oldContact || '(trống)') + ' → ' + (nextContact || '(trống)'));
   }
   if (body.price !== undefined) {
-    var pVal = body.price === '' || body.price === null ? '' : Number(body.price);
+    var isBlankPrice = body.price === '' || body.price === null;
+    var pNum = parseFinitePriceOrNull_(body.price);
+    if (!isBlankPrice && pNum === null) {
+      return { ok: false, error: 'Giá tiền không hợp lệ (chỉ chấp nhận số >= 0).' };
+    }
+    var pVal = isBlankPrice ? '' : pNum;
     writeSafeCell(sheet, schema, row, schema.priceCol, pVal);
     var nextPriceStr = pVal === '' ? '' : String(pVal);
     if (nextPriceStr !== oldPrice.replace(/[^\d.-]/g, '')) {
@@ -1529,7 +1649,7 @@ function handleUpdateCustomer(body, currentUser) {
   }
   if (schema.noteCol && body.note !== undefined) {
     var nextNote = String(body.note || '').trim();
-    writeSafeCell(sheet, schema, row, schema.noteCol, nextNote);
+    writeSafeCell(sheet, schema, row, schema.noteCol, sanitizeSheetText_(nextNote));
     if (nextNote !== oldNote) changes.push('Ghi chú: ' + (oldNote || '(trống)') + ' → ' + (nextNote || '(trống)'));
   }
   if (schema.statusCol && body.status !== undefined) {
@@ -1565,7 +1685,7 @@ function handleRenew(body, currentUser) {
   var oldExp = formatCellDate(sheet.getRange(row, schema.expDateCol).getValue(), sheet.getRange(row, schema.expDateCol).getDisplayValue(), tz);
 
   if (body.plan !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.planCol, String(body.plan || '').trim());
+    writeSafeCell(sheet, schema, row, schema.planCol, sanitizeSheetText_(body.plan));
   }
   if (body.buyDate !== undefined) {
     writeSafeCell(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
@@ -1574,10 +1694,14 @@ function handleRenew(body, currentUser) {
     writeSafeCell(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
   }
   if (body.price !== undefined && body.price !== null && body.price !== '') {
-    writeSafeCell(sheet, schema, row, schema.priceCol, Number(body.price));
+    var renewPriceNum = parseFinitePriceOrNull_(body.price);
+    if (renewPriceNum === null) {
+      return { ok: false, error: 'Giá gia hạn không hợp lệ (chỉ chấp nhận số >= 0).' };
+    }
+    writeSafeCell(sheet, schema, row, schema.priceCol, renewPriceNum);
   }
   if (schema.noteCol && body.note !== undefined) {
-    writeSafeCell(sheet, schema, row, schema.noteCol, String(body.note || '').trim());
+    writeSafeCell(sheet, schema, row, schema.noteCol, sanitizeSheetText_(body.note));
   }
   if (schema.statusCol) {
     writeSafeCell(sheet, schema, row, schema.statusCol, true);
@@ -1676,7 +1800,7 @@ function handleMoveSlot(body, currentUser) {
   var statusVal = schema.statusCol ? sheet.getRange(fromRow, schema.statusCol).getValue() : true;
 
   if (schema.capacityCol && body.capacity !== undefined) {
-    capacityVal = String(body.capacity || '').trim();
+    capacityVal = sanitizeSheetText_(body.capacity);
   }
 
   // Bước 1: Ghi sang slot đích trước
@@ -1939,64 +2063,96 @@ function readVaultTabRecords(sheet, tabName, schema, tz) {
   return records;
 }
 
-function writeVaultCellSafe(sheet, schema, row, col, value) {
+function writeVaultCellSafe(sheet, schema, row, col, value, forcePlainText) {
   if (!col || col === schema.formulaCol) return; // Bảo vệ tuyệt đối cột công thức
   var cell = sheet.getRange(row, col);
+  var targetCell = cell;
   if (cell.isPartOfMerge()) {
     var mrs = cell.getMergedRanges();
     if (mrs.length > 0) {
-      mrs[0].getCell(1, 1).setValue(value);
-      return;
+      targetCell = mrs[0].getCell(1, 1);
     }
   }
-  cell.setValue(value);
+  if (forcePlainText) {
+    // Ép định dạng text thuần '@' để mật khẩu / 2FA bắt đầu bằng =,+,-,@ không bị thực thi công thức mà vẫn giữ nguyên ký tự gốc
+    targetCell.setNumberFormat('@');
+  }
+  targetCell.setValue(value);
+}
+
+function readVaultEffectiveCell_(sheet, row, col) {
+  if (!col) return '';
+  var cell = sheet.getRange(row, col);
+  var val = String(cell.getDisplayValue() || '').trim();
+  if (!val && cell.isPartOfMerge()) {
+    var mrs = cell.getMergedRanges();
+    if (mrs.length > 0) {
+      val = String(mrs[0].getCell(1, 1).getDisplayValue() || '').trim();
+    }
+  }
+  return val;
+}
+
+function validateVaultRowTarget_(sheet, schema, row, expectedEmail, expectedName) {
+  if (expectedEmail !== undefined && expectedEmail !== null && schema.emailCol) {
+    var actualEmail = readVaultEffectiveCell_(sheet, row, schema.emailCol);
+    if (actualEmail !== String(expectedEmail).trim()) {
+      throw new Error('Dữ liệu Kho tài khoản trên Google Sheet đã thay đổi (Email không khớp), vui lòng bấm Làm mới rồi thử lại.');
+    }
+  }
+  if (expectedName !== undefined && expectedName !== null && schema.nameCol) {
+    var actualName = readVaultEffectiveCell_(sheet, row, schema.nameCol);
+    if (actualName !== String(expectedName).trim()) {
+      throw new Error('Dữ liệu Kho tài khoản trên Google Sheet đã thay đổi (Tên không khớp), vui lòng bấm Làm mới rồi thử lại.');
+    }
+  }
 }
 
 function applyVaultPayloadToRow(sheet, schema, row, body, tz) {
   if (schema.codeCol && body.code !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.codeCol, String(body.code || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.codeCol, sanitizeSheetText_(body.code), false);
   }
   if (schema.familyOwnerCol && body.familyOwner !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.familyOwnerCol, String(body.familyOwner || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.familyOwnerCol, sanitizeSheetText_(body.familyOwner), false);
   }
   if (schema.nameCol && body.name !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.nameCol, String(body.name || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.nameCol, sanitizeSheetText_(body.name), false);
   }
   if (schema.emailCol && body.email !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.emailCol, String(body.email || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.emailCol, sanitizeSheetText_(body.email), false);
   }
   if (schema.passCol && body.password !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.passCol, String(body.password || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.passCol, String(body.password || '').trim(), true);
   }
   if (schema.totpCol && body.totpSecret !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.totpCol, String(body.totpSecret || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.totpCol, String(body.totpSecret || '').trim(), true);
   }
   if (schema.countryCol && body.country !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.countryCol, String(body.country || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.countryCol, sanitizeSheetText_(body.country), false);
   }
   if (schema.cardCol && body.card !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.cardCol, String(body.card || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.cardCol, sanitizeSheetText_(body.card), false);
   }
   if (schema.monthlyRenewCol && body.monthlyRenewDay !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.monthlyRenewCol, String(body.monthlyRenewDay || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.monthlyRenewCol, sanitizeSheetText_(body.monthlyRenewDay), false);
   }
   if (schema.capacityCol && body.capacity !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.capacityCol, String(body.capacity || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.capacityCol, sanitizeSheetText_(body.capacity), false);
   }
   if (schema.buyDateCol && body.buyDate !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz));
+    writeVaultCellSafe(sheet, schema, row, schema.buyDateCol, parseDateForSheet(body.buyDate, tz), false);
   }
   if (schema.expDateCol && body.expireDate !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz));
+    writeVaultCellSafe(sheet, schema, row, schema.expDateCol, parseDateForSheet(body.expireDate, tz), false);
   }
   if (schema.planTypeCol && body.planType !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.planTypeCol, String(body.planType || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.planTypeCol, sanitizeSheetText_(body.planType), false);
   }
   if (schema.priceCol && body.price !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.priceCol, String(body.price || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.priceCol, sanitizeSheetText_(body.price), false);
   }
   if (schema.sourceCol && body.source !== undefined) {
-    writeVaultCellSafe(sheet, schema, row, schema.sourceCol, String(body.source || '').trim());
+    writeVaultCellSafe(sheet, schema, row, schema.sourceCol, sanitizeSheetText_(body.source), false);
   }
 }
 
@@ -2048,10 +2204,12 @@ function handleVaultUpdate(body, currentUser) {
     return { ok: false, error: 'Số dòng không hợp lệ.' };
   }
 
-  var oldEmail = schema.emailCol ? String(sheet.getRange(row, schema.emailCol).getDisplayValue() || '').trim() : '';
-  var oldName = schema.nameCol ? String(sheet.getRange(row, schema.nameCol).getDisplayValue() || '').trim() : '';
-  var oldPass = schema.passCol ? String(sheet.getRange(row, schema.passCol).getDisplayValue() || '').trim() : '';
-  var oldTotp = schema.totpCol ? String(sheet.getRange(row, schema.totpCol).getDisplayValue() || '').trim() : '';
+  validateVaultRowTarget_(sheet, schema, row, body.expectedEmail, body.expectedName);
+
+  var oldEmail = schema.emailCol ? readVaultEffectiveCell_(sheet, row, schema.emailCol) : '';
+  var oldName = schema.nameCol ? readVaultEffectiveCell_(sheet, row, schema.nameCol) : '';
+  var oldPass = schema.passCol ? readVaultEffectiveCell_(sheet, row, schema.passCol) : '';
+  var oldTotp = schema.totpCol ? readVaultEffectiveCell_(sheet, row, schema.totpCol) : '';
 
   applyVaultPayloadToRow(sheet, schema, row, body, tz);
 
@@ -2102,10 +2260,12 @@ function handleVaultDelete(body, currentUser) {
     return { ok: false, error: 'Số dòng không hợp lệ.' };
   }
 
+  validateVaultRowTarget_(sheet, schema, row, body.expectedEmail, body.expectedName);
+
   var delLabel =
-    (schema.emailCol ? String(sheet.getRange(row, schema.emailCol).getDisplayValue() || '').trim() : '') ||
-    (schema.nameCol ? String(sheet.getRange(row, schema.nameCol).getDisplayValue() || '').trim() : '') ||
-    (schema.codeCol ? String(sheet.getRange(row, schema.codeCol).getDisplayValue() || '').trim() : '') ||
+    (schema.emailCol ? readVaultEffectiveCell_(sheet, row, schema.emailCol) : '') ||
+    (schema.nameCol ? readVaultEffectiveCell_(sheet, row, schema.nameCol) : '') ||
+    (schema.codeCol ? readVaultEffectiveCell_(sheet, row, schema.codeCol) : '') ||
     '(trống)';
 
   // Chỉ xóa trắng nội dung các ô trên dòng đó — giữ nguyên công thức cột Thời gian còn lại & không vỡ ô merge
@@ -2156,10 +2316,27 @@ function handleVaultDelete(body, currentUser) {
 
 var DEFAULT_CONFIG_SHEET_ID = '1XC7CBM3CkzXHqL2HCJfGmiwKCFmoaVmfB-tQN9uwS5g';
 
+function checkPublicRateLimit_(bucket, maxPerMinute) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var ipPart = CURRENT_REQUEST_IP_ ? CURRENT_REQUEST_IP_.toLowerCase() : 'global';
+    var key = 'ktit_pub_rl:' + bucket + ':' + ipPart;
+    var count = Number(cache.get(key) || '0') + 1;
+    cache.put(key, String(count), 60);
+    return count <= maxPerMinute;
+  } catch (err) {
+    return true;
+  }
+}
+
 function handleLogDriveHistory(body) {
+  if (!checkPublicRateLimit_('drive_hist', 15)) {
+    return { ok: true, skipped: true, rateLimited: true };
+  }
+
   var rawFolderId = String(body.folderId || '').trim();
   var folderId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawFolderId) ? rawFolderId : '—';
-  var driveLink = String(body.driveLink || '').trim().slice(0, 300);
+  var driveLink = sanitizeSheetText_(String(body.driveLink || '').trim().slice(0, 300));
   if (folderId === '—' && !driveLink) {
     return { ok: false, error: 'Thiếu thông tin link hoặc Folder ID.' };
   }
@@ -2169,7 +2346,7 @@ function handleLogDriveHistory(body) {
 
   var mode = String(body.mode || 'manual') === 'shared' ? 'shared' : 'manual';
   var tabName = mode === 'shared' ? 'Drive_ChiaSe' : 'Drive_TuMo';
-  var statusText = String(body.status || 'Thành công').trim().slice(0, 120) || 'Thành công';
+  var statusText = sanitizeSheetText_(String(body.status || 'Thành công').trim().slice(0, 120)) || 'Thành công';
 
   // Chống bấm đúp cực ngắn (4 giây) cho cùng 1 link + trạng thái
   var cache = CacheService.getScriptCache();
@@ -2213,10 +2390,10 @@ function handleLogDriveHistory(body) {
     }
 
     var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
-    var albumTitle = String(body.albumTitle || '').trim().slice(0, 180) || '—';
+    var albumTitle = sanitizeSheetText_(String(body.albumTitle || '').trim().slice(0, 180)) || '—';
     var mediaCount = Number(body.mediaCount);
     var countVal = isFinite(mediaCount) && mediaCount >= 0 ? mediaCount : 0;
-    var deviceStr = String(body.device || '').trim().slice(0, 120) || '—';
+    var deviceStr = sanitizeSheetText_(String(body.device || '').trim().slice(0, 120)) || '—';
 
     sheet.appendRow([timestamp, albumTitle, folderId, driveLink, countVal, statusText, deviceStr]);
     cache.put(dedupKey, '1', 4);
@@ -2288,22 +2465,31 @@ function ensureAlbumLinksSheet_(ss) {
 
 /**
  * Tạo mới hoặc cập nhật link rút gọn cho album:
- * - Nếu `slug` đã tồn tại và trỏ tới CÙNG `folderId` -> cập nhật lại title / coverId / fontId ngay trên dòng đó.
- * - Nếu `slug` đã bị dùng bởi một `folderId` KHÁC -> tự động gắn hậu tố `-2`, `-3`... để không bao giờ ghi đè nhầm link của khách cũ.
+ * - Chống spam: giới hạn 10 lần/phút/IP.
+ * - Bảo vệ chống ghi đè link khách cũ:
+ *   + Nếu `slug` đã tồn tại và caller có Admin token hợp lệ (trỏ cùng `folderId`) -> cho cập nhật ngay trên dòng cũ.
+ *   + Nếu không có Admin token hợp lệ -> TUYỆT ĐỐI KHÔNG ghi đè dòng cũ, tự gắn hậu tố `-2`, `-3`... để tạo link mới an toàn.
  */
 function handleSaveAlbumLink(body) {
+  if (!checkPublicRateLimit_('album_link', 10)) {
+    return { ok: false, code: 'RATE_LIMITED', error: 'Bạn thao tác quá nhanh, vui lòng thử lại sau 1 phút.' };
+  }
+
   var rawFolderId = String(body.folderId || '').trim();
   if (!/^[a-zA-Z0-9_-]{10,120}$/.test(rawFolderId)) {
     return { ok: false, error: 'Folder ID Google Drive không hợp lệ.' };
   }
 
-  var title = String(body.title || '').trim().slice(0, 180) || 'Album Ảnh';
-  var baseSlug = sanitizeAlbumSlug_(body.slug || title, rawFolderId);
+  var rawTitle = String(body.title || '').trim().slice(0, 180) || 'Album Ảnh';
+  var safeTitle = sanitizeSheetText_(rawTitle);
+  var baseSlug = sanitizeAlbumSlug_(body.slug || rawTitle, rawFolderId);
   var rawCoverId = String(body.coverId || '').trim();
   var coverId = /^[a-zA-Z0-9_-]{10,120}$/.test(rawCoverId) ? rawCoverId : '';
   var rawFontId = String(body.fontId || '').trim().slice(0, 40);
   var fontId = /^[a-z0-9-]{2,40}$/.test(rawFontId) ? rawFontId : 'playfair-display';
-  var resourceKey = String(body.resourceKey || '').trim().slice(0, 120);
+  var rawResourceKey = String(body.resourceKey || '').trim().slice(0, 120);
+  var safeResourceKey = sanitizeSheetText_(rawResourceKey);
+  var isAdminCaller = Boolean(body.token && verifyToken(body.token).ok);
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
@@ -2337,22 +2523,21 @@ function handleSaveAlbumLink(body) {
     var timestamp = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
     var finalSlug = baseSlug;
 
-    if (matchedRowIndex !== -1) {
-      // Cập nhật ngay trên dòng cũ của chính album này
+    if (matchedRowIndex !== -1 && isAdminCaller) {
+      // Chỉ cho phép Admin đã đăng nhập ghi đè metadata trên slug đã tồn tại
       sheet
         .getRange(matchedRowIndex, 1, 1, 7)
-        .setValues([[finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]]);
+        .setValues([[finalSlug, rawFolderId, safeTitle, coverId, fontId, safeResourceKey, timestamp]]);
     } else {
-      // Nếu slug đã thuộc về một folderId khác thì tự tăng hậu tố -2, -3...
+      // Nếu slug đã tồn tại (của folder khác, hoặc khách không phải Admin) -> luôn tạo hậu tố -2, -3... để không ghi đè link cũ
       var suffixNum = 2;
-      while (existingSlugs[finalSlug] && existingSlugs[finalSlug] !== rawFolderId) {
+      while (existingSlugs[finalSlug] && (!isAdminCaller || existingSlugs[finalSlug] !== rawFolderId)) {
         finalSlug = baseSlug + '-' + suffixNum;
         suffixNum++;
       }
 
-      // Kiểm tra lại xem finalSlug mới có trùng sẵn dòng nào của cùng folderId không
       var reusedRow = -1;
-      if (lastRow >= 2 && existingSlugs[finalSlug] === rawFolderId) {
+      if (isAdminCaller && lastRow >= 2 && existingSlugs[finalSlug] === rawFolderId) {
         var checkVals = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
         for (var j = 0; j < checkVals.length; j++) {
           if (
@@ -2368,9 +2553,9 @@ function handleSaveAlbumLink(body) {
       if (reusedRow !== -1) {
         sheet
           .getRange(reusedRow, 1, 1, 7)
-          .setValues([[finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]]);
+          .setValues([[finalSlug, rawFolderId, safeTitle, coverId, fontId, safeResourceKey, timestamp]]);
       } else {
-        sheet.appendRow([finalSlug, rawFolderId, title, coverId, fontId, resourceKey, timestamp]);
+        sheet.appendRow([finalSlug, rawFolderId, safeTitle, coverId, fontId, safeResourceKey, timestamp]);
       }
     }
 
@@ -2380,10 +2565,10 @@ function handleSaveAlbumLink(body) {
       record: {
         slug: finalSlug,
         folderId: rawFolderId,
-        title: title,
+        title: rawTitle,
         coverId: coverId,
         fontId: fontId,
-        resourceKey: resourceKey,
+        resourceKey: rawResourceKey,
         updatedAt: timestamp,
       },
     };
@@ -2702,8 +2887,13 @@ function appendPriceLogs_(ss, entries) {
   clearPublicDataCache_();
   if (!entries || entries.length === 0) return;
   var sheet = ensurePriceLogSheet_(ss);
+  var safeEntries = entries.map(function (row) {
+    return row.map(function (cell) {
+      return typeof cell === 'string' ? sanitizeSheetText_(cell) : cell;
+    });
+  });
   var startRow = sheet.getLastRow() + 1;
-  sheet.getRange(startRow, 1, entries.length, 8).setValues(entries);
+  sheet.getRange(startRow, 1, safeEntries.length, 8).setValues(safeEntries);
 }
 
 function readRecentPriceLogs_(ss, limit) {
@@ -2763,7 +2953,7 @@ function writePriceCell_(sheet, row, rawPriceText) {
     cell.setValue(parsed.num);
     cell.setNumberFormat('#,##0');
   } else {
-    cell.setValue(parsed.text);
+    cell.setValue(sanitizeSheetText_(parsed.text));
   }
 }
 
@@ -2869,7 +3059,7 @@ function handlePriceBatchUpdate(body, currentUser) {
       var nameTop = cur.merges.name[0];
       var nameKey = nameTop + ':2';
       if (nextName !== cur.name && !sharedWriteDedup[nameKey]) {
-        sheet.getRange(nameTop, 2).setValue(nextName);
+        sheet.getRange(nameTop, 2).setValue(sanitizeSheetText_(nextName));
         sharedWriteDedup[nameKey] = true;
         changedFieldCount++;
         logEntries.push([timestamp, currentUser, actionLabel, cur.stt, nextName || cur.name, 'Tên sản phẩm', cur.name, nextName]);
@@ -2882,7 +3072,7 @@ function handlePriceBatchUpdate(body, currentUser) {
       var typeTop = cur.merges.type[0];
       var typeKey = typeTop + ':3';
       if (nextType !== cur.type && !sharedWriteDedup[typeKey]) {
-        sheet.getRange(typeTop, 3).setValue(nextType);
+        sheet.getRange(typeTop, 3).setValue(sanitizeSheetText_(nextType));
         sharedWriteDedup[typeKey] = true;
         changedFieldCount++;
         logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Loại', cur.type, nextType]);
@@ -2893,7 +3083,7 @@ function handlePriceBatchUpdate(body, currentUser) {
     if (p.duration !== undefined) {
       var nextDur = String(p.duration).trim();
       if (nextDur !== cur.duration) {
-        sheet.getRange(cur.row, 4).setValue(nextDur);
+        sheet.getRange(cur.row, 4).setValue(sanitizeSheetText_(nextDur));
         changedFieldCount++;
         logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Thời hạn', cur.duration, nextDur]);
       }
@@ -2924,7 +3114,7 @@ function handlePriceBatchUpdate(body, currentUser) {
     if (p.warranty !== undefined) {
       var nextWarranty = String(p.warranty).trim();
       if (nextWarranty !== cur.warranty) {
-        sheet.getRange(cur.row, 6).setValue(nextWarranty);
+        sheet.getRange(cur.row, 6).setValue(sanitizeSheetText_(nextWarranty));
         changedFieldCount++;
         logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Bảo hành', cur.warranty, nextWarranty]);
       }
@@ -2936,7 +3126,7 @@ function handlePriceBatchUpdate(body, currentUser) {
       var noteTop = cur.merges.note[0];
       var noteKey = noteTop + ':7';
       if (nextNote !== cur.note && !sharedWriteDedup[noteKey]) {
-        sheet.getRange(noteTop, 7).setValue(nextNote);
+        sheet.getRange(noteTop, 7).setValue(sanitizeSheetText_(nextNote));
         sharedWriteDedup[noteKey] = true;
         changedFieldCount++;
         logEntries.push([timestamp, currentUser, actionLabel, cur.stt, productLabel, 'Ghi chú', cur.note, nextNote]);
@@ -3006,6 +3196,22 @@ function handlePriceBatchUpdate(body, currentUser) {
 
   SpreadsheetApp.flush();
   appendPriceLogs_(ss, logEntries);
+
+  if (changedFieldCount > 0) {
+    var previewItems = logEntries.slice(0, 4).map(function (e) {
+      return e[4] + ' [' + e[5] + ': ' + e[6] + ' → ' + e[7] + ']';
+    });
+    if (logEntries.length > 4) {
+      previewItems.push('+' + (logEntries.length - 4) + ' thay đổi khác');
+    }
+    appendAdminLog_(
+      currentUser,
+      'Bảng giá',
+      actionLabel,
+      changedFieldCount + ' ô trên Bảng Giá',
+      previewItems.join(' | ')
+    );
+  }
 
   var freshState = readPricingSheetState_(sheet);
   var freshLogs = readRecentPriceLogs_(ss, 50);
@@ -3095,9 +3301,9 @@ function handlePriceAddVariant(body, currentUser) {
   sheet.getRange(newRow, 8, 1, 3).setDataValidation(checkboxRule);
 
   // Ghi dữ liệu kỳ hạn mới (Cột D, E, F, I, J)
-  sheet.getRange(newRow, 4).setValue(duration);
+  sheet.getRange(newRow, 4).setValue(sanitizeSheetText_(duration));
   writePriceCell_(sheet, newRow, priceText);
-  sheet.getRange(newRow, 6).setValue(warranty);
+  sheet.getRange(newRow, 6).setValue(sanitizeSheetText_(warranty));
   sheet.getRange(newRow, 9).setValue(showSavings);
   sheet.getRange(newRow, 10).setValue(featured);
 
@@ -3145,6 +3351,13 @@ function handlePriceAddVariant(body, currentUser) {
       duration + ' · ' + priceStr + ' · ' + warranty,
     ],
   ]);
+  appendAdminLog_(
+    currentUser,
+    'Bảng giá',
+    'Thêm kỳ hạn',
+    anchor.name,
+    duration + ' · ' + priceStr + ' · ' + warranty
+  );
 
   var freshState = readPricingSheetState_(sheet);
   var freshLogs = readRecentPriceLogs_(ss, 50);
@@ -3241,6 +3454,13 @@ function handlePriceDeleteVariant(body, currentUser) {
   appendPriceLogs_(ss, [
     [timestamp, currentUser, 'Xóa kỳ hạn', target.stt, target.name, 'Kỳ hạn', oldDesc, '(đã xóa)'],
   ]);
+  appendAdminLog_(
+    currentUser,
+    'Bảng giá',
+    'Xóa kỳ hạn',
+    target.name,
+    'Đã xóa kỳ hạn: ' + oldDesc
+  );
 
   var freshState = readPricingSheetState_(sheet);
   var freshLogs = readRecentPriceLogs_(ss, 50);
@@ -3321,7 +3541,6 @@ function handlePriceAddProduct(body, currentUser) {
     sheet.insertRowsAfter(insertAfter, missing);
   }
 
-  var endRow = startRow + needed - 1;
   // Luôn chép định dạng từ dòng sản phẩm đầu tiên (PRICING_START_ROW = hàng 8) vì đây luôn là
   // ô trên cùng của mọi cột gộp (B, C, G, H) — tránh lỗi lấy phải ô con bị gộp ở dòng cuối không có format.
   var templateRow = PRICING_START_ROW;
@@ -3343,17 +3562,17 @@ function handlePriceAddProduct(body, currentUser) {
   for (var idx = 0; idx < cleanVariants.length; idx++) {
     var rowNum = startRow + idx;
     var item = cleanVariants[idx];
-    sheet.getRange(rowNum, 4).setValue(item.duration);
+    sheet.getRange(rowNum, 4).setValue(sanitizeSheetText_(item.duration));
     writePriceCell_(sheet, rowNum, item.priceText);
-    sheet.getRange(rowNum, 6).setValue(item.warranty);
+    sheet.getRange(rowNum, 6).setValue(sanitizeSheetText_(item.warranty));
     sheet.getRange(rowNum, 9).setValue(item.showSavings);
     sheet.getRange(rowNum, 10).setValue(item.featured);
   }
 
   // Ghi thông tin chung vào dòng đầu & gộp dọc nếu có >= 2 kỳ hạn
-  sheet.getRange(startRow, 2).setValue(name);
-  sheet.getRange(startRow, 3).setValue(type);
-  sheet.getRange(startRow, 7).setValue(note);
+  sheet.getRange(startRow, 2).setValue(sanitizeSheetText_(name));
+  sheet.getRange(startRow, 3).setValue(sanitizeSheetText_(type));
+  sheet.getRange(startRow, 7).setValue(sanitizeSheetText_(note));
   sheet.getRange(startRow, 8).setValue(visible);
 
   if (needed > 1) {
@@ -3388,6 +3607,13 @@ function handlePriceAddProduct(body, currentUser) {
       summary,
     ],
   ]);
+  appendAdminLog_(
+    currentUser,
+    'Bảng giá',
+    'Thêm sản phẩm',
+    name,
+    'Kỳ hạn: ' + summary
+  );
 
   var freshState = readPricingSheetState_(sheet);
   var freshLogs = readRecentPriceLogs_(ss, 50);
@@ -3489,7 +3715,9 @@ function handleConfigBatchUpdate(body, currentUser) {
       }
     } else {
       if (nextVal !== cur.value) {
-        sheet.getRange(cur.row, 2).setValue(nextVal);
+        var cfgCell = sheet.getRange(cur.row, 2);
+        cfgCell.setNumberFormat('@');
+        cfgCell.setValue(sanitizeSheetText_(nextVal));
         updatedCount++;
         logEntries.push([
           timestamp,
@@ -3508,6 +3736,22 @@ function handleConfigBatchUpdate(body, currentUser) {
   SpreadsheetApp.flush();
   appendPriceLogs_(ss, logEntries);
 
+  if (updatedCount > 0) {
+    var cfgSummary = logEntries.slice(0, 5).map(function (e) {
+      return e[5] + ': ' + e[6] + ' → ' + e[7];
+    });
+    if (logEntries.length > 5) {
+      cfgSummary.push('+' + (logEntries.length - 5) + ' mục khác');
+    }
+    appendAdminLog_(
+      currentUser,
+      'Cấu hình',
+      'Sửa Config',
+      updatedCount + ' mục cấu hình',
+      cfgSummary.join(' | ')
+    );
+  }
+
   return {
     ok: true,
     updatedCount: updatedCount,
@@ -3522,15 +3766,23 @@ function handleConfigBatchUpdate(body, currentUser) {
 
 var ADMIN_LOG_TAB_NAME = 'Admin_Log';
 var CURRENT_REQUEST_DEVICE_ = '';
+var CURRENT_REQUEST_IP_ = '';
 
-function setRequestDeviceContext_(body) {
+function setRequestDeviceContext_(body, trustedProxy) {
   if (!body || typeof body !== 'object') {
     CURRENT_REQUEST_DEVICE_ = '';
+    CURRENT_REQUEST_IP_ = '';
     return;
   }
-  var dev = String(body.clientDevice || '').trim();
-  var ip = String(body._clientIp || '').trim();
-  var geo = String(body._clientGeo || '').trim();
+  var dev = String(body.clientDevice || '').trim().slice(0, 80);
+  var ip = String(body._clientIp || '')
+    .replace(/[^0-9a-fA-F.:a-zA-Z-]/g, '')
+    .trim()
+    .slice(0, 45);
+  var geo = String(body._clientGeo || '').trim().slice(0, 60);
+  // Khi ADMIN_PROXY_SECRET đã bật, verifyProxySecret_ đã xác thực request đi qua proxy Vercel; khi chưa bật, mọi chuỗi đều đã lọc sạch
+  void trustedProxy;
+  CURRENT_REQUEST_IP_ = ip;
   var ipPart = ip ? (geo ? ip + ' (' + geo + ')' : ip) : geo;
   CURRENT_REQUEST_DEVICE_ = [dev, ipPart].filter(function (x) { return Boolean(x); }).join(' | ');
 }
@@ -3567,28 +3819,40 @@ function getOrCreateAdminLogSheet_(ss) {
 
 /**
  * Ghi 1 dòng nhật ký vào tab Admin_Log (giữ toàn bộ lịch sử không giới hạn).
- * Bọc try/catch để không bao giờ làm gián đoạn thao tác chính nếu có lỗi phụ.
+ * - Sanitize chống Formula Injection trên tất cả các cột.
+ * - Bọc LockService nếu luồng hiện tại chưa giữ lock (login, logout, adminLogEvent) + dùng appendRow chống ghi đè dòng.
  */
 function appendAdminLog_(user, category, action, target, detail) {
+  var localLock = null;
+  var acquired = false;
   try {
+    if (!IS_HOLDING_SCRIPT_LOCK_) {
+      localLock = LockService.getScriptLock();
+      acquired = localLock.tryLock(5000);
+    }
     var ss = getPricingSpreadsheet_();
     var sheet = getOrCreateAdminLogSheet_(ss);
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
     var timeStr = Utilities.formatDate(new Date(), tz, 'dd-MM-yyyy HH:mm:ss');
-    var nextRow = sheet.getLastRow() + 1;
-    sheet.getRange(nextRow, 1, 1, 7).setValues([
-      [
-        timeStr,
-        String(user || 'admin').trim() || 'admin',
-        String(category || '').trim(),
-        String(action || '').trim(),
-        String(target || '').trim(),
-        String(detail || '').trim(),
-        CURRENT_REQUEST_DEVICE_ || '',
-      ],
+    sheet.appendRow([
+      timeStr,
+      sanitizeSheetText_(String(user || 'admin').trim() || 'admin'),
+      sanitizeSheetText_(category),
+      sanitizeSheetText_(action),
+      sanitizeSheetText_(target),
+      sanitizeSheetText_(detail),
+      sanitizeSheetText_(CURRENT_REQUEST_DEVICE_ || ''),
     ]);
   } catch (err) {
     Logger.log('appendAdminLog_ error: ' + err);
+  } finally {
+    if (acquired && localLock) {
+      try {
+        localLock.releaseLock();
+      } catch (e) {
+        // ignore
+      }
+    }
   }
 }
 
@@ -3597,12 +3861,14 @@ function handleAdminLogEvent(body, auth) {
   var logAction = String(body.logAction || '').trim();
   var target = String(body.target || '').trim().slice(0, 180);
   var detail = String(body.detail || '').trim().slice(0, 400);
-  var allowedCategories = { 'Bảo mật': true, 'Khách hàng': true, 'Tài khoản gốc': true };
+  // Bỏ 'Bảo mật' khỏi endpoint client (mọi log Bảo mật chỉ do server tự ghi chống giả mạo log)
+  var allowedCategories = { 'Khách hàng': true, 'Tài khoản gốc': true };
   if (!allowedCategories[category] || !logAction) {
     return { ok: false, error: 'Dữ liệu nhật ký không hợp lệ.' };
   }
   if (category === 'Khách hàng') {
-    var denyCust = requirePermission_(auth, 'customers', 'write');
+    var mode = logAction === 'Nhắc gia hạn' ? 'read' : 'write';
+    var denyCust = requirePermission_(auth, 'customers', mode);
     if (denyCust) return denyCust;
   } else if (category === 'Tài khoản gốc') {
     var denyVault = requirePermission_(auth, 'vault', 'write');
@@ -3661,14 +3927,12 @@ var PUBLIC_DATA_CACHE_KEY_ = 'ktit_public_data_v1';
 var PUBLIC_DATA_CACHE_TTL_SEC_ = 45;
 
 var PUBLIC_CONFIG_WHITELIST_ = {
-  pricing_sheet_url: true,
   price_list_url: true,
   top_banner_text: true,
   vietqr_memo_template: true,
   combo_vietqr_memo_template: true,
   order_copy_template: true,
   combo_order_copy_template: true,
-  renewal_reminder_template: true,
   enable_pricing_cart: true,
   theme_enable_light: true,
   theme_enable_dark: true,
@@ -3682,7 +3946,6 @@ var PUBLIC_CONFIG_WHITELIST_ = {
   telegram_url: true,
   support_hours: true,
   admin_path: true,
-  admin_user: true,
   admin_idle_minutes: true,
   drive_api_key: true,
   drive_allowed_folders: true,
@@ -3786,7 +4049,8 @@ function handlePublicData() {
       name: r.name,
       type: r.type,
       duration: r.duration,
-      price: r.price,
+      price: r.price !== null ? String(r.price) : String(r.priceText || ''),
+      priceText: String(r.priceText || ''),
       warranty: r.warranty,
       note: r.note,
       showSavings: Boolean(r.showSavings),
@@ -3807,7 +4071,9 @@ function handlePublicData() {
 
   try {
     var serialized = JSON.stringify(payload);
-    if (serialized.length < 95000) {
+    // Đếm chính xác byte UTF-8 (tiếng Việt có dấu tốn 2–3 bytes/ký tự) trước khi ghi trần 100 KB của CacheService
+    var byteLen = Utilities.newBlob(serialized, 'application/json').getBytes().length;
+    if (byteLen < 95000) {
       CacheService.getScriptCache().put(PUBLIC_DATA_CACHE_KEY_, serialized, PUBLIC_DATA_CACHE_TTL_SEC_);
     }
   } catch (err) {

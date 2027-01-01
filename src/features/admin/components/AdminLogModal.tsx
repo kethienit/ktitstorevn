@@ -1,4 +1,15 @@
-import { History, KeyRound, Monitor, RefreshCw, Search, ShieldAlert, Users, X } from 'lucide-react';
+import {
+  History,
+  KeyRound,
+  Monitor,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldAlert,
+  Tags,
+  Users,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import type { AdminLogEntry } from '../lib/adminApi';
@@ -12,7 +23,13 @@ interface Props {
   onClose: () => void;
 }
 
-type CategoryFilter = 'all' | 'Khách hàng' | 'Tài khoản gốc' | 'Bảo mật';
+type CategoryFilter =
+  | 'all'
+  | 'Khách hàng'
+  | 'Tài khoản gốc'
+  | 'Bảng giá'
+  | 'Cấu hình'
+  | 'Bảo mật';
 
 function actionBadgeClass(category: string, action: string): string {
   if (/thất bại|khóa/i.test(action)) {
@@ -32,6 +49,12 @@ function actionBadgeClass(category: string, action: string): string {
   }
   if (category === 'Tài khoản gốc') {
     return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300';
+  }
+  if (category === 'Bảng giá') {
+    return 'bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300';
+  }
+  if (category === 'Cấu hình') {
+    return 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300';
   }
   return 'bg-blue-100 text-blue-700 dark:bg-cyan-500/20 dark:text-cyan-200';
 }
@@ -57,13 +80,17 @@ export function AdminLogModal({ logs, total, loading, error, onRefresh, onClose 
   const counts = useMemo(() => {
     let customers = 0;
     let vault = 0;
+    let pricing = 0;
+    let config = 0;
     let security = 0;
     for (const item of logs) {
       if (item.category === 'Khách hàng') customers += 1;
       else if (item.category === 'Tài khoản gốc') vault += 1;
+      else if (item.category === 'Bảng giá') pricing += 1;
+      else if (item.category === 'Cấu hình') config += 1;
       else if (item.category === 'Bảo mật') security += 1;
     }
-    return { all: logs.length, customers, vault, security };
+    return { all: logs.length, customers, vault, pricing, config, security };
   }, [logs]);
 
   const filtered = useMemo(() => {
@@ -140,6 +167,8 @@ export function AdminLogModal({ logs, total, loading, error, onRefresh, onClose 
                 { id: 'all', label: 'Tất cả', count: counts.all },
                 { id: 'Khách hàng', label: 'Khách hàng', count: counts.customers },
                 { id: 'Tài khoản gốc', label: 'Tài khoản gốc', count: counts.vault },
+                { id: 'Bảng giá', label: 'Bảng giá', count: counts.pricing },
+                { id: 'Cấu hình', label: 'Cấu hình', count: counts.config },
                 { id: 'Bảo mật', label: 'Bảo mật', count: counts.security },
               ] as const
             ).map((tab) => {
@@ -157,6 +186,8 @@ export function AdminLogModal({ logs, total, loading, error, onRefresh, onClose 
                 >
                   {tab.id === 'Khách hàng' && <Users className="h-3 w-3" />}
                   {tab.id === 'Tài khoản gốc' && <KeyRound className="h-3 w-3" />}
+                  {tab.id === 'Bảng giá' && <Tags className="h-3 w-3" />}
+                  {tab.id === 'Cấu hình' && <Settings className="h-3 w-3" />}
                   {tab.id === 'Bảo mật' && <ShieldAlert className="h-3 w-3" />}
                   <span>{tab.label}</span>
                   <span className="num rounded-md bg-black/5 px-1.5 py-0.5 text-[10px] dark:bg-white/10">

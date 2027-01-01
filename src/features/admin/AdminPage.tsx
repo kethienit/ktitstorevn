@@ -37,6 +37,7 @@ import { useAdminSession } from './hooks/useAdminSession';
 import { useBackdropClose } from './hooks/useBackdropClose';
 import { ConfigEditorSection } from './pricing/ConfigEditorSection';
 import { PricingEditorSection } from './pricing/PricingEditorSection';
+import type { ConfigSheetItem } from './pricing/types';
 import { AdminUsersModal } from './users/AdminUsersModal';
 import { VaultSection } from './vault/VaultSection';
 import {
@@ -132,6 +133,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [records, setRecords] = useState<CustomerRecord[]>([]);
+  const [adminReminderTemplate, setAdminReminderTemplate] = useState<string>('');
   const [loadingList, setLoadingList] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [savingRowKey, setSavingRowKey] = useState<string | null>(null);
@@ -262,6 +264,7 @@ export default function AdminPage() {
       customersLoadedRef.current = false;
       scrollPositionsRef.current = { customers: 0, vault: 0, pricing: 0, config: 0 };
       setRecords([]);
+      setAdminReminderTemplate('');
       setListError(null);
       setLoadingList(false);
       setSavingRowKey(null);
@@ -356,6 +359,9 @@ export default function AdminPage() {
       const res = await adminListCustomers(siteConfig.adminApiUrl, token);
       if (reqId !== fetchAllReqIdRef.current) return;
       setRecords(res.items);
+      if (res.renewalReminderTemplate !== undefined) {
+        setAdminReminderTemplate(res.renewalReminderTemplate);
+      }
     } catch (err) {
       if (reqId !== fetchAllReqIdRef.current) return;
       handleApiError(err);
@@ -576,6 +582,9 @@ export default function AdminPage() {
     }
   };
 
+  const effectiveReminderTemplate =
+    adminReminderTemplate || siteConfig.renewalReminderTemplate;
+
   const handleCopyReminder = async (record: CustomerRecord, remainingDays: number | null) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const qrUrl = buildRenewalQrLink(record, origin);
@@ -584,7 +593,7 @@ export default function AdminPage() {
       remainingDays,
       SITE_CONFIG.name,
       qrUrl,
-      siteConfig.renewalReminderTemplate,
+      effectiveReminderTemplate,
     );
     try {
       await navigator.clipboard.writeText(msg);
@@ -677,9 +686,18 @@ export default function AdminPage() {
     setSectionLoading((prev) => (prev.config === loading ? prev : { ...prev, config: loading }));
   }, []);
 
-  const handleConfigSaved = useCallback(() => {
-    void refreshRemoteConfig();
-  }, [refreshRemoteConfig]);
+  const handleConfigSaved = useCallback(
+    (savedItems?: ConfigSheetItem[]) => {
+      if (Array.isArray(savedItems)) {
+        const reminderRow = savedItems.find((item) => item.key === 'renewal_reminder_template');
+        if (reminderRow) {
+          setAdminReminderTemplate(reminderRow.value.trim());
+        }
+      }
+      void refreshRemoteConfig();
+    },
+    [refreshRemoteConfig],
+  );
 
   const activeSectionLoading =
     adminSection === 'customers' ? loadingList : sectionLoading[adminSection];
@@ -1221,7 +1239,7 @@ export default function AdminPage() {
           activeTab={activeTab}
           tabRecords={bulkTabMatchedRecords}
           allRecords={bulkAllMatchedRecords}
-          reminderTemplate={siteConfig.renewalReminderTemplate}
+          reminderTemplate={effectiveReminderTemplate}
           onToast={showToast}
           onLogReminder={(target, detail) => {
             if (!tokenRef.current || !siteConfig.adminApiUrl) return;

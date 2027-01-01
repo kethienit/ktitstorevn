@@ -267,7 +267,7 @@ export function parseGoogleSheetGviz(rawText: string): SheetPricingPayload {
   };
 }
 
-function mapPublicPricingRows(rows: PublicPricingRow[], notice?: string): SheetPricingPayload {
+export function mapPublicPricingRows(rows: PublicPricingRow[], notice?: string): SheetPricingPayload {
   const products: DigitalProduct[] = [];
   let nameGroup = 0;
   let typeGroup = 0;
@@ -284,16 +284,31 @@ function mapPublicPricingRows(rows: PublicPricingRow[], notice?: string): SheetP
     const duration = cleanText(String(r.duration || '')) || 'Liên hệ';
     const warranty = cleanText(String(r.warranty || ''));
     const note = cleanText(String(r.note || ''));
-    const rawPriceStr = cleanText(String(r.price || ''));
+    const rawPrimary =
+      r.price !== null && r.price !== undefined && String(r.price).trim() !== ''
+        ? String(r.price)
+        : String(r.priceText || '');
+    const rawPriceStr = cleanText(rawPrimary);
 
     let price: number | null = null;
-    let priceLabel = rawPriceStr || 'Liên hệ';
-    const digitsOnly = rawPriceStr.replace(/[^\d]/g, '');
-    if (digitsOnly && /^\d[\d.,\s]*$/.test(rawPriceStr)) {
-      const n = Number(digitsOnly);
-      if (Number.isFinite(n) && n > 0) {
-        price = n;
-        priceLabel = `${n.toLocaleString('vi-VN')} đ`;
+    let priceLabel: string | undefined;
+    if (rawPriceStr) {
+      if (/liên hệ|lien he|inbox|báo giá|bao gia/i.test(rawPriceStr)) {
+        price = null;
+        priceLabel = /liên hệ|lien he/i.test(rawPriceStr) && rawPriceStr.length <= 10 ? 'Liên hệ' : rawPriceStr;
+      } else {
+        const digitsOnly = rawPriceStr.replace(/[^\d]/g, '');
+        if (digitsOnly && /^\d[\d.,\s]*$/.test(rawPriceStr)) {
+          const n = Math.round(Number(digitsOnly));
+          if (Number.isFinite(n) && n > 0) {
+            price = n;
+            priceLabel = undefined;
+          } else {
+            priceLabel = rawPriceStr;
+          }
+        } else {
+          priceLabel = rawPriceStr;
+        }
       }
     }
 
