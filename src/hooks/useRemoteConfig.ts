@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { SITE_CONFIG } from '../data/siteConfig';
+import { clearPublicDataClientCache } from '../lib/publicDataApi';
 import {
   fetchRemoteConfigFromSheet,
   mergeSiteConfig,
@@ -82,7 +83,10 @@ export async function refreshRemoteConfig(force = false): Promise<void> {
   }
 
   setState({ syncing: true, error: null });
-  inflight = fetchRemoteConfigFromSheet(SITE_CONFIG.remoteConfigSheetUrl)
+  if (force) {
+    clearPublicDataClientCache();
+  }
+  inflight = fetchRemoteConfigFromSheet(SITE_CONFIG.remoteConfigSheetUrl, force)
     .then((payload) => {
       const now = Date.now();
       setState({

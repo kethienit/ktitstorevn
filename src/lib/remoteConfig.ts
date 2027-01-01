@@ -215,9 +215,12 @@ export function parseConfigGviz(rawText: string): RemoteConfigMap {
   return result;
 }
 
-export async function fetchRemoteConfigFromSheet(sheetUrl: string): Promise<RemoteConfigPayload> {
+export async function fetchRemoteConfigFromSheet(
+  sheetUrl: string,
+  force = false,
+): Promise<RemoteConfigPayload> {
   // Ưu tiên đọc từ Vercel Edge Cache (/api/public-data -> Apps Script)
-  const publicData = await fetchPublicData();
+  const publicData = await fetchPublicData({ force });
   if (publicData) {
     const config: RemoteConfigMap = { ...(publicData.config || {}) };
     if (publicData.serverProxyReady && !config.admin_api_url) {

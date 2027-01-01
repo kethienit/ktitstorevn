@@ -1,6 +1,8 @@
 import { AdminApiError, postAppsScript } from '../../lib/adminApi';
 import type {
   ConfigSheetItem,
+  FeatureSheetItem,
+  FeatureUpdatePayload,
   NewProductVariantInput,
   PricingBatchUpdateItem,
   PricingConflictItem,
@@ -178,6 +180,14 @@ export async function adminPriceAddProduct(
 export interface ConfigListResponse {
   ok: true;
   items: ConfigSheetItem[];
+  features?: FeatureSheetItem[];
+  syncedAt: number;
+  updatedCount?: number;
+}
+
+export interface FeaturesListResponse {
+  ok: true;
+  items: FeatureSheetItem[];
   syncedAt: number;
   updatedCount?: number;
 }
@@ -190,6 +200,7 @@ export async function adminConfigList(apiUrl: string, token: string): Promise<Co
   return {
     ok: true,
     items: Array.isArray(res.items) ? res.items : [],
+    ...(Array.isArray(res.features) ? { features: res.features } : {}),
     syncedAt: typeof res.syncedAt === 'number' ? res.syncedAt : Date.now(),
   };
 }
@@ -201,6 +212,39 @@ export async function adminConfigBatchUpdate(
 ): Promise<ConfigListResponse> {
   const res = await postAppsScript<ConfigListResponse>(apiUrl, {
     action: 'configBatchUpdate',
+    token,
+    updates,
+  });
+  return {
+    ok: true,
+    updatedCount: res.updatedCount ?? updates.length,
+    items: Array.isArray(res.items) ? res.items : [],
+    syncedAt: typeof res.syncedAt === 'number' ? res.syncedAt : Date.now(),
+  };
+}
+
+export async function adminFeaturesList(
+  apiUrl: string,
+  token: string,
+): Promise<FeaturesListResponse> {
+  const res = await postAppsScript<FeaturesListResponse>(apiUrl, {
+    action: 'featuresList',
+    token,
+  });
+  return {
+    ok: true,
+    items: Array.isArray(res.items) ? res.items : [],
+    syncedAt: typeof res.syncedAt === 'number' ? res.syncedAt : Date.now(),
+  };
+}
+
+export async function adminFeaturesBatchUpdate(
+  apiUrl: string,
+  token: string,
+  updates: FeatureUpdatePayload[],
+): Promise<FeaturesListResponse> {
+  const res = await postAppsScript<FeaturesListResponse>(apiUrl, {
+    action: 'featuresBatchUpdate',
     token,
     updates,
   });

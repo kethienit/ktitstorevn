@@ -1,4 +1,5 @@
 import type { ProductCategoryId } from '../../../data/products';
+import type { RemoteFeatureStatus } from '../../../lib/remoteConfig';
 import type { BrandVisual } from '../../pricing/lib/pricingGroups';
 
 export interface PricingMergeSpans {
@@ -97,4 +98,22 @@ export interface ConfigSheetItem {
   value: string;
   isBoolean: boolean;
   description: string;
+}
+
+export interface FeatureSheetItem {
+  row: number | null;
+  slug: string;
+  status: RemoteFeatureStatus;
+  badge: string;
+  order: number | null;
+  notice: string;
+}
+
+export interface FeatureUpdatePayload {
+  slug: string;
+  status: RemoteFeatureStatus;
+  badge: string;
+  order: number | null;
+  notice: string;
+  createIfMissing?: boolean;
 }

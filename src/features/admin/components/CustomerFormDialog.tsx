@@ -1,5 +1,9 @@
-import { Sparkles, UserPlus, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Calendar, Clock, Sparkles, UserPlus, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  SpringSelect,
+  type SpringSelectOption,
+} from '../../../components/ui/SpringSelect';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import {
   computeExpireDateFromBuyDate,
@@ -54,6 +58,50 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
   const isLegacyCustomPlan =
     Boolean(plan) && !(SHEET_PLAN_OPTIONS as readonly string[]).includes(plan);
   const lifetimeActive = isLifetimePlan(plan);
+
+  const planSelectOptions = useMemo<SpringSelectOption<string>[]>(() => {
+    const list: SpringSelectOption<string>[] = [
+      {
+        value: '',
+        label: '— Chưa chọn —',
+        icon: Clock,
+        iconBoxClass: 'bg-slate-500/12 text-slate-400 dark:text-zinc-400',
+      },
+    ];
+    if (isLegacyCustomPlan) {
+      list.push({
+        value: plan,
+        label: `${plan} (giá trị cũ)`,
+        triggerLabel: plan,
+        icon: Clock,
+        iconBoxClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+      });
+    }
+    for (const opt of SHEET_PLAN_OPTIONS) {
+      if (opt === 'Lifetime') {
+        list.push({
+          value: opt,
+          label: '∞ Lifetime (Vĩnh viễn)',
+          desc: 'Không giới hạn ngày hết hạn',
+          icon: Sparkles,
+          iconBoxClass: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300',
+          pill: {
+            text: 'Vĩnh viễn',
+            className: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-500/20 dark:text-fuchsia-200',
+          },
+          activeRowClass: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-200',
+        });
+      } else {
+        list.push({
+          value: opt,
+          label: opt,
+          icon: Calendar,
+          iconBoxClass: 'bg-blue-500/12 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-300',
+        });
+      }
+    }
+    return list;
+  }, [isLegacyCustomPlan, plan]);
 
   const handleQuickPlan = (m: number) => {
     const next = computeExpireDateFromBuyDate(buyDate, m);
@@ -211,23 +259,18 @@ export function CustomerFormDialog({ mode, record, saving, onClose, onSave }: Pr
                   </button>
                 </div>
               </div>
-              <select
+              <SpringSelect
+                ariaLabel="Chọn gói hoặc thời hạn"
                 value={plan}
-                onChange={(e) => handleSelectPlan(e.target.value)}
-                className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none transition ${
+                onChange={handleSelectPlan}
+                options={planSelectOptions}
+                minMenuWidth={220}
+                triggerClassName={
                   lifetimeActive
                     ? 'border-fuchsia-400/70 bg-fuchsia-50 text-fuchsia-700 shadow-[0_0_12px_rgba(217,70,239,0.2)] dark:border-fuchsia-400/50 dark:bg-fuchsia-500/15 dark:text-fuchsia-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-900 focus:border-blue-500 dark:border-white/10 dark:bg-gray-800 dark:text-white'
-                }`}
-              >
-                <option value="">— Chưa chọn —</option>
-                {isLegacyCustomPlan && <option value={plan}>{plan} (giá trị cũ)</option>}
-                {SHEET_PLAN_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt === 'Lifetime' ? '∞ Lifetime (Vĩnh viễn)' : opt}
-                  </option>
-                ))}
-              </select>
+                    : undefined
+                }
+              />
             </div>
           </div>
 

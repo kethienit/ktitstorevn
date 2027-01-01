@@ -152,7 +152,7 @@ function doGet() {
     ok: true,
     service: 'KTIT Store Unified CRM API',
     mode: 'single-sheet',
-    version: '2.8.3',
+    version: '2.8.4',
   });
 }
 
@@ -242,6 +242,12 @@ function doPost(e) {
       return jsonOut(handleConfigList());
     }
 
+    if (action === 'featuresList') {
+      var denyFeaturesList = requirePermission_(auth, 'config', 'read');
+      if (denyFeaturesList) return jsonOut(denyFeaturesList);
+      return jsonOut(handleFeaturesList());
+    }
+
     if (action === 'adminLogList') {
       var denyLogList = requirePermission_(auth, 'logs', 'read');
       if (denyLogList) return jsonOut(denyLogList);
@@ -282,6 +288,7 @@ function doPost(e) {
       if (action === 'priceDeleteVariant') return jsonOut(handlePriceDeleteVariant(body, auth.user));
       if (action === 'priceAddProduct') return jsonOut(handlePriceAddProduct(body, auth.user));
       if (action === 'configBatchUpdate') return jsonOut(handleConfigBatchUpdate(body, auth.user));
+      if (action === 'featuresBatchUpdate') return jsonOut(handleFeaturesBatchUpdate(body, auth.user));
       if (action === 'adminUserCreate') return jsonOut(handleAdminUserCreate(body, auth));
       if (action === 'adminUserUpdate') return jsonOut(handleAdminUserUpdate(body, auth));
       if (action === 'adminUserResetPassword') return jsonOut(handleAdminUserResetPassword(body, auth));
@@ -402,7 +409,7 @@ function checkWriteActionPermission_(auth, action) {
   ) {
     return requirePermission_(auth, 'pricing', 'write');
   }
-  if (action === 'configBatchUpdate') {
+  if (action === 'configBatchUpdate' || action === 'featuresBatchUpdate') {
     return requirePermission_(auth, 'config', 'write');
   }
   if (
@@ -3687,6 +3694,7 @@ function handleConfigList() {
   return {
     ok: true,
     items: readConfigItems_(ss),
+    features: readFeatureItems_(ss),
     syncedAt: Date.now(),
   };
 }
@@ -3780,6 +3788,209 @@ function handleConfigBatchUpdate(body, currentUser) {
     ok: true,
     updatedCount: updatedCount,
     items: readConfigItems_(ss),
+    syncedAt: Date.now(),
+  };
+}
+
+// ============================================================================
+// QUẢN LÝ CÔNG CỤ / TÍNH NĂNG (Tab `Features` trong KTIT Store App)
+// ============================================================================
+
+var FEATURES_TAB_NAME = 'Features';
+var VALID_FEATURE_STATUSES_ = {
+  active: true,
+  hidden: true,
+  maintenance: true,
+  coming_soon: true,
+};
+var FEATURE_SLUG_RE_ = /^[a-z0-9][a-z0-9-]{1,60}$/;
+
+function normalizeFeatureStatus_(raw) {
+  var norm = String(raw || '').trim().toLowerCase().replace(/-/g, '_');
+  return VALID_FEATURE_STATUSES_[norm] ? norm : '';
+}
+
+function readFeatureItems_(ss) {
+  var sheet = ss.getSheetByName(FEATURES_TAB_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var lastRow = sheet.getLastRow();
+  var range = sheet.getRange(2, 1, lastRow - 1, 5);
+  var values = range.getValues();
+  var displays = range.getDisplayValues();
+  var items = [];
+  for (var i = 0; i < values.length; i++) {
+    var slug = String(displays[i][0] || '').trim().toLowerCase();
+    if (!slug || slug === 'slug') continue;
+    var status = normalizeFeatureStatus_(displays[i][1]) || 'active';
+    var badge = String(displays[i][2] || '').trim();
+    var rawOrder = values[i][3];
+    var order = null;
+    if (typeof rawOrder === 'number' && isFinite(rawOrder)) {
+      order = Math.round(rawOrder);
+    } else {
+      var ordStr = String(displays[i][3] || '').trim();
+      if (ordStr !== '') {
+        var parsedOrd = Number(ordStr);
+        if (isFinite(parsedOrd)) order = Math.round(parsedOrd);
+      }
+    }
+    var notice = String(displays[i][4] || '').trim();
+    items.push({
+      row: i + 2,
+      slug: slug,
+      status: status,
+      badge: badge,
+      order: order,
+      notice: notice,
+    });
+  }
+  return items;
+}
+
+function handleFeaturesList() {
+  var ss = getPricingSpreadsheet_();
+  return {
+    ok: true,
+    items: readFeatureItems_(ss),
+    syncedAt: Date.now(),
+  };
+}
+
+function handleFeaturesBatchUpdate(body, currentUser) {
+  var updates = Array.isArray(body.updates) ? body.updates : [];
+  if (updates.length === 0) {
+    return { ok: false, error: 'Không có thay đổi công cụ nào để lưu.' };
+  }
+  if (updates.length > 100) {
+    return { ok: false, error: 'Vượt quá giới hạn 100 công cụ mỗi lần lưu.' };
+  }
+
+  var ss = getPricingSpreadsheet_();
+  var sheet = ss.getSheetByName(FEATURES_TAB_NAME);
+  if (!sheet) {
+    return { ok: false, error: 'Không tìm thấy tab Features trên Google Sheet.' };
+  }
+
+  var currentItems = readFeatureItems_(ss);
+  var bySlug = {};
+  for (var i = 0; i < currentItems.length; i++) {
+    bySlug[currentItems[i].slug] = currentItems[i];
+  }
+
+  var updatedCount = 0;
+  var summaryParts = [];
+
+  for (var j = 0; j < updates.length; j++) {
+    var u = updates[j] || {};
+    var slug = String(u.slug || '').trim().toLowerCase();
+    if (!FEATURE_SLUG_RE_.test(slug)) {
+      return { ok: false, error: 'Slug công cụ không hợp lệ: ' + slug };
+    }
+
+    var nextStatus = normalizeFeatureStatus_(u.status);
+    if (!nextStatus) {
+      return { ok: false, error: 'Trạng thái không hợp lệ cho công cụ ' + slug + '.' };
+    }
+
+    var nextBadge = String(u.badge === null || u.badge === undefined ? '' : u.badge)
+      .trim()
+      .slice(0, 40);
+    var nextNotice = String(u.notice === null || u.notice === undefined ? '' : u.notice)
+      .trim()
+      .slice(0, 300);
+
+    var nextOrder = null;
+    if (u.order !== '' && u.order !== null && u.order !== undefined) {
+      var parsedOrder = Number(u.order);
+      if (!isFinite(parsedOrder) || parsedOrder < 0 || parsedOrder > 9999) {
+        return { ok: false, error: 'Thứ tự (order) không hợp lệ cho công cụ ' + slug + '.' };
+      }
+      nextOrder = Math.round(parsedOrder);
+    }
+
+    var cur = bySlug[slug];
+    if (cur) {
+      var diffs = [];
+      if (nextStatus !== cur.status) {
+        var stCell = sheet.getRange(cur.row, 2);
+        stCell.setNumberFormat('@');
+        stCell.setValue(nextStatus);
+        diffs.push('trạng thái: ' + cur.status + '→' + nextStatus);
+      }
+      if (nextBadge !== cur.badge) {
+        var bgCell = sheet.getRange(cur.row, 3);
+        bgCell.setNumberFormat('@');
+        bgCell.setValue(sanitizeSheetText_(nextBadge));
+        diffs.push('nhãn: ' + (cur.badge || '(mặc định)') + '→' + (nextBadge || '(mặc định)'));
+      }
+      if (nextOrder !== cur.order) {
+        sheet.getRange(cur.row, 4).setValue(nextOrder === null ? '' : nextOrder);
+        diffs.push('STT: ' + (cur.order === null ? '—' : cur.order) + '→' + (nextOrder === null ? '—' : nextOrder));
+      }
+      if (nextNotice !== cur.notice) {
+        var ntCell = sheet.getRange(cur.row, 5);
+        ntCell.setNumberFormat('@');
+        ntCell.setValue(sanitizeSheetText_(nextNotice));
+        diffs.push('ghi chú');
+      }
+      if (diffs.length > 0) {
+        updatedCount++;
+        summaryParts.push(slug + ' (' + diffs.join(', ') + ')');
+        cur.status = nextStatus;
+        cur.badge = nextBadge;
+        cur.order = nextOrder;
+        cur.notice = nextNotice;
+      }
+    } else if (u.createIfMissing) {
+      var newRow = Math.max(sheet.getLastRow() + 1, 2);
+      var slugCell = sheet.getRange(newRow, 1);
+      slugCell.setNumberFormat('@');
+      slugCell.setValue(sanitizeSheetText_(slug));
+      var newStCell = sheet.getRange(newRow, 2);
+      newStCell.setNumberFormat('@');
+      newStCell.setValue(nextStatus);
+      var newBgCell = sheet.getRange(newRow, 3);
+      newBgCell.setNumberFormat('@');
+      newBgCell.setValue(sanitizeSheetText_(nextBadge));
+      sheet.getRange(newRow, 4).setValue(nextOrder === null ? '' : nextOrder);
+      var newNtCell = sheet.getRange(newRow, 5);
+      newNtCell.setNumberFormat('@');
+      newNtCell.setValue(sanitizeSheetText_(nextNotice));
+
+      updatedCount++;
+      summaryParts.push('+' + slug + ' (' + nextStatus + ')');
+      bySlug[slug] = {
+        row: newRow,
+        slug: slug,
+        status: nextStatus,
+        badge: nextBadge,
+        order: nextOrder,
+        notice: nextNotice,
+      };
+    }
+  }
+
+  SpreadsheetApp.flush();
+
+  if (updatedCount > 0) {
+    clearPublicDataCache_();
+    var detailList = summaryParts.slice(0, 6);
+    if (summaryParts.length > 6) {
+      detailList.push('+' + (summaryParts.length - 6) + ' công cụ khác');
+    }
+    appendAdminLog_(
+      currentUser,
+      'Cấu hình',
+      'Sửa Công cụ',
+      updatedCount + ' công cụ',
+      detailList.join(' | ')
+    );
+  }
+
+  return {
+    ok: true,
+    updatedCount: updatedCount,
+    items: readFeatureItems_(ss),
     syncedAt: Date.now(),
   };
 }
@@ -4015,7 +4226,7 @@ function readPublicFeatures_(ss) {
   for (var i = 0; i < values.length; i++) {
     var slug = String(values[i][0] || '').trim().toLowerCase();
     if (!slug || slug === 'slug') continue;
-    var rawStatus = String(values[i][1] || '').trim().toLowerCase();
+    var rawStatus = String(values[i][1] || '').trim().toLowerCase().replace(/-/g, '_');
     var rawBadge = String(values[i][2] || '').trim();
     var rawOrder = String(values[i][3] || '').trim();
     var notice = String(values[i][4] || '').trim();

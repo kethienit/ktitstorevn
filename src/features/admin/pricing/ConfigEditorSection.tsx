@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
+  LayoutGrid,
   Megaphone,
   MessageSquareText,
   Palette,
@@ -11,6 +12,7 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -20,9 +22,22 @@ import {
   type DefaultThemeSetting,
   type ThemePolicyConfig,
 } from '../../../hooks/useTheme';
+import { TOOLS } from '../../../registry/tools';
+import { SlidingSegmentBar } from '../../pricing/components/SlidingSegmentBar';
 import { DefaultThemePicker } from './DefaultThemePicker';
-import { adminConfigBatchUpdate, adminConfigList } from './lib/pricingAdminApi';
-import type { ConfigSheetItem } from './types';
+import { FeaturesEditorPanel } from './FeaturesEditorPanel';
+import {
+  buildMergedFeatureRows,
+  computePendingFeatureUpdates,
+  type FeatureDraft,
+} from './lib/featuresAdminLogic';
+import {
+  adminConfigBatchUpdate,
+  adminConfigList,
+  adminFeaturesBatchUpdate,
+  adminFeaturesList,
+} from './lib/pricingAdminApi';
+import type { ConfigSheetItem, FeatureSheetItem, FeatureUpdatePayload } from './types';
 
 interface Props {
   apiUrl: string;
@@ -177,6 +192,13 @@ const KNOWN_KEYS = new Set(GROUP_DEFS.flatMap((g) => g.keys));
 const DIRTY_CLS =
   'border-amber-400 bg-amber-50/80 ring-1 ring-amber-300/60 dark:border-amber-400/70 dark:bg-amber-500/15 dark:ring-amber-400/30';
 
+type ConfigSubTab = 'general' | 'features';
+
+const SUB_TABS: Array<{ id: ConfigSubTab; label: string; icon: typeof SlidersHorizontal }> = [
+  { id: 'general', label: 'Cấu hình chung', icon: SlidersHorizontal },
+  { id: 'features', label: 'Công cụ (Features)', icon: LayoutGrid },
+];
+
 export function ConfigEditorSection({
   apiUrl,
   token,
@@ -191,6 +213,7 @@ export function ConfigEditorSection({
   const { theme } = useTheme();
   const isCyber = theme === 'cyber';
 
+  const [subTab, setSubTab] = useState<ConfigSubTab>('general');
   const [items, setItems] = useState<ConfigSheetItem[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
@@ -198,6 +221,17 @@ export function ConfigEditorSection({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // State riêng cho sub-tab Công cụ (Features) — Keep-Alive, không mất dữ liệu khi chuyển sub-tab
+  const [featureItems, setFeatureItems] = useState<FeatureSheetItem[]>([]);
+  const [featureDrafts, setFeatureDrafts] = useState<Record<string, FeatureDraft>>({});
+  const [featuresSyncedAt, setFeaturesSyncedAt] = useState<number | null>(null);
+  const [featuresLoading, setFeaturesLoading] = useState(false);
+  const [featuresSaving, setFeaturesSaving] = useState(false);
+  const [featuresError, setFeaturesError] = useState<string | null>(null);
+  const featuresLoadedRef = useRef(false);
+  const featuresReqIdRef = useRef(0);
+
   const fieldRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | null>>({});
   const tokenRef = useRef(token);
   tokenRef.current = token;
@@ -207,8 +241,8 @@ export function ConfigEditorSection({
   const pendingCountRef = useRef(0);
 
   useEffect(() => {
-    onLoadingChange?.(loading);
-  }, [loading, onLoadingChange]);
+    onLoadingChange?.(loading || featuresLoading);
+  }, [loading, featuresLoading, onLoadingChange]);
 
   const insertVariableAtCursor = (key: string, currentValue: string, token: string) => {
     const el = fieldRefs.current[key];
@@ -240,6 +274,29 @@ export function ConfigEditorSection({
     });
   };
 
+  const fetchFeatures = useCallback(async () => {
+    if (!apiUrl) return;
+    const reqId = ++featuresReqIdRef.current;
+    setFeaturesLoading(true);
+    setFeaturesError(null);
+    try {
+      const res = await adminFeaturesList(apiUrl, tokenRef.current);
+      if (reqId !== featuresReqIdRef.current) return;
+      setFeatureItems(res.items);
+      setFeaturesSyncedAt(res.syncedAt);
+      featuresLoadedRef.current = true;
+    } catch (err) {
+      if (reqId !== featuresReqIdRef.current) return;
+      const msg = err instanceof Error ? err.message : 'Không tải được tab Features từ Sheet.';
+      setFeaturesError(msg);
+      onApiError(err);
+    } finally {
+      if (reqId === featuresReqIdRef.current) {
+        setFeaturesLoading(false);
+      }
+    }
+  }, [apiUrl, onApiError]);
+
   const fetchConfig = useCallback(async () => {
     if (!apiUrl) return;
     const reqId = ++fetchReqIdRef.current;
@@ -250,6 +307,12 @@ export function ConfigEditorSection({
       if (reqId !== fetchReqIdRef.current) return;
       setItems(res.items);
       setSyncedAt(res.syncedAt);
+      if (Array.isArray(res.features)) {
+        setFeatureItems(res.features);
+        setFeaturesSyncedAt(res.syncedAt);
+        setFeaturesError(null);
+        featuresLoadedRef.current = true;
+      }
     } catch (err) {
       if (reqId !== fetchReqIdRef.current) return;
       const msg = err instanceof Error ? err.message : 'Không tải được tab Config từ Sheet.';
@@ -262,19 +325,29 @@ export function ConfigEditorSection({
     }
   }, [apiUrl, onApiError]);
 
-  // Chỉ tải 1 lần duy nhất khi mở tab Cấu hình lần đầu trong phiên
+  // Chỉ tải 1 lần duy nhất khi mở tab Cấu hình lần đầu trong phiên (configList đã kèm luôn features)
   useEffect(() => {
     if (hasLoadedRef.current || !apiUrl) return;
     hasLoadedRef.current = true;
     void fetchConfig();
   }, [apiUrl, fetchConfig]);
 
+  // Nếu bản Code.gs chưa trả kèm features trong configList, tải bổ sung khi mở sub-tab Features
+  useEffect(() => {
+    if (subTab !== 'features' || featuresLoadedRef.current || loading || !apiUrl) return;
+    void fetchFeatures();
+  }, [subTab, loading, apiUrl, fetchFeatures]);
+
   // Tải lại thủ công khi bấm nút Làm mới trên Header của Admin
   useEffect(() => {
     if (refreshSeq === lastRefreshSeqRef.current) return;
     lastRefreshSeqRef.current = refreshSeq;
-    void fetchConfig();
-  }, [refreshSeq, fetchConfig]);
+    if (subTab === 'features') {
+      void fetchFeatures();
+    } else {
+      void fetchConfig();
+    }
+  }, [refreshSeq, subTab, fetchConfig, fetchFeatures]);
 
   const byKey = useMemo(() => {
     const map = new Map<string, ConfigSheetItem>();
@@ -336,7 +409,17 @@ export function ConfigEditorSection({
     return out;
   }, [items, drafts]);
 
-  pendingCountRef.current = pendingUpdates.length;
+  const pendingFeatureUpdates = useMemo(
+    () => computePendingFeatureUpdates(buildMergedFeatureRows(featureItems, TOOLS), featureDrafts),
+    [featureItems, featureDrafts],
+  );
+
+  const activeFeatureCount = useMemo(() => {
+    const merged = buildMergedFeatureRows(featureItems, TOOLS);
+    return merged.filter((r) => (featureDrafts[r.slug]?.status ?? r.status) === 'active').length;
+  }, [featureItems, featureDrafts]);
+
+  pendingCountRef.current = pendingUpdates.length + pendingFeatureUpdates.length;
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -366,6 +449,26 @@ export function ConfigEditorSection({
       onApiError(err);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveFeatures = async (updates: FeatureUpdatePayload[]) => {
+    if (readOnly || featuresSaving || updates.length === 0) return;
+    setFeaturesSaving(true);
+    setFeaturesError(null);
+    try {
+      const res = await adminFeaturesBatchUpdate(apiUrl, token, updates);
+      setFeatureItems(res.items);
+      setFeaturesSyncedAt(res.syncedAt);
+      setFeatureDrafts({});
+      onConfigSaved();
+      onToast(`Đã lưu ${res.updatedCount ?? updates.length} công cụ lên tab Features`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Lỗi khi lưu danh sách công cụ.';
+      setFeaturesError(msg);
+      onApiError(err);
+    } finally {
+      setFeaturesSaving(false);
     }
   };
 
@@ -554,8 +657,59 @@ export function ConfigEditorSection({
     );
   };
 
+  const activeSubIdx = SUB_TABS.findIndex((t) => t.id === subTab);
+
   return (
-    <div className={`space-y-4 ${!readOnly && pendingUpdates.length > 0 ? 'pb-24' : ''}`}>
+    <div className="space-y-4">
+      {/* Thanh chuyển 2 sub-tab Segmented Control trượt lò xo (Cấu hình chung | Công cụ Features) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SlidingSegmentBar
+          ariaLabel="Chuyển mục trong Cấu hình"
+          selectedIndex={activeSubIdx >= 0 ? activeSubIdx : 0}
+          onSelect={(idx) => {
+            const target = SUB_TABS[idx];
+            if (target) setSubTab(target.id);
+          }}
+          options={SUB_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const dirtyCount =
+              tab.id === 'general' ? pendingUpdates.length : pendingFeatureUpdates.length;
+            return {
+              id: tab.id,
+              label: (
+                <>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                  {tab.id === 'features' && (featureItems.length > 0 || featuresLoadedRef.current) && (
+                    <span className="num rounded-md bg-black/[0.06] px-1.5 py-0.5 text-[10px] font-extrabold dark:bg-white/10">
+                      {activeFeatureCount}/{Math.max(TOOLS.length, featureItems.length)}
+                    </span>
+                  )}
+                  {!readOnly && dirtyCount > 0 && (
+                    <span className="num rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                      {dirtyCount}
+                    </span>
+                  )}
+                </>
+              ),
+            };
+          })}
+          containerClassName="ktit-seg-track grid w-full grid-cols-2 gap-1 sm:inline-flex sm:w-auto"
+          thumbClassName="is-themed"
+          getButtonClassName={(active) =>
+            `ktit-seg-btn flex min-h-[38px] items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-extrabold whitespace-nowrap sm:px-4${
+              active ? ' is-active' : ''
+            }`
+          }
+        />
+      </div>
+
+      {/* Sub-tab 1: Cấu hình chung (Tab Config) — Keep-Alive */}
+      <div
+        className={`${subTab === 'general' ? 'space-y-4' : 'hidden'} ${
+          !readOnly && pendingUpdates.length > 0 ? 'pb-24' : ''
+        }`}
+      >
       {/* Thanh tiêu đề & Làm mới */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -733,7 +887,7 @@ export function ConfigEditorSection({
                 className={
                   isCyber
                     ? 'inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 px-4 text-xs font-extrabold text-white shadow-[0_0_18px_rgba(6,182,212,0.4)] hover:from-cyan-400 hover:to-teal-400 disabled:opacity-50'
-                    : 'inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-extrabold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50'
+                    : 'ktit-admin-primary-btn inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-extrabold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50'
                 }
               >
                 <Save className="h-4 w-4" />
@@ -743,6 +897,23 @@ export function ConfigEditorSection({
           </div>
         </div>
       )}
+      </div>
+
+      {/* Sub-tab 2: Công cụ / Features (Tab Features) — Keep-Alive */}
+      <div className={subTab === 'features' ? '' : 'hidden'}>
+        <FeaturesEditorPanel
+          sheetItems={featureItems}
+          drafts={featureDrafts}
+          onDraftsChange={setFeatureDrafts}
+          syncedAt={featuresSyncedAt}
+          loading={featuresLoading || (loading && !featuresLoadedRef.current)}
+          saving={featuresSaving}
+          error={featuresError}
+          readOnly={readOnly}
+          onRefresh={() => void fetchFeatures()}
+          onSave={handleSaveFeatures}
+        />
+      </div>
     </div>
   );
 }

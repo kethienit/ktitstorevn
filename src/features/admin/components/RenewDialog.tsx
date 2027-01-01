@@ -1,5 +1,9 @@
-import { CalendarPlus, X } from 'lucide-react';
+import { Calendar, CalendarPlus, Sparkles, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import {
+  SpringSelect,
+  type SpringSelectOption,
+} from '../../../components/ui/SpringSelect';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import {
   computeRenewalDates,
@@ -18,6 +22,28 @@ interface Props {
   onClose: () => void;
   onConfirm: (data: { plan: string; buyDate: string; expireDate: string; price: number | null }) => void;
 }
+
+const RENEW_PLAN_OPTIONS: readonly SpringSelectOption<string>[] = SHEET_PLAN_OPTIONS.map((opt) =>
+  opt === 'Lifetime'
+    ? {
+        value: opt,
+        label: '∞ Lifetime (Vĩnh viễn)',
+        desc: 'Không giới hạn ngày hết hạn',
+        icon: Sparkles,
+        iconBoxClass: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300',
+        pill: {
+          text: 'Vĩnh viễn',
+          className: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-500/20 dark:text-fuchsia-200',
+        },
+        activeRowClass: 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-200',
+      }
+    : {
+        value: opt,
+        label: opt,
+        icon: Calendar,
+        iconBoxClass: 'bg-blue-500/12 text-blue-600 dark:bg-cyan-500/15 dark:text-cyan-300',
+      },
+);
 
 export function RenewDialog({ record, initialMonths, saving, onClose, onConfirm }: Props) {
   const [months, setMonths] = useState<number | null>(initialMonths);
@@ -164,21 +190,18 @@ export function RenewDialog({ record, initialMonths, saving, onClose, onConfirm 
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
                 Thời hạn ghi trên Sheet
               </label>
-              <select
+              <SpringSelect
+                ariaLabel="Thời hạn ghi trên Sheet"
                 value={plan}
-                onChange={(e) => handleSelectPlan(e.target.value)}
-                className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none transition ${
+                onChange={handleSelectPlan}
+                options={RENEW_PLAN_OPTIONS}
+                minMenuWidth={220}
+                triggerClassName={
                   lifetimeActive
                     ? 'border-fuchsia-400/70 bg-fuchsia-50 text-fuchsia-700 shadow-[0_0_12px_rgba(217,70,239,0.2)] dark:border-fuchsia-400/50 dark:bg-fuchsia-500/15 dark:text-fuchsia-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-900 focus:border-blue-500 dark:border-white/10 dark:bg-gray-800 dark:text-white'
-                }`}
-              >
-                {SHEET_PLAN_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt === 'Lifetime' ? '∞ Lifetime (Vĩnh viễn)' : opt}
-                  </option>
-                ))}
-              </select>
+                    : undefined
+                }
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-zinc-300">
